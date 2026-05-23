@@ -6,7 +6,7 @@ import { db, handleFirestoreError, OperationType } from './lib/firebase';
 import { collection, query, where, getDocs, onSnapshot, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 
 interface AppContextType {
-  professionals: Professional[];
+ professionals: Professional[];
   services: Service[];
   appointments: Appointment[];
   addProfessional: (p: Professional) => void;
@@ -38,7 +38,7 @@ export const AppProvider = ({ children }: { children: ReactNode }) => {
   const [isAdminMode, setAdminMode] = useState(false);
 
   useEffect(() => {
-    // Services
+  // Services
     const unsubServices = onSnapshot(collection(db, 'services'), (snapshot) => {
       setServices(snapshot.docs.map(d => d.data() as Service));
     });

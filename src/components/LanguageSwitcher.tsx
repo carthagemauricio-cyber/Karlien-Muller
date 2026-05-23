@@ -4,14 +4,14 @@ import { ChevronDown, Check } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 export const LanguageSwitcher = ({ className }: { className?: string }) => {
-  const { i18n } = useTranslation();
+ const { i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const currentLang = i18n.language.startsWith('pt') ? 'pt' : 'en';
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+  const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }

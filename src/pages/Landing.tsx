@@ -7,13 +7,13 @@ import { auth } from '../lib/firebase';
 import { signInAnonymously } from 'firebase/auth';
 
 export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'admin') => void }) => {
-  const { t } = useTranslation();
+ const { t } = useTranslation();
   const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   
   React.useEffect(() => {
-    // Explicitly reset the password to 123456 during this update, 
+  // Explicitly reset the password to 123456 during this update, 
     // to override any existing authentication as per the user's manual instruction.
     if (localStorage.getItem('admin_password_force_reset_v1') !== 'true') {
       localStorage.setItem('admin_password', '123456');
@@ -85,17 +85,17 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
               </div>
             </div>
             <div className="flex flex-col items-center lg:items-start text-center lg:text-left">
-              <h2 className="text-xl md:text-3xl font-semibold tracking-tight text-primary-900">Marca<span className="text-secondary-500">Já</span></h2>
+              <h2 className="text-xl md:text-[32px] font-bold tracking-tight text-primary-900">Marca<span className="text-secondary-500">Já</span></h2>
               <div className="h-px w-12 bg-primary-400/40 mt-2 group-hover:w-24 transition-all duration-500"></div>
-              <p className="text-xs text-gray-500 tracking-[0.6em]  mt-2 font-semibold opacity-70">Agendamentos</p>
+              <p className="text-sm text-gray-500 tracking-[0.6em]  mt-2 font-semibold opacity-70">Agendamentos</p>
             </div>
           </div>
           
-          <h1 className="text-3xl md:text-6xl font-sans font-medium text-gray-900 mb-2 text-center lg:text-left tracking-tight hidden">
+          <h1 className="text-[32px] font-bold text-gray-900 mb-2 text-center lg:text-left tracking-tight hidden">
             MarcaJá Appointments
           </h1>
           <div className="flex items-center gap-2 mb-8 justify-center lg:justify-start">
-            <span className="text-xs   font-medium text-primary-600/80">AGENDE • CONFIRME • ORGANIZE</span>
+            <span className="text-sm   font-medium text-primary-600/80">AGENDE • CONFIRME • ORGANIZE</span>
           </div>
           
           <p className="text-gray-600 text-center lg:text-left mb-12 text-lg font-light">
@@ -157,7 +157,7 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
                   </div>
                   <div>
                     <h3 className="text-lg font-sans font-medium text-gray-900">{t('auth.admin_access', 'Acesso Restrito')}</h3>
-                    <p className="text-xs text-gray-500 font-light">{t('auth.enter_password', 'Insira a palavra-passe para continuar')}</p>
+                    <p className="text-sm text-gray-500 font-light">{t('auth.enter_password', 'Insira a palavra-passe para continuar')}</p>
                   </div>
                 </div>
                 
@@ -205,7 +205,7 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
             )}
           </div>
           
-          <div className="mt-20 text-center lg:text-left text-xs font-medium text-gray-400  tracking-[0.4em]">
+          <div className="mt-20 text-center lg:text-left text-sm font-medium text-gray-400  tracking-[0.4em]">
             {t('landing.location')} &copy; {new Date().getFullYear()}
           </div>
         </div>

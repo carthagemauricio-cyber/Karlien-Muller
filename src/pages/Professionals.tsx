@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 
 export const Professionals = () => {
-  const { professionals, services, appointments, addProfessional, updateProfessional, removeProfessional } = useAppStore();
+ const { professionals, services, appointments, addProfessional, updateProfessional, removeProfessional } = useAppStore();
   const { t } = useTranslation();
   const [editingProf, setEditingProf] = useState<Professional | null | 'new'>(null);
   const [deletingProfId, setDeletingProfId] = useState<string | null>(null);
@@ -15,7 +15,7 @@ export const Professionals = () => {
   const daysOfWeek = [t('common.days.sun', 'Dom'), t('common.days.mon', 'Seg'), t('common.days.tue', 'Ter'), t('common.days.wed', 'Qua'), t('common.days.thu', 'Qui'), t('common.days.fri', 'Sex'), t('common.days.sat', 'Sáb')];
 
   const requestDelete = (id: string) => {
-    const isLinked = appointments.some(app => app.professionalId === id);
+  const isLinked = appointments.some(app => app.professionalId === id);
     if (isLinked) {
       toast.error(t('management.not_removable_linked'));
       return;
@@ -35,13 +35,13 @@ export const Professionals = () => {
     <div className="p-6 md:p-10 max-w-6xl mx-auto pb-24 md:pb-10 relative min-h-screen">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
         <div>
-          <h1 className="text-3xl  font-medium text-gray-900 mb-2">{t('management.professionals')}</h1>
+          <h1 className="text-[32px] font-bold text-gray-900 mb-2">{t('management.professionals')}</h1>
           <div className="h-1 w-20 bg-primary-400 mb-2"></div>
           <p className="text-gray-600 font-light">{t('management.professionals_subtitle')}</p>
         </div>
         <button 
           onClick={() => setEditingProf('new')}
-          className="bg-primary-600 hover:bg-primary-500 text-white px-8 py-4 rounded-full font-semibold shadow-xl shadow-primary-900/20 transition-all text-xs   flex items-center justify-center gap-3 font-sans">
+          className="bg-primary-600 hover:bg-primary-500 text-white px-8 py-4 rounded-full font-semibold shadow-xl shadow-primary-900/20 transition-all text-base   flex items-center justify-center gap-3 font-sans">
           <Plus size={18} /> {t('management.add_professional')}
         </button>
       </div>
@@ -61,8 +61,8 @@ export const Professionals = () => {
                 </div>
               </div>
               <div>
-                <h3 className="text-2xl font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{prof.name}</h3>
-                <div className="text-xs text-primary-500 font-semibold mt-2  ">
+                <h3 className="text-[24px] font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{prof.name}</h3>
+                <div className="text-sm text-primary-500 font-semibold mt-2  ">
                    {t('management.team_member_role', 'Specialist')}
                 </div>
               </div>
@@ -70,31 +70,31 @@ export const Professionals = () => {
 
             <div className="space-y-6 flex-1">
               <div>
-                <h4 className="text-xs font-semibold text-gray-500   mb-3">{t('management.specialties')}</h4>
+                <h4 className="text-sm font-semibold text-gray-500   mb-3">{t('management.specialties')}</h4>
                 <div className="flex flex-wrap gap-2">
                   {prof.specialties.map(specId => {
                     const serv = services.find(s => s.id === specId);
                     return serv ? (
-                      <span key={specId} className="px-3 py-1.5 bg-primary-50 text-primary-700 rounded-lg text-xs font-semibold  tracking-wider border border-primary-100 shadow-sm">
+                      <span key={specId} className="px-3 py-1.5 bg-primary-50 text-primary-700 rounded-lg text-sm font-semibold  tracking-wider border border-primary-100 shadow-sm">
                         {serv.name}
                       </span>
                     ) : null;
                   })}
                 </div>
                 {prof.specialties.length === 0 && (
-                  <span className="text-xs text-gray-400 italic font-medium">{t('management.no_specialties')}</span>
+                  <span className="text-sm text-gray-400 italic font-medium">{t('management.no_specialties')}</span>
                 )}
               </div>
 
               <div>
-                <h4 className="text-xs font-semibold text-gray-500   mb-3 mt-6">{t('management.schedule')}</h4>
+                <h4 className="text-sm font-semibold text-gray-500   mb-3 mt-6">{t('management.schedule')}</h4>
                 <div className="bg-gray-50 rounded-2xl p-4 border border-gray-100 shadow-inner">
                    <div className="flex gap-2 mb-3 justify-center">
                      {daysOfWeek.map((day, idx) => (
                        <div 
                          key={idx} 
                          className={cn(
-                           "w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold transition-all border",
+                           "w-7 h-7 rounded-lg flex items-center justify-center text-sm font-semibold transition-all border",
                            prof.availability.days.includes(idx) 
                              ? "bg-primary-100 border-primary-200 text-primary-700 shadow-sm" 
                              : "bg-white border-gray-200 text-gray-400"
@@ -115,12 +115,12 @@ export const Professionals = () => {
             <div className="flex gap-3 mt-8 pt-6 border-t border-gray-100">
               <button 
                 onClick={() => setEditingProf(prof)}
-                className="flex-1 py-3 text-xs font-semibold text-primary-600 border border-primary-200 hover:bg-primary-50 hover:text-primary-700 rounded-2xl transition-all   shadow-sm">
+                className="flex-1 py-3 text-sm font-semibold text-primary-600 border border-primary-200 hover:bg-primary-50 hover:text-primary-700 rounded-2xl transition-all   shadow-sm">
                 {t('management.edit')}
               </button>
               <button 
                 onClick={() => requestDelete(prof.id)}
-                className="py-3 px-6 text-xs font-semibold text-rose-500 hover:text-white border border-rose-200 hover:bg-rose-500 rounded-2xl transition-all   shadow-sm">
+                className="py-3 px-6 text-sm font-semibold text-rose-500 hover:text-white border border-rose-200 hover:bg-rose-500 rounded-2xl transition-all   shadow-sm">
                 {t('management.delete')}
               </button>
             </div>
@@ -149,18 +149,18 @@ export const Professionals = () => {
         <div className="fixed inset-0 z-[60] bg-gray-100/90 backdrop-blur-xl flex items-center justify-center p-4">
           <div className="bg-gray-50 rounded-2xl p-10 w-full max-w-sm shadow-2xl border border-gray-200 animate-in fade-in zoom-in-95 overflow-hidden relative">
             <div className="absolute top-0 left-0 w-full h-1 bg-rose-500"></div>
-            <h3 className="text-2xl font-sans text-gray-900 mb-3 font-medium">{t('management.delete_title')}</h3>
+            <h3 className="text-[24px] font-semibold">{t('management.delete_title')}</h3>
             <p className="text-gray-600 text-sm font-light leading-relaxed mb-8">{t('management.delete_confirm')}</p>
             <div className="flex gap-4">
               <button 
                 onClick={() => setDeletingProfId(null)}
-                className="flex-1 px-6 py-4 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-2xl font-semibold text-xs   transition-all"
+                className="flex-1 px-6 py-4 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-2xl font-semibold text-sm   transition-all"
               >
                 {t('common.cancel')}
               </button>
               <button 
                 onClick={confirmDelete}
-                className="flex-1 px-6 py-4 bg-rose-500 hover:bg-rose-400 text-white rounded-2xl font-semibold text-xs   transition-all shadow-xl shadow-rose-900/20"
+                className="flex-1 px-6 py-4 bg-rose-500 hover:bg-rose-400 text-white rounded-2xl font-semibold text-sm   transition-all shadow-xl shadow-rose-900/20"
               >
                 {t('management.delete_yes')}
               </button>
@@ -281,7 +281,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
         
         <form onSubmit={handleSubmit} className="space-y-8">
           <div>
-            <label className="block text-xs font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_name')}</label>
+            <label className="block text-sm font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_name')}</label>
             <input 
               type="text" 
               value={name}
@@ -292,7 +292,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
           </div>
           
           <div>
-            <label className="block text-xs font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_photo')}</label>
+            <label className="block text-sm font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_photo')}</label>
             <div className="flex items-center gap-6">
               <div className="relative group">
                 {photo ? (
@@ -313,14 +313,14 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
                   accept="image/*"
                   id="fotoProfissional"
                   onChange={handlePhotoUpload}
-                  className="w-full text-xs text-gray-500 font-semibold   file:cursor-pointer file:mr-6 file:py-3 file:px-6 file:rounded-xl file:border file:border-primary-400/20 file:text-xs file:font-semibold file: file: file:bg-primary-400/10 file:text-primary-400 hover:file:bg-primary-400/20 transition-all"
+                  className="w-full text-sm text-gray-500 font-semibold   file:cursor-pointer file:mr-6 file:py-3 file:px-6 file:rounded-xl file:border file:border-primary-400/20 file:text-sm file:font-semibold file: file: file:bg-primary-400/10 file:text-primary-400 hover:file:bg-primary-400/20 transition-all"
                 />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-primary-400/80   mb-4 ml-2">{t('management.specialties')}</label>
+            <label className="block text-sm font-semibold text-primary-400/80   mb-4 ml-2">{t('management.specialties')}</label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {services.map(service => (
                 <button
@@ -328,7 +328,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
                   key={service.id}
                   onClick={() => toggleSpecialty(service.id)}
                   className={cn(
-                    "px-4 py-3 rounded-2xl text-xs font-semibold   border transition-all",
+                    "px-4 py-3 rounded-2xl text-sm font-semibold   border transition-all",
                     specialties.includes(service.id)
                       ? "bg-primary-400/10 border-primary-400 text-primary-400 shadow-lg shadow-primary-900/20"
                       : "bg-white/50 border-gray-200 text-gray-500 hover:border-primary-400/30"
@@ -337,12 +337,12 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
                   {service.name}
                 </button>
               ))}
-              {services.length === 0 && <span className="text-xs text-gray-400 font-light italic">{t('management.add_services_first')}</span>}
+              {services.length === 0 && <span className="text-sm text-gray-400 font-light italic">{t('management.add_services_first')}</span>}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-primary-400/80   mb-4 ml-2">{t('management.professional_work_days')}</label>
+            <label className="block text-sm font-semibold text-primary-400/80   mb-4 ml-2">{t('management.professional_work_days')}</label>
             <div className="flex gap-4 justify-between max-w-sm">
               {daysOfWeek.map((day, idx) => (
                 <button
@@ -350,7 +350,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
                   key={idx}
                   onClick={() => toggleDay(idx)}
                   className={cn(
-                    "w-12 h-12 rounded-full flex flex-col items-center justify-center text-xs font-semibold  border transition-all",
+                    "w-12 h-12 rounded-full flex flex-col items-center justify-center text-sm font-semibold  border transition-all",
                     days.includes(idx)
                       ? "bg-primary-400 border-primary-400 text-white shadow-xl shadow-primary-900/20"
                       : "bg-white/50 border-gray-200 text-gray-400 hover:border-primary-400/30"
@@ -364,7 +364,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
 
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <label className="block text-xs font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_start_hour')}</label>
+              <label className="block text-sm font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_start_hour')}</label>
               <input 
                 type="time" 
                 lang="pt-PT"
@@ -374,7 +374,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_end_hour')}</label>
+              <label className="block text-sm font-semibold text-primary-400/80   mb-3 ml-2">{t('management.professional_end_hour')}</label>
               <input 
                 type="time" 
                 lang="pt-PT"
@@ -387,7 +387,7 @@ const ProfessionalModal = ({ prof, onClose, onSave }: { prof: Professional | nul
           
           <button 
             type="submit"
-            className="mt-10 w-full bg-primary-600 hover:bg-primary-500 text-white rounded-2xl py-5 px-8 font-semibold   transition-all shadow-2xl shadow-primary-900/40 active:scale-95 text-xs font-sans"
+            className="mt-10 w-full bg-primary-600 hover:bg-primary-500 text-white rounded-2xl py-5 px-8 font-semibold   transition-all shadow-2xl shadow-primary-900/40 active:scale-95 text-sm font-sans"
           >
             {prof ? t('management.save') : t('management.professional_create')}
           </button>

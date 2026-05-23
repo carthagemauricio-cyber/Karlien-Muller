@@ -13,12 +13,12 @@ import { Settings } from './pages/Settings';
 import { ArrowLeft, CalendarCheck } from 'lucide-react';
 
 function AppContent() {
-  const [appMode, setAppMode] = useState<'landing' | 'client' | 'admin'>('landing');
+ const [appMode, setAppMode] = useState<'landing' | 'client' | 'admin'>('landing');
   const [currentView, setCurrentView] = useState('dashboard');
   const { setAdminMode } = useAppStore();
 
   useEffect(() => {
-    setAdminMode(appMode === 'admin');
+  setAdminMode(appMode === 'admin');
   }, [appMode, setAdminMode]);
 
   if (appMode === 'landing') {
@@ -40,20 +40,20 @@ function AppContent() {
              </div>
              <div className="hidden sm:block">
                <h1 className="text-xl font-bold text-primary-900 tracking-tight leading-tight">Marca<span className="text-secondary-500">Já</span></h1>
-               <p className="text-xs font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
+               <p className="text-sm font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
              </div>
            </div>
            
            <div className="flex items-center gap-2 md:gap-4">
              <button 
                onClick={() => setCurrentView('book')}
-               className={`text-xs font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'book' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
+               className={`text-sm font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'book' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
              >
                Agendar
              </button>
              <button 
                onClick={() => setCurrentView('my-appointments')}
-               className={`text-xs font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'my-appointments' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
+               className={`text-sm font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'my-appointments' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
              >
                Consultar
              </button>
@@ -62,7 +62,7 @@ function AppContent() {
 
              <button 
                onClick={() => setAppMode('landing')}
-               className="flex items-center gap-2 text-xs font-bold   text-gray-600 hover:text-secondary-400 transition-all bg-gray-50 px-4 md:px-6 py-3 rounded-full border border-gray-200 shadow-lg font-sans"
+               className="flex items-center gap-2 text-sm font-bold   text-gray-600 hover:text-secondary-400 transition-all bg-gray-50 px-4 md:px-6 py-3 rounded-full border border-gray-200 shadow-lg font-sans"
              >
                <ArrowLeft size={16} /> <span>Voltar</span>
              </button>

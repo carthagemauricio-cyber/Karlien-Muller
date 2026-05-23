@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock } from 'luci
 import { cn } from '../lib/utils';
 
 export const CalendarView = () => {
-  const { appointments, professionals, services } = useAppStore();
+ const { appointments, professionals, services } = useAppStore();
   const { t, i18n } = useTranslation();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
@@ -19,7 +19,7 @@ export const CalendarView = () => {
   const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
   
   const dayAppointments = useMemo(() => {
-    return appointments
+  return appointments
       .filter(a => a.date === selectedDateStr)
       .sort((a, b) => a.time.localeCompare(b.time));
   }, [appointments, selectedDateStr]);
@@ -38,7 +38,7 @@ export const CalendarView = () => {
     <div className="p-6 md:p-10 max-w-6xl mx-auto pb-24 md:pb-10">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-3xl  font-medium text-gray-900 mb-2">{t('calendar.title')}</h1>
+          <h1 className="text-[32px] font-bold text-gray-900 mb-2">{t('calendar.title')}</h1>
           <div className="h-1 w-20 bg-primary-400 mb-4"></div>
           <p className="text-gray-600 flex items-center gap-2 font-light">
              <CalendarIcon size={16} className="text-primary-400" /> 
@@ -53,7 +53,7 @@ export const CalendarView = () => {
           >
             <ChevronLeft size={20} />
           </button>
-          <span className="text-xs font-semibold   px-4 text-secondary-200">{t('calendar.this_week')}</span>
+          <span className="text-sm font-semibold   px-4 text-secondary-200">{t('calendar.this_week')}</span>
           <button 
             onClick={() => setSelectedDate(prev => addDays(prev, 7))}
             className="p-2 hover:bg-gray-100 rounded-full text-gray-600 hover:text-primary-400 transition-colors"
@@ -81,7 +81,7 @@ export const CalendarView = () => {
               )}
             >
               <span className={cn(
-                "text-xs font-semibold   mb-1",
+                "text-sm font-semibold   mb-1",
                 isSelected ? "text-white/80" : "text-gray-500"
               )}>
                 {format(day, 'E', { locale: currentLocale })}
@@ -104,9 +104,9 @@ export const CalendarView = () => {
       <div className="bg-gray-50 rounded-2xl p-6 md:p-10 shadow-2xl border border-gray-200 relative overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary-400/30 to-transparent"></div>
         
-        <h3 className="text-2xl font-sans text-gray-900 mb-8 flex items-center justify-between">
+        <h3 className="text-[24px] font-sans text-gray-900 mb-8 flex items-center justify-between">
            <span>{t('calendar.appointments_title')}</span>
-           <span className="text-xs font-semibold   bg-primary-400/10 text-primary-400 px-4 py-2 rounded-full border border-primary-400/20">
+           <span className="text-sm font-semibold   bg-primary-400/10 text-primary-400 px-4 py-2 rounded-full border border-primary-400/20">
              {dayAppointments.length === 1 ? t('calendar.appointments_count_one') : t('calendar.appointments_count', { count: dayAppointments.length })}
            </span>
         </h3>
@@ -130,7 +130,7 @@ export const CalendarView = () => {
                   )}
                 >
                   <div className="flex items-center gap-5">
-                    <div className="bg-gray-50 p-3.5 rounded-2xl font-mono text-xs font-semibold whitespace-nowrap flex items-center gap-2 shadow-inner border border-gray-200 text-primary-400">
+                    <div className="bg-gray-50 p-3.5 rounded-2xl font-mono text-sm font-semibold whitespace-nowrap flex items-center gap-2 shadow-inner border border-gray-200 text-primary-400">
                       <Clock size={16} />
                       {apt.time}h
                     </div>
@@ -143,7 +143,7 @@ export const CalendarView = () => {
                         {apt.status === 'Em Progresso' && <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>}
                         {apt.status === 'Concluído' && <div className="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]"></div>}
                       </h4>
-                      <p className="text-xs font-mono text-gray-500   mt-1">{apt.clientPhone}</p>
+                      <p className="text-sm font-mono text-gray-500   mt-1">{apt.clientPhone}</p>
                     </div>
                   </div>
                   

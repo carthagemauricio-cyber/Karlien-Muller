@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { Appointment } from '../types';
 
 export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () => void }) => {
-  const { services, professionals, publicSlots, appointments, addAppointment } = useAppStore();
+ const { services, professionals, publicSlots, appointments, addAppointment } = useAppStore();
   const { t, i18n } = useTranslation();
   const [step, setStep] = useState(1);
   
@@ -26,7 +26,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
 
   // Scroll to top on step change
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
   // Derived Values
@@ -166,7 +166,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
           <div className="w-24 h-24 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-8 animate-in zoom-in-50 duration-500 shadow-sm border border-emerald-100">
             <CheckCircle2 size={48} />
           </div>
-          <h2 className="text-3xl font-semibold text-gray-900 mb-4 tracking-tight">{t('booking.success_title')}</h2>
+          <h2 className="text-[32px] font-bold text-gray-900 mb-4 tracking-tight">{t('booking.success_title')}</h2>
           <div className="h-0.5 w-16 bg-primary-400 mx-auto mb-6"></div>
           <p className="text-gray-600 mb-8 leading-relaxed px-2 text-base font-medium">
             Seu agendamento foi enviado e está aguardando confirmação.
@@ -227,8 +227,8 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
            </button>
          )}
          <div className="flex-1">
-           <p className="text-xs font-semibold text-primary-500   mb-1 opacity-70">{t('booking.step_of', { current: step, total: 5 })}</p>
-           <h2 className="text-xl md:text-2xl font-semibold text-gray-900 leading-none">
+           <p className="text-base font-semibold text-primary-500   mb-1 opacity-70">{t('booking.step_of', { current: step, total: 5 })}</p>
+           <h2 className="text-xl md:text-[24px] font-semibold text-gray-900 leading-none">
              {step === 1 && t('booking.select_service')}
              {step === 2 && t('booking.select_professional')}
              {step === 3 && t('booking.select_date')}
@@ -249,7 +249,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
           <div className="space-y-4">
              <div className="flex items-center gap-3 mb-6">
                 <Scissors className="text-gray-500" size={18} />
-                <h4 className="text-xs font-semibold text-gray-500  tracking-[0.1em]">{t('booking.all_services', 'All Services')}</h4>
+                <h4 className="text-sm font-semibold text-gray-500  tracking-[0.1em]">{t('booking.all_services', 'All Services')}</h4>
              </div>
 
             {services.map(service => (
@@ -268,7 +268,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 </div>
                 <div className="flex-1">
                   <h3 className="text-xl font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{service.name}</h3>
-                  <div className="flex items-center gap-2 text-xs text-gray-500 mt-1 font-medium tracking-wide">
+                  <div className="flex items-center gap-2 text-sm text-gray-500 mt-1 font-medium tracking-wide">
                     <Clock size={16} className="text-primary-400" /> {service.duration} MIN
                   </div>
                 </div>
@@ -298,7 +298,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                   <img src={prof.photo} alt={prof.name} className="w-20 h-20 md:w-24 md:h-24 rounded-[24px] object-cover shadow-sm border border-gray-100 group-hover:border-primary-300 transition-all" />
                   <div className="flex-1">
                     <h3 className="text-xl font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{prof.name}</h3>
-                    <p className="text-xs text-gray-500 mt-2 font-semibold  ">{t('booking.specialist_available')}</p>
+                    <p className="text-sm text-gray-500 mt-2 font-semibold  ">{t('booking.specialist_available')}</p>
                   </div>
                   <ChevronRight className="text-gray-300 group-hover:text-primary-400 transition-colors" size={24} />
                 </button>
@@ -333,13 +333,13 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                        : "bg-white border-gray-200 hover:border-primary-300 text-gray-700 hover:shadow-md"
                     )}
                   >
-                    <span className={cn("text-xs   font-semibold mb-3", date === dateStr ? "text-primary-600" : "text-gray-500 group-hover:text-primary-500")}>
+                    <span className={cn("text-sm   font-semibold mb-3", date === dateStr ? "text-primary-600" : "text-gray-500 group-hover:text-primary-500")}>
                       {format(d, 'eee', { locale: currentLocale })}
                     </span>
-                    <span className="text-3xl md:text-3xl font-semibold leading-none mb-2">
+                    <span className="text-[32px] font-bold leading-none mb-2">
                       {format(d, 'dd')}
                     </span>
-                    <span className={cn("text-xs font-semibold  ", date === dateStr ? "text-primary-500" : "text-secondary-500")}>
+                    <span className={cn("text-sm font-semibold  ", date === dateStr ? "text-primary-500" : "text-secondary-500")}>
                       {format(d, 'MMM', { locale: currentLocale })}
                     </span>
                     {!worksThisDay && (
@@ -380,7 +380,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 <div className="col-span-3 sm:col-span-4 text-center py-16 bg-gray-50 rounded-2xl border-2 border-gray-200 border-dashed shadow-inner">
                   <Clock className="mx-auto text-gray-300 mb-6" size={48} />
                   <p className="text-gray-500 font-medium mb-6">{t('booking.sold_out')}</p>
-                  <button onClick={handleBack} className="text-primary-500 font-semibold   text-xs hover:text-primary-400 transition-colors">{t('booking.choose_another_date')}</button>
+                  <button onClick={handleBack} className="text-primary-500 font-semibold   text-sm hover:text-primary-400 transition-colors">{t('booking.choose_another_date')}</button>
                 </div>
               )}
             </div>
@@ -392,7 +392,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
           <div className="bg-white p-8 md:p-10 rounded-2xl shadow-sm border border-gray-200 animate-in slide-in-from-bottom-8">
              <div className="space-y-8">
                 <div>
-                  <label className="block text-xs font-semibold text-primary-500   mb-4">{t('booking.name_label')}</label>
+                  <label className="block text-sm font-semibold text-primary-500   mb-4">{t('booking.name_label')}</label>
                   <div className="relative group">
                     <User className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={20} />
                     <input 
@@ -406,7 +406,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-primary-500   mb-4">{t('booking.phone_label')}</label>
+                  <label className="block text-sm font-semibold text-primary-500   mb-4">{t('booking.phone_label')}</label>
                   <div className="relative group">
                     <Phone className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={20} />
                     <input 
@@ -428,9 +428,9 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
          <div className="fixed bottom-0 left-0 right-0 p-6 md:p-8 bg-white/95 backdrop-blur-xl border-t border-gray-200 pb-safe z-30 shadow-2xl rounded-t-[40px]">
            <div className="max-w-2xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="hidden md:block">
-                 <p className="text-3xl font-semibold text-primary-600">{formatCurrency(selectedService?.price || 0)}</p>
+                 <p className="text-[32px] font-bold text-primary-600">{formatCurrency(selectedService?.price || 0)}</p>
                  <p className="text-sm font-medium text-gray-500 tracking-wide">{selectedService?.name}</p>
-                 <p className="text-xs text-gray-400 mt-2   font-semibold">
+                 <p className="text-sm text-gray-400 mt-2   font-semibold">
                    {format(parseISO(date), 'dd/MM', { locale: currentLocale })} • {time}H • {selectedProfessional?.name}
                  </p>
               </div>

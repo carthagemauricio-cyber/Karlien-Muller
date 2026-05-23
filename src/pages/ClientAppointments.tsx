@@ -6,7 +6,7 @@ import { ptBR, enUS } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
 
 export const ClientAppointments = () => {
-  const { services, professionals, subscribeToAppointmentsSearch } = useAppStore();
+ const { services, professionals, subscribeToAppointmentsSearch } = useAppStore();
   const { t, i18n } = useTranslation();
   const [nameSearch, setNameSearch] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
@@ -18,7 +18,7 @@ export const ClientAppointments = () => {
   const currentLocale = i18n.language.startsWith('pt') ? ptBR : enUS;
 
   useEffect(() => {
-    return () => {
+  return () => {
       // Cleanup subscription when component unmounts
       if (searchUnsub.current) searchUnsub.current();
     }
@@ -50,15 +50,15 @@ export const ClientAppointments = () => {
   const getStatusBadge = (status: string) => {
     switch(status) {
       case 'Confirmado':
-        return <span className="px-3 py-1.5 bg-emerald-500/10 text-emerald-400 rounded-full text-xs font-semibold flex items-center gap-1.5 w-max border border-emerald-500/20  "><CheckCircle2 size={12}/> {t('common.confirm')}</span>;
+        return <span className="px-3 py-1.5 bg-emerald-500/10 text-emerald-400 rounded-full text-base font-semibold flex items-center gap-1.5 w-max border border-emerald-500/20  "><CheckCircle2 size={12}/> {t('common.confirm')}</span>;
       case 'Cancelado':
-        return <span className="px-3 py-1.5 bg-rose-500/10 text-rose-400 rounded-full text-xs font-semibold flex items-center gap-1.5 w-max border border-rose-500/20  "><XCircle size={12}/> {t('dashboard.cancel_btn')}</span>;
+        return <span className="px-3 py-1.5 bg-rose-500/10 text-rose-400 rounded-full text-sm font-semibold flex items-center gap-1.5 w-max border border-rose-500/20  "><XCircle size={12}/> {t('dashboard.cancel_btn')}</span>;
       case 'Em Progresso':
-        return <span className="px-3 py-1.5 bg-blue-500/10 text-blue-400 rounded-full text-xs font-semibold flex items-center gap-1.5 w-max border border-blue-500/20  "><Activity size={12}/> {t('common.in_progress', 'Em Progresso')}</span>;
+        return <span className="px-3 py-1.5 bg-blue-500/10 text-blue-400 rounded-full text-sm font-semibold flex items-center gap-1.5 w-max border border-blue-500/20  "><Activity size={12}/> {t('common.in_progress', 'Em Progresso')}</span>;
       case 'Concluído':
-        return <span className="px-3 py-1.5 bg-purple-500/10 text-purple-400 rounded-full text-xs font-semibold flex items-center gap-1.5 w-max border border-purple-500/20  "><CheckSquare size={12}/> {t('common.completed', 'Concluído')}</span>;
+        return <span className="px-3 py-1.5 bg-purple-500/10 text-purple-400 rounded-full text-sm font-semibold flex items-center gap-1.5 w-max border border-purple-500/20  "><CheckSquare size={12}/> {t('common.completed', 'Concluído')}</span>;
       default:
-        return <span className="px-3 py-1.5 bg-amber-500/10 text-amber-400 rounded-full text-xs font-semibold flex items-center gap-1.5 w-max border border-amber-500/20  "><Clock size={12}/> {t('common.pending', 'Pendente')}</span>;
+        return <span className="px-3 py-1.5 bg-amber-500/10 text-amber-400 rounded-full text-sm font-semibold flex items-center gap-1.5 w-max border border-amber-500/20  "><Clock size={12}/> {t('common.pending', 'Pendente')}</span>;
     }
   };
 
@@ -69,7 +69,7 @@ export const ClientAppointments = () => {
             <div className="w-20 h-20 bg-primary-50 text-primary-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-primary-100">
                 <Calendar size={36} />
             </div>
-            <h1 className="text-3xl font-semibold text-gray-900 mb-2">{t('my_bookings.title')}</h1>
+            <h1 className="text-[32px] font-bold text-gray-900 mb-2">{t('my_bookings.title')}</h1>
             <div className="h-1 w-16 bg-primary-400 mx-auto mb-4"></div>
             <p className="text-gray-500 font-medium text-sm">{t('my_bookings.subtitle')}</p>
         </div>
@@ -88,7 +88,7 @@ export const ClientAppointments = () => {
                 />
                 <button
                     type="submit"
-                    className="bg-primary-600 text-white px-8 font-semibold   text-xs hover:bg-primary-500 transition-all active:scale-95 border-l border-primary-700/20"
+                    className="bg-primary-600 text-white px-8 font-semibold   text-sm hover:bg-primary-500 transition-all active:scale-95 border-l border-primary-700/20"
                     disabled={isSearching}
                 >
                     {isSearching ? <SearchIcon size={16} className="animate-spin" /> : t('my_bookings.search_btn')}
@@ -111,8 +111,8 @@ export const ClientAppointments = () => {
                                 </div>
                                 
                                 <div className="pr-24">
-                                    <h3 className="font-semibold text-2xl text-gray-900 mb-2">{service?.name}</h3>
-                                    <p className="text-xs font-semibold text-primary-500  ">{app.clientName}</p>
+                                    <h3 className="font-semibold text-[24px] text-gray-900 mb-2">{service?.name}</h3>
+                                    <p className="text-sm font-semibold text-primary-500  ">{app.clientName}</p>
                                 </div>
                                 
                                 <div className="w-full h-px bg-gray-100"></div>

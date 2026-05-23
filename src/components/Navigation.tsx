@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface NavItemProps {
-  icon: React.ReactNode;
+ icon: React.ReactNode;
   label: string;
   isActive: boolean;
   onClick: () => void;
@@ -13,7 +13,7 @@ interface NavItemProps {
 
 const NavItem = ({ icon, label, isActive, onClick }: NavItemProps) => {
   return (
-    <button
+  <button
       onClick={onClick}
       className={cn(
         "flex w-full items-center gap-3 rounded-2xl px-4 py-3 transition-all duration-300 group",
@@ -51,7 +51,7 @@ export const Sidebar = ({
           </div>
           <div>
             <h1 className="text-xl font-bold text-primary-900 tracking-tight leading-tight">Marca<span className="text-secondary-500">Já</span></h1>
-            <p className="text-xs font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
+            <p className="text-sm font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
           </div>
         </div>
         <div className="px-2">
@@ -79,7 +79,7 @@ export const Sidebar = ({
           onClick={() => setCurrentView('book')} 
         />
         
-        <div className="mt-8 mb-2 px-4 text-xs font-semibold   text-gray-500">
+        <div className="mt-8 mb-2 px-4 text-sm font-semibold   text-gray-500">
           {t('navigation.management', 'Gestão')}
         </div>
         <NavItem 
@@ -94,7 +94,7 @@ export const Sidebar = ({
           isActive={currentView === 'services'} 
           onClick={() => setCurrentView('services')} 
         />
-        <div className="mt-4 mb-2 px-4 text-xs font-semibold   text-gray-500">
+        <div className="mt-4 mb-2 px-4 text-sm font-semibold   text-gray-500">
           {t('navigation.system', 'Sistema')}
         </div>
         <NavItem 
@@ -170,7 +170,7 @@ export const MobileNav = ({
           <div className="p-1.5 rounded-full mb-1 transition-all bg-transparent">
             <LogOut size={20} />
           </div>
-          <span className="text-xs font-medium tracking-tight">{t('navigation.exit', 'Sair')}</span>
+          <span className="text-sm font-medium tracking-tight">{t('navigation.exit', 'Sair')}</span>
         </button>
       </div>
     </div>

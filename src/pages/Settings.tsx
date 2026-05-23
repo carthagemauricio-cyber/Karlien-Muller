@@ -4,13 +4,13 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 
 export const Settings = () => {
-  const { t } = useTranslation();
+ const { t } = useTranslation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const handlePasswordChange = (e: React.FormEvent) => {
-    e.preventDefault();
+  e.preventDefault();
     const storedPassword = localStorage.getItem('admin_password') || '123456';
     
     if (currentPassword !== storedPassword) {
@@ -38,7 +38,7 @@ export const Settings = () => {
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto pb-24 md:pb-10 relative min-h-screen">
       <div className="mb-10">
-        <h1 className="text-3xl  font-medium text-gray-900 mb-2">{t('settings.title', 'Configurações de Segurança')}</h1>
+        <h1 className="text-[32px] font-bold text-gray-900 mb-2">{t('settings.title', 'Configurações de Segurança')}</h1>
         <div className="h-1 w-20 bg-primary-400 mb-2"></div>
         <p className="text-gray-600 font-light">{t('settings.subtitle', 'Gerencie as credenciais de acesso da equipe')}</p>
       </div>
@@ -49,14 +49,14 @@ export const Settings = () => {
             <Lock size={24} />
           </div>
           <div>
-            <h2 className="text-2xl font-sans font-medium text-gray-900">{t('settings.change_password', 'Alterar Palavra-passe')}</h2>
-            <p className="text-sm text-gray-600 font-light">{t('settings.change_password_desc', 'Defina uma nova palavra-passe para a área da equipe')}</p>
+            <h2 className="text-[24px] font-semibold text-gray-900">{t('settings.change_password', 'Alterar Palavra-passe')}</h2>
+            <p className="text-base text-gray-600 font-light">{t('settings.change_password_desc', 'Defina uma nova palavra-passe para a área da equipe')}</p>
           </div>
         </div>
 
         <form onSubmit={handlePasswordChange} className="space-y-6">
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
+            <label className="block text-sm font-semibold text-primary-400/80   ml-2">
               {t('settings.current_password', 'Palavra-passe Atual')}
             </label>
             <input
@@ -69,7 +69,7 @@ export const Settings = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
+            <label className="block text-sm font-semibold text-primary-400/80   ml-2">
               {t('settings.new_password', 'Nova Palavra-passe')}
             </label>
             <input
@@ -82,7 +82,7 @@ export const Settings = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
+            <label className="block text-sm font-semibold text-primary-400/80   ml-2">
               {t('settings.confirm_password', 'Confirmar Nova Palavra-passe')}
             </label>
             <input
@@ -96,7 +96,7 @@ export const Settings = () => {
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-3 bg-primary-600 hover:bg-primary-500 text-white px-8 py-5 rounded-2xl font-semibold shadow-xl shadow-primary-900/20 transition-all text-xs   font-sans pt-6 mt-4"
+            className="w-full flex items-center justify-center gap-3 bg-primary-600 hover:bg-primary-500 text-white px-8 py-5 rounded-2xl font-semibold shadow-xl shadow-primary-900/20 transition-all text-sm   font-sans pt-6 mt-4"
           >
             <Save size={18} /> {t('common.save', 'Guardar Alterações')}
           </button>
