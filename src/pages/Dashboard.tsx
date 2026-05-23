@@ -69,13 +69,12 @@ export const Dashboard = () => {
   return (
     <div className="p-6 md:p-10 max-w-7xl mx-auto pb-24 md:pb-10 min-h-screen">
       <div className="mb-10">
-        <h1 className="text-4xl font-sans font-medium text-gray-900 mb-2">{t('dashboard.title')}</h1>
-        <div className="h-1 w-20 bg-primary-400 mb-2"></div>
-        <p className="text-gray-600 font-light">{t('dashboard.subtitle')}</p>
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">{t('dashboard.title')}</h1>
+        <p className="text-gray-500 font-medium text-lg">{t('dashboard.subtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-10">
-        <div className="bg-white rounded-[32px] p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-primary-300 transition-all relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-primary-300 transition-all relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-primary-400/5 to-secondary-400/5 rounded-bl-full pointer-events-none"></div>
           <div className="flex items-center justify-between mb-6">
             <div className="w-12 h-12 rounded-2xl bg-primary-50 text-primary-600 flex items-center justify-center border border-primary-100">
@@ -83,35 +82,35 @@ export const Dashboard = () => {
             </div>
             <TrendingUp size={20} className="text-emerald-500" />
           </div>
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-widest mb-1">{t('dashboard.total_bookings')}</p>
-          <h2 className="text-4xl font-bold text-primary-600">{appointments.length}</h2>
+          <p className="text-xs text-gray-500 font-semibold   mb-1">{t('dashboard.total_bookings')}</p>
+          <h2 className="text-3xl font-semibold text-primary-600">{appointments.length}</h2>
         </div>
 
-        <div className="bg-white rounded-[32px] p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-secondary-300 transition-all relative overflow-hidden">
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-secondary-300 transition-all relative overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-secondary-400/5 to-primary-400/5 rounded-bl-full pointer-events-none"></div>
           <div className="flex items-center justify-between mb-6">
             <div className="w-12 h-12 rounded-2xl bg-secondary-50 text-secondary-600 flex items-center justify-center border border-secondary-100">
               <Users size={24} />
             </div>
           </div>
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-widest mb-1">{t('dashboard.clients_today')}</p>
-          <h2 className="text-4xl font-bold text-secondary-600">{uniqueClientsToday}</h2>
+          <p className="text-xs text-gray-500 font-semibold   mb-1">{t('dashboard.clients_today')}</p>
+          <h2 className="text-3xl font-semibold text-secondary-600">{uniqueClientsToday}</h2>
         </div>
 
-        <div className="bg-white rounded-[32px] p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-primary-300 transition-all">
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-200 flex flex-col group hover:border-primary-300 transition-all">
           <div className="flex items-center justify-between mb-6">
             <div className="w-12 h-12 rounded-2xl bg-gray-50 text-primary-600 flex items-center justify-center border border-gray-100">
               <Clock size={24} />
             </div>
           </div>
-          <p className="text-xs text-gray-500 font-bold uppercase tracking-widest mb-1">{t('dashboard.pending_today')}</p>
-          <h2 className="text-4xl font-bold text-gray-900">
+          <p className="text-xs text-gray-500 font-semibold   mb-1">{t('dashboard.pending_today')}</p>
+          <h2 className="text-3xl font-semibold text-gray-900">
             {todayAppointments.filter(a => a.status === 'Pendente').length}
           </h2>
         </div>
       </div>
 
-      <div className="bg-white rounded-[40px] shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
         {/* Filters Bar */}
         <div className="p-6 border-b border-gray-200 flex flex-col md:flex-row gap-4 justify-between bg-white z-10 relative">
           <div className="relative flex-1 max-w-md group focus-within:ring-2 focus-within:ring-primary-500/30 rounded-2xl transition-all">
@@ -155,13 +154,13 @@ export const Dashboard = () => {
               const dateObj = parseISO(app.date);
 
               return (
-                <div key={app.id} className="bg-white p-6 rounded-[32px] border border-gray-200 shadow-sm flex flex-col gap-4">
+                <div key={app.id} className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-4">
                   <div className="flex justify-between items-start">
                     <div>
-                      <h4 className="font-bold text-xl text-gray-900">
+                      <h4 className="font-semibold text-xl text-gray-900">
                         {app.clientName}
                       </h4>
-                      <p className="text-xs text-primary-500 font-bold mt-1">{app.clientPhone}</p>
+                      <p className="text-xs text-primary-500 font-semibold mt-1">{app.clientPhone}</p>
                     </div>
                     {getStatusBadge(app.status)}
                   </div>
@@ -170,27 +169,27 @@ export const Dashboard = () => {
                   
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center gap-4 text-sm">
-                      <div className="w-9 h-9 rounded-[14px] bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
+                      <div className="w-9 h-9 rounded-xl bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
                          <Scissors size={16} className="text-primary-600" />
                       </div>
                       <span className="font-medium text-gray-800">{service?.name}</span>
                     </div>
                     <div className="flex items-center gap-4 text-sm">
                        {professional?.photo ? (
-                         <img src={professional.photo} alt={professional.name} className="w-9 h-9 rounded-[14px] object-cover shrink-0 border border-gray-200" />
+                         <img src={professional.photo} alt={professional.name} className="w-9 h-9 rounded-xl object-cover shrink-0 border border-gray-200" />
                        ) : (
-                         <div className="w-9 h-9 rounded-[14px] bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
+                         <div className="w-9 h-9 rounded-xl bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
                            <User size={16} className="text-primary-600" />
                          </div>
                        )}
                       <span className="font-medium text-gray-700">{professional?.name}</span>
                     </div>
                     <div className="flex items-center gap-4 text-sm">
-                      <div className="w-9 h-9 rounded-[14px] bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
+                      <div className="w-9 h-9 rounded-xl bg-primary-50 flex items-center justify-center shrink-0 border border-primary-100">
                         <Clock size={16} className="text-primary-600" />
                       </div>
                       <span className="font-medium text-gray-700">
-                        {format(dateObj, 'dd MMM yyyy', { locale: currentLocale })} às <strong className="text-primary-600 font-bold">{app.time}h</strong>
+                        {format(dateObj, 'dd MMM yyyy', { locale: currentLocale })} às <strong className="text-primary-600 font-semibold">{app.time}h</strong>
                       </span>
                     </div>
                   </div>
@@ -200,7 +199,7 @@ export const Dashboard = () => {
                      {app.status === 'Pendente' && (
                         <button 
                           onClick={() => handleStatusChange(app.id, 'Confirmado')}
-                          className="flex-1 py-3 bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold hover:bg-emerald-600/30 transition-all uppercase tracking-widest shadow-lg shadow-emerald-900/10 font-sans"
+                          className="flex-1 py-3 bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold hover:bg-emerald-600/30 transition-all   shadow-lg shadow-emerald-900/10 font-sans"
                         >
                           {t('dashboard.confirm_btn', 'Confirmar')}
                         </button>
@@ -208,7 +207,7 @@ export const Dashboard = () => {
                      {app.status === 'Confirmado' && (
                         <button 
                           onClick={() => handleStatusChange(app.id, 'Em Progresso')}
-                          className="flex-1 py-3 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-semibold hover:bg-blue-600/30 transition-all uppercase tracking-widest shadow-lg shadow-blue-900/10 font-ui"
+                          className="flex-1 py-3 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-semibold hover:bg-blue-600/30 transition-all   shadow-lg shadow-blue-900/10 "
                         >
                           {t('common.start', 'Iniciar')}
                         </button>
@@ -216,7 +215,7 @@ export const Dashboard = () => {
                      {app.status === 'Em Progresso' && (
                         <button 
                           onClick={() => handleStatusChange(app.id, 'Concluído')}
-                          className="flex-1 py-3 bg-purple-600/20 text-purple-400 border border-purple-500/30 rounded-xl text-xs font-semibold hover:bg-purple-600/30 transition-all uppercase tracking-widest shadow-lg shadow-purple-900/10 font-ui"
+                          className="flex-1 py-3 bg-purple-600/20 text-purple-400 border border-purple-500/30 rounded-xl text-xs font-semibold hover:bg-purple-600/30 transition-all   shadow-lg shadow-purple-900/10 font-ui"
                         >
                           {t('common.finish', 'Finalizar')}
                         </button>
@@ -224,7 +223,7 @@ export const Dashboard = () => {
                       {['Pendente', 'Confirmado', 'Em Progresso'].includes(app.status) && (
                         <button 
                           onClick={() => handleStatusChange(app.id, 'Cancelado')}
-                          className="flex-1 py-3 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-xl text-xs font-semibold hover:bg-rose-500/20 transition-all uppercase tracking-widest font-ui"
+                          className="flex-1 py-3 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-xl text-xs font-semibold hover:bg-rose-500/20 transition-all   font-ui"
                         >
                           {t('dashboard.cancel_btn')}
                         </button>
@@ -232,7 +231,7 @@ export const Dashboard = () => {
                       {app.status === 'Cancelado' && (
                         <button 
                           onClick={() => handleStatusChange(app.id, 'Pendente')}
-                          className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition-all uppercase tracking-widest font-ui"
+                          className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-200 transition-all   font-ui"
                         >
                           {t('dashboard.reactivate_btn')}
                         </button>
@@ -249,7 +248,7 @@ export const Dashboard = () => {
               )
             })
           ) : (
-            <div className="text-center py-16 text-gray-500 font-light bg-gray-50/50 rounded-[32px] border border-gray-200 border-dashed">
+            <div className="text-center py-16 text-gray-500 font-light bg-gray-50/50 rounded-2xl border border-gray-200 border-dashed">
               {t('dashboard.no_appointments')}
             </div>
           )}
@@ -260,13 +259,13 @@ export const Dashboard = () => {
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-white/50 text-secondary-400 border-b border-gray-200">
               <tr>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_client')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_contact')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_service')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_professional')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_date_time')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em]">{t('dashboard.table_status')}</th>
-                <th className="px-8 py-5 font-semibold text-[10px] uppercase tracking-[0.2em] text-right">{t('dashboard.table_action')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_client')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_contact')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_service')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_professional')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_date_time')}</th>
+                <th className="px-8 py-5 font-semibold text-xs  ">{t('dashboard.table_status')}</th>
+                <th className="px-8 py-5 font-semibold text-xs   text-right">{t('dashboard.table_action')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
@@ -279,10 +278,10 @@ export const Dashboard = () => {
                   return (
                     <tr key={app.id} className="hover:bg-gray-50 transition-all group">
                       <td className="px-8 py-6">
-                        <div className="font-bold text-lg text-gray-900 group-hover:text-primary-700 transition-colors uppercase tracking-tight">{app.clientName}</div>
-                        <div className="text-[10px] text-gray-500 mt-1 uppercase tracking-widest font-mono">{t('dashboard.created_at', { date: format(new Date(app.createdAt || new Date()), 'dd/MM, HH:mm') })}</div>
+                        <div className="font-semibold text-lg text-gray-900 group-hover:text-primary-700 transition-colors  tracking-tight">{app.clientName}</div>
+                        <div className="text-xs text-gray-500 mt-1   font-mono">{t('dashboard.created_at', { date: format(new Date(app.createdAt || new Date()), 'dd/MM, HH:mm') })}</div>
                       </td>
-                      <td className="px-8 py-6 font-mono text-xs text-gray-600 group-hover:text-primary-600 font-bold">{app.clientPhone}</td>
+                      <td className="px-8 py-6 font-mono text-xs text-gray-600 group-hover:text-primary-600 font-semibold">{app.clientPhone}</td>
                       <td className="px-8 py-6 text-gray-800 font-medium">{service?.name}</td>
                       <td className="px-8 py-6">
                         <div className="flex items-center gap-3">
@@ -291,8 +290,8 @@ export const Dashboard = () => {
                         </div>
                       </td>
                       <td className="px-8 py-6">
-                        <div className="font-bold text-gray-900 font-ui text-xs">{format(dateObj, 'dd/MMM/yyyy', { locale: currentLocale })}</div>
-                        <div className="text-[10px] text-primary-600 mt-1 uppercase tracking-widest font-bold font-mono">{app.time}h</div>
+                        <div className="font-semibold text-gray-900 font-ui text-xs">{format(dateObj, 'dd/MMM/yyyy', { locale: currentLocale })}</div>
+                        <div className="text-xs text-primary-600 mt-1   font-semibold font-mono">{app.time}h</div>
                       </td>
                       <td className="px-8 py-6">
                         {getStatusBadge(app.status)}
@@ -302,7 +301,7 @@ export const Dashboard = () => {
                           {app.status === 'Pendente' && (
                             <button 
                               onClick={() => handleStatusChange(app.id, 'Confirmado')}
-                              className="px-4 py-2 bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-600/30 transition-all shadow-md shadow-emerald-900/10"
+                              className="px-4 py-2 bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold   hover:bg-emerald-600/30 transition-all shadow-md shadow-emerald-900/10"
                             >
                               {t('dashboard.confirm_btn', 'Confirmar')}
                             </button>
@@ -310,7 +309,7 @@ export const Dashboard = () => {
                           {app.status === 'Confirmado' && (
                             <button 
                               onClick={() => handleStatusChange(app.id, 'Em Progresso')}
-                              className="px-4 py-2 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-blue-600/30 transition-all shadow-md shadow-blue-900/10"
+                              className="px-4 py-2 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl text-xs font-semibold   hover:bg-blue-600/30 transition-all shadow-md shadow-blue-900/10"
                             >
                               {t('common.start', 'Iniciar')}
                             </button>
@@ -318,7 +317,7 @@ export const Dashboard = () => {
                           {app.status === 'Em Progresso' && (
                             <button 
                               onClick={() => handleStatusChange(app.id, 'Concluído')}
-                              className="px-4 py-2 bg-purple-600/20 text-purple-400 border border-purple-500/30 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-purple-600/30 transition-all shadow-md shadow-purple-900/10"
+                              className="px-4 py-2 bg-purple-600/20 text-purple-400 border border-purple-500/30 rounded-xl text-xs font-semibold   hover:bg-purple-600/30 transition-all shadow-md shadow-purple-900/10"
                             >
                               {t('common.finish', 'Finalizar')}
                             </button>
@@ -326,7 +325,7 @@ export const Dashboard = () => {
                           {['Pendente', 'Confirmado', 'Em Progresso'].includes(app.status) && (
                             <button 
                               onClick={() => handleStatusChange(app.id, 'Cancelado')}
-                              className="px-4 py-2 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-rose-500/20 transition-all"
+                              className="px-4 py-2 bg-rose-500/10 text-rose-500 border border-rose-500/20 rounded-xl text-xs font-semibold   hover:bg-rose-500/20 transition-all"
                             >
                               {t('dashboard.cancel_btn')}
                             </button>
@@ -334,14 +333,14 @@ export const Dashboard = () => {
                           {app.status === 'Cancelado' && (
                             <button 
                               onClick={() => handleStatusChange(app.id, 'Pendente')}
-                              className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-gray-200 transition-all"
+                              className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-xs font-semibold   hover:bg-gray-200 transition-all"
                             >
                               {t('dashboard.reactivate_btn')}
                             </button>
                           )}
                           <button 
                             onClick={() => handleDelete(app.id)}
-                            className="px-3 py-2 bg-gray-100 text-rose-400/60 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-rose-900/30 hover:text-rose-400 transition-all"
+                            className="px-3 py-2 bg-gray-100 text-rose-400/60 rounded-xl text-xs font-semibold   hover:bg-rose-900/30 hover:text-rose-400 transition-all"
                             title={t('dashboard.delete_btn')}
                           >
                             <XCircle size={14} />
@@ -353,7 +352,7 @@ export const Dashboard = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-8 py-20 text-center text-gray-500 font-light border-dashed border-2 border-gray-200 bg-white/30 m-4 rounded-[32px]">
+                  <td colSpan={7} className="px-8 py-20 text-center text-gray-500 font-light border-dashed border-2 border-gray-200 bg-white/30 m-4 rounded-2xl">
                     {t('dashboard.no_appointments')}
                   </td>
                 </tr>

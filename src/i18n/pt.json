@@ -40,7 +40,11 @@
     "logout": "Sair",
     "team": "Equipa",
     "home": "Início",
-    "login": "Entrar"
+    "login": "Entrar",
+    "exit": "Sair",
+    "settings": "Configurações",
+    "management": "Gestão",
+    "system": "Sistema"
   },
   "auth": {
     "login_title": "Portal da Equipa",
@@ -157,7 +161,8 @@
     "fill_all_fields": "Preencha todos os campos!",
     "name_required": "O nome é obrigatório!",
     "select_at_least_one_day": "Selecione pelo menos um dia de trabalho!",
-    "add_services_first": "Adicione serviços primeiro."
+    "add_services_first": "Adicione serviços primeiro.",
+    "completed": "Concluído com sucesso!"
   },
   "my_bookings": {
     "title": "Meus Agendamentos",
@@ -166,5 +171,18 @@
     "search_btn": "Procurar",
     "no_bookings": "Nenhum agendamento encontrado para este nome.",
     "professional_with": "Profissional: "
+  },
+  "settings": {
+    "title": "Configurações de Segurança",
+    "subtitle": "Gerencie as credenciais de acesso da equipa",
+    "change_password": "Alterar Palavra-passe",
+    "change_password_desc": "Defina uma nova palavra-passe para a área da equipa",
+    "current_password": "Palavra-passe Atual",
+    "new_password": "Nova Palavra-passe",
+    "confirm_password": "Confirmar Nova Palavra-passe",
+    "incorrect_current_password": "A palavra-passe atual está incorreta",
+    "passwords_dont_match": "As novas palavras-passe não coincidem",
+    "password_too_short": "A nova palavra-passe deve ter pelo menos 6 caracteres",
+    "password_changed": "Palavra-passe alterada com sucesso"
   }
 }

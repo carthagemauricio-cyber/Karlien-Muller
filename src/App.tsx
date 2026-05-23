@@ -32,7 +32,7 @@ function AppContent() {
   if (appMode === 'client') {
 
     return (
-      <div className="flex flex-col min-h-screen bg-gray-50/50 font-sans text-gray-900">
+      <div className="flex flex-col min-h-screen bg-gray-50/50  text-gray-900">
         <header className="bg-white/90 backdrop-blur-xl border-b border-gray-200 p-4 md:px-8 sticky top-0 z-10 flex justify-between items-center shadow-sm">
            <div className="flex items-center gap-4">
              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary-100 bg-primary-50 text-primary-600 shadow-sm">
@@ -40,20 +40,20 @@ function AppContent() {
              </div>
              <div className="hidden sm:block">
                <h1 className="text-xl font-bold text-primary-900 tracking-tight leading-tight">Marca<span className="text-secondary-500">Já</span></h1>
-               <p className="text-[10px] font-medium text-gray-500 tracking-widest uppercase leading-tight mt-0.5">Agendamentos</p>
+               <p className="text-xs font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
              </div>
            </div>
            
            <div className="flex items-center gap-2 md:gap-4">
              <button 
                onClick={() => setCurrentView('book')}
-               className={`text-[10px] font-bold uppercase tracking-[0.2em] transition-all px-4 py-3 rounded-xl border ${currentView === 'book' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
+               className={`text-xs font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'book' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
              >
                Agendar
              </button>
              <button 
                onClick={() => setCurrentView('my-appointments')}
-               className={`text-[10px] font-bold uppercase tracking-[0.2em] transition-all px-4 py-3 rounded-xl border ${currentView === 'my-appointments' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
+               className={`text-xs font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'my-appointments' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
              >
                Consultar
              </button>
@@ -62,7 +62,7 @@ function AppContent() {
 
              <button 
                onClick={() => setAppMode('landing')}
-               className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600 hover:text-secondary-400 transition-all bg-gray-50 px-4 md:px-6 py-3 rounded-full border border-gray-200 shadow-lg font-sans"
+               className="flex items-center gap-2 text-xs font-bold   text-gray-600 hover:text-secondary-400 transition-all bg-gray-50 px-4 md:px-6 py-3 rounded-full border border-gray-200 shadow-lg font-sans"
              >
                <ArrowLeft size={16} /> <span>Voltar</span>
              </button>

@@ -162,16 +162,16 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
     
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 h-full min-h-screen bg-transparent pb-32 animate-in slide-in-from-bottom-8 fade-in duration-500">
-        <div className="w-full max-w-md text-center flex flex-col items-center bg-white md:rounded-[40px] md:shadow-md md:border md:border-gray-200 p-10 flex-1 md:flex-none justify-center">
+        <div className="w-full max-w-md text-center flex flex-col items-center bg-white md:rounded-2xl md:shadow-md md:border md:border-gray-200 p-10 flex-1 md:flex-none justify-center">
           <div className="w-24 h-24 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-8 animate-in zoom-in-50 duration-500 shadow-sm border border-emerald-100">
             <CheckCircle2 size={48} />
           </div>
-          <h2 className="text-4xl font-bold text-gray-900 mb-4 tracking-tight">{t('booking.success_title')}</h2>
+          <h2 className="text-3xl font-semibold text-gray-900 mb-4 tracking-tight">{t('booking.success_title')}</h2>
           <div className="h-0.5 w-16 bg-primary-400 mx-auto mb-6"></div>
           <p className="text-gray-600 mb-8 leading-relaxed px-2 text-base font-medium">
             Seu agendamento foi enviado e está aguardando confirmação.
             <br/><br/>
-            <span className="text-primary-600 font-bold">Você pode acompanhar o status na aba Meus Agendamentos.</span>
+            <span className="text-primary-600 font-semibold">Você pode acompanhar o status na aba Meus Agendamentos.</span>
           </p>
           
           <div className="w-full space-y-4 md:block hidden">
@@ -180,13 +180,13 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 resetForm();
                 if (onGoToAppointments) onGoToAppointments();
               }}
-              className="w-full py-4 text-white bg-primary-600 font-bold hover:bg-primary-500 rounded-2xl transition-all shadow-md shadow-primary-500/20 uppercase tracking-widest text-xs"
+              className="w-full py-4 text-white bg-primary-600 font-semibold hover:bg-primary-500 rounded-2xl transition-all shadow-sm text-base"
             >
               {t('booking.view_my_bookings')}
             </button>
             <button 
               onClick={resetForm}
-              className="w-full py-4 text-primary-600 font-bold hover:bg-gray-50 rounded-2xl transition-all uppercase tracking-widest text-xs border border-gray-200"
+              className="w-full py-4 text-primary-600 font-semibold hover:bg-gray-50 rounded-2xl transition-all text-base border border-gray-200"
             >
               {t('booking.new_booking')}
             </button>
@@ -194,20 +194,20 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
         </div>
         
         {/* Mobile Sticky Bottom Section */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 p-6 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] animate-in slide-in-from-bottom-full duration-500 delay-300 z-50 rounded-t-[40px]">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 p-6 bg-white border-t border-gray-200 z-50">
           <div className="max-w-md mx-auto space-y-4">
             <button 
               onClick={() => {
                 resetForm();
                 if (onGoToAppointments) onGoToAppointments();
               }}
-              className="w-full py-4 text-white bg-primary-600 font-bold active:bg-primary-700 rounded-2xl transition-all shadow-md shadow-primary-500/20 uppercase tracking-widest text-xs"
+              className="w-full py-4 text-white bg-primary-600 font-semibold active:bg-primary-700 rounded-2xl transition-all shadow-sm text-base"
             >
               {t('booking.view_my_bookings')}
             </button>
             <button 
               onClick={resetForm}
-              className="w-full py-4 text-primary-600 font-bold active:bg-gray-50 rounded-2xl transition-all uppercase tracking-widest text-xs border border-gray-200"
+              className="w-full py-4 text-primary-600 font-semibold active:bg-gray-50 rounded-2xl transition-all text-base border border-gray-200"
             >
               {t('booking.new_booking')}
             </button>
@@ -227,8 +227,8 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
            </button>
          )}
          <div className="flex-1">
-           <p className="text-[10px] font-bold text-primary-500 uppercase tracking-[0.3em] mb-1 opacity-70">{t('booking.step_of', { current: step, total: 5 })}</p>
-           <h2 className="text-xl md:text-2xl font-bold text-gray-900 leading-none">
+           <p className="text-xs font-semibold text-primary-500   mb-1 opacity-70">{t('booking.step_of', { current: step, total: 5 })}</p>
+           <h2 className="text-xl md:text-2xl font-semibold text-gray-900 leading-none">
              {step === 1 && t('booking.select_service')}
              {step === 2 && t('booking.select_professional')}
              {step === 3 && t('booking.select_date')}
@@ -249,7 +249,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
           <div className="space-y-4">
              <div className="flex items-center gap-3 mb-6">
                 <Scissors className="text-gray-500" size={18} />
-                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-[0.1em]">{t('booking.all_services', 'All Services')}</h4>
+                <h4 className="text-xs font-semibold text-gray-500  tracking-[0.1em]">{t('booking.all_services', 'All Services')}</h4>
              </div>
 
             {services.map(service => (
@@ -257,7 +257,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 key={service.id}
                 onClick={() => { setServiceId(service.id); handleNext(); }}
                 className={cn(
-                  "w-full text-left bg-white p-6 rounded-[32px] border transition-all flex items-center gap-5 group shadow-sm",
+                  "w-full text-left bg-white p-6 rounded-2xl border transition-all flex items-center gap-5 group shadow-sm",
                   serviceId === service.id 
                     ? "border-primary-400 shadow-md shadow-primary-500/10 scale-[1.02] ring-2 ring-primary-400" 
                     : "border-gray-200 text-gray-700 hover:border-primary-300 hover:shadow-md"
@@ -267,13 +267,13 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                   <Scissors size={24} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-900 group-hover:text-primary-700 transition-colors">{service.name}</h3>
+                  <h3 className="text-xl font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{service.name}</h3>
                   <div className="flex items-center gap-2 text-xs text-gray-500 mt-1 font-medium tracking-wide">
                     <Clock size={16} className="text-primary-400" /> {service.duration} MIN
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-xl font-bold text-primary-600">{formatCurrency(service.price)}</p>
+                  <p className="text-xl font-semibold text-primary-600">{formatCurrency(service.price)}</p>
                 </div>
               </button>
             ))}
@@ -289,7 +289,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                   key={prof.id}
                   onClick={() => { setProfessionalId(prof.id); handleNext(); }}
                   className={cn(
-                    "w-full text-left bg-white p-6 rounded-[32px] border transition-all flex items-center gap-5 group shadow-sm",
+                    "w-full text-left bg-white p-6 rounded-2xl border transition-all flex items-center gap-5 group shadow-sm",
                     professionalId === prof.id 
                       ? "border-primary-400 shadow-md shadow-primary-500/10 scale-[1.02] ring-2 ring-primary-400" 
                       : "border-gray-200 text-gray-700 hover:border-primary-300 hover:shadow-md"
@@ -297,14 +297,14 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                 >
                   <img src={prof.photo} alt={prof.name} className="w-20 h-20 md:w-24 md:h-24 rounded-[24px] object-cover shadow-sm border border-gray-100 group-hover:border-primary-300 transition-all" />
                   <div className="flex-1">
-                    <h3 className="text-xl font-bold text-gray-900 group-hover:text-primary-700 transition-colors">{prof.name}</h3>
-                    <p className="text-xs text-gray-500 mt-2 font-bold tracking-widest uppercase">{t('booking.specialist_available')}</p>
+                    <h3 className="text-xl font-semibold text-gray-900 group-hover:text-primary-700 transition-colors">{prof.name}</h3>
+                    <p className="text-xs text-gray-500 mt-2 font-semibold  ">{t('booking.specialist_available')}</p>
                   </div>
                   <ChevronRight className="text-gray-300 group-hover:text-primary-400 transition-colors" size={24} />
                 </button>
               ))
             ) : (
-              <div className="text-center p-12 bg-white rounded-[40px] border border-gray-200 shadow-sm">
+              <div className="text-center p-12 bg-white rounded-2xl border border-gray-200 shadow-sm">
                 <User size={48} className="text-gray-300 mx-auto mb-6" />
                 <p className="text-gray-600 text-lg font-medium">Nenhum profissional disponível para este serviço no momento.</p>
               </div>
@@ -326,25 +326,25 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                     disabled={!worksThisDay}
                     onClick={() => { setDate(dateStr); handleNext(); }}
                     className={cn(
-                      "flex flex-col items-center justify-center p-6 rounded-[32px] border transition-all h-36 md:h-40 relative group shadow-sm",
+                      "flex flex-col items-center justify-center p-6 rounded-2xl border transition-all h-36 md:h-40 relative group shadow-sm",
                       !worksThisDay ? "opacity-40 cursor-not-allowed bg-gray-50 border-gray-100 text-gray-500 shadow-none" :
                       date === dateStr 
                        ? "border-primary-400 bg-primary-50 text-primary-700 scale-[1.05] ring-2 ring-primary-400 shadow-md shadow-primary-500/10" 
                        : "bg-white border-gray-200 hover:border-primary-300 text-gray-700 hover:shadow-md"
                     )}
                   >
-                    <span className={cn("text-[10px] uppercase tracking-[0.2em] font-bold mb-3", date === dateStr ? "text-primary-600" : "text-gray-500 group-hover:text-primary-500")}>
+                    <span className={cn("text-xs   font-semibold mb-3", date === dateStr ? "text-primary-600" : "text-gray-500 group-hover:text-primary-500")}>
                       {format(d, 'eee', { locale: currentLocale })}
                     </span>
-                    <span className="text-3xl md:text-4xl font-bold leading-none mb-2">
+                    <span className="text-3xl md:text-3xl font-semibold leading-none mb-2">
                       {format(d, 'dd')}
                     </span>
-                    <span className={cn("text-xs font-bold uppercase tracking-widest", date === dateStr ? "text-primary-500" : "text-secondary-500")}>
+                    <span className={cn("text-xs font-semibold  ", date === dateStr ? "text-primary-500" : "text-secondary-500")}>
                       {format(d, 'MMM', { locale: currentLocale })}
                     </span>
                     {!worksThisDay && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="bg-white/90 text-gray-500 text-[8px] px-2 py-1 rounded-md font-bold uppercase tracking-widest shadow-sm border border-gray-100">{t('booking.off_day')}</span>
+                        <span className="bg-white/90 text-gray-500 text-[8px] px-2 py-1 rounded-md font-semibold   shadow-sm border border-gray-100">{t('booking.off_day')}</span>
                       </div>
                     )}
                   </button>
@@ -355,7 +355,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
 
         {/* STEP 4: TIME */}
         {step === 4 && (
-          <div className="bg-white p-8 md:p-10 rounded-[40px] border border-gray-200 shadow-sm">
+          <div className="bg-white p-8 md:p-10 rounded-2xl border border-gray-200 shadow-sm">
             <h3 className="text-center text-gray-600 mb-8 font-medium tracking-wide text-lg">
               {t('booking.times_at', { date: format(parseISO(date), "dd 'de' MMMM", { locale: currentLocale }) })}
             </h3>
@@ -367,7 +367,7 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                     key={t}
                     onClick={() => { setTime(t); handleNext(); }}
                     className={cn(
-                      "py-5 rounded-[24px] border font-mono text-xl font-bold transition-all group shadow-sm",
+                      "py-5 rounded-[24px] border font-mono text-xl font-semibold transition-all group shadow-sm",
                       time === t 
                         ? "border-primary-400 bg-primary-50 text-primary-700 shadow-md shadow-primary-500/10 scale-110 ring-2 ring-primary-400" 
                         : "bg-white border-gray-200 text-primary-600 hover:border-primary-300 hover:text-primary-700 hover:shadow-md"
@@ -377,10 +377,10 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                   </button>
                 ))
               ) : (
-                <div className="col-span-3 sm:col-span-4 text-center py-16 bg-gray-50 rounded-[32px] border-2 border-gray-200 border-dashed shadow-inner">
+                <div className="col-span-3 sm:col-span-4 text-center py-16 bg-gray-50 rounded-2xl border-2 border-gray-200 border-dashed shadow-inner">
                   <Clock className="mx-auto text-gray-300 mb-6" size={48} />
                   <p className="text-gray-500 font-medium mb-6">{t('booking.sold_out')}</p>
-                  <button onClick={handleBack} className="text-primary-500 font-bold uppercase tracking-widest text-xs hover:text-primary-400 transition-colors">{t('booking.choose_another_date')}</button>
+                  <button onClick={handleBack} className="text-primary-500 font-semibold   text-xs hover:text-primary-400 transition-colors">{t('booking.choose_another_date')}</button>
                 </div>
               )}
             </div>
@@ -389,10 +389,10 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
 
         {/* STEP 5: CLIENT DETAILS */}
         {step === 5 && (
-          <div className="bg-white p-8 md:p-10 rounded-[40px] shadow-sm border border-gray-200 animate-in slide-in-from-bottom-8">
+          <div className="bg-white p-8 md:p-10 rounded-2xl shadow-sm border border-gray-200 animate-in slide-in-from-bottom-8">
              <div className="space-y-8">
                 <div>
-                  <label className="block text-xs font-bold text-primary-500 uppercase tracking-[0.2em] mb-4">{t('booking.name_label')}</label>
+                  <label className="block text-xs font-semibold text-primary-500   mb-4">{t('booking.name_label')}</label>
                   <div className="relative group">
                     <User className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={20} />
                     <input 
@@ -400,13 +400,13 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
                       value={clientName}
                       onChange={e => setClientName(e.target.value)}
                       placeholder={t('booking.name_placeholder')}
-                      className="w-full pl-16 pr-6 h-20 bg-gray-50 border border-gray-200 rounded-[24px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all text-xl font-sans text-gray-900 placeholder:text-gray-400 shadow-inner focus:shadow-md"
+                      className="w-full pl-16 pr-6 h-20 bg-gray-50 border border-gray-200 rounded-[24px] focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 transition-all text-xl  text-gray-900 placeholder:text-gray-400 shadow-inner focus:shadow-md"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-primary-500 uppercase tracking-[0.2em] mb-4">{t('booking.phone_label')}</label>
+                  <label className="block text-xs font-semibold text-primary-500   mb-4">{t('booking.phone_label')}</label>
                   <div className="relative group">
                     <Phone className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors" size={20} />
                     <input 
@@ -428,16 +428,16 @@ export const ClientBooking = ({ onGoToAppointments }: { onGoToAppointments?: () 
          <div className="fixed bottom-0 left-0 right-0 p-6 md:p-8 bg-white/95 backdrop-blur-xl border-t border-gray-200 pb-safe z-30 shadow-2xl rounded-t-[40px]">
            <div className="max-w-2xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="hidden md:block">
-                 <p className="text-3xl font-bold text-primary-600">{formatCurrency(selectedService?.price || 0)}</p>
+                 <p className="text-3xl font-semibold text-primary-600">{formatCurrency(selectedService?.price || 0)}</p>
                  <p className="text-sm font-medium text-gray-500 tracking-wide">{selectedService?.name}</p>
-                 <p className="text-[10px] text-gray-400 mt-2 uppercase tracking-widest font-bold">
+                 <p className="text-xs text-gray-400 mt-2   font-semibold">
                    {format(parseISO(date), 'dd/MM', { locale: currentLocale })} • {time}H • {selectedProfessional?.name}
                  </p>
               </div>
               <button 
                 onClick={handleSubmit}
                 disabled={!clientName || !clientPhone}
-                className="w-full md:w-auto py-5 px-12 rounded-[24px] bg-primary-600 text-white font-bold text-sm uppercase tracking-[0.2em] hover:bg-primary-500 transition-all disabled:opacity-30 disabled:grayscale shadow-lg shadow-primary-500/30 active:scale-95"
+                className="w-full md:w-auto py-5 px-12 rounded-[24px] bg-primary-600 text-white font-semibold text-sm   hover:bg-primary-500 transition-all disabled:opacity-30 disabled:grayscale shadow-lg shadow-primary-500/30 active:scale-95"
               >
                 {t('booking.confirm_booking_btn')}
               </button>

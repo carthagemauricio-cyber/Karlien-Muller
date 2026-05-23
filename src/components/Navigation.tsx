@@ -51,7 +51,7 @@ export const Sidebar = ({
           </div>
           <div>
             <h1 className="text-xl font-bold text-primary-900 tracking-tight leading-tight">Marca<span className="text-secondary-500">Já</span></h1>
-            <p className="text-[10px] font-medium text-gray-500 tracking-[0.2em] uppercase leading-tight mt-0.5">Agendamentos</p>
+            <p className="text-xs font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
           </div>
         </div>
         <div className="px-2">
@@ -79,7 +79,7 @@ export const Sidebar = ({
           onClick={() => setCurrentView('book')} 
         />
         
-        <div className="mt-8 mb-2 px-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-500">
+        <div className="mt-8 mb-2 px-4 text-xs font-semibold   text-gray-500">
           {t('navigation.management', 'Gestão')}
         </div>
         <NavItem 
@@ -94,7 +94,7 @@ export const Sidebar = ({
           isActive={currentView === 'services'} 
           onClick={() => setCurrentView('services')} 
         />
-        <div className="mt-4 mb-2 px-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-500">
+        <div className="mt-4 mb-2 px-4 text-xs font-semibold   text-gray-500">
           {t('navigation.system', 'Sistema')}
         </div>
         <NavItem 
@@ -159,7 +159,7 @@ export const MobileNav = ({
               )}>
                 <Icon size={20} className={isActive ? "" : ""} />
               </div>
-              <span className={cn("text-[10px] font-medium tracking-tight", isActive ? "font-bold" : "")}>{item.label}</span>
+              <span className={cn("text-xs font-medium tracking-tight", isActive ? "font-bold" : "")}>{item.label}</span>
             </button>
           );
         })}
@@ -170,7 +170,7 @@ export const MobileNav = ({
           <div className="p-1.5 rounded-full mb-1 transition-all bg-transparent">
             <LogOut size={20} />
           </div>
-          <span className="text-[10px] font-medium tracking-tight">{t('navigation.exit', 'Sair')}</span>
+          <span className="text-xs font-medium tracking-tight">{t('navigation.exit', 'Sair')}</span>
         </button>
       </div>
     </div>

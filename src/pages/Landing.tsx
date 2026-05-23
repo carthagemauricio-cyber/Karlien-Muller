@@ -61,7 +61,7 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-gray-50 via-gray-50/70 to-white/30 flex flex-col justify-end p-16">
-          <h2 className="text-5xl font-sans text-gray-900 mb-4 whitespace-pre-line leading-tight">{t('landing.hero_title')}</h2>
+          <h2 className="text-5xl  text-gray-900 mb-4 whitespace-pre-line leading-tight">{t('landing.hero_title')}</h2>
           <div className="h-1 w-24 bg-primary-400 mb-6"></div>
           <p className="text-gray-700 text-lg max-w-sm font-light">
             {t('landing.hero_subtitle')}
@@ -85,17 +85,17 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
               </div>
             </div>
             <div className="flex flex-col items-center lg:items-start text-center lg:text-left">
-              <h2 className="text-xl md:text-3xl font-bold tracking-tight text-primary-900">Marca<span className="text-secondary-500">Já</span></h2>
+              <h2 className="text-xl md:text-3xl font-semibold tracking-tight text-primary-900">Marca<span className="text-secondary-500">Já</span></h2>
               <div className="h-px w-12 bg-primary-400/40 mt-2 group-hover:w-24 transition-all duration-500"></div>
-              <p className="text-[10px] text-gray-500 tracking-[0.6em] uppercase mt-2 font-bold opacity-70">Agendamentos</p>
+              <p className="text-xs text-gray-500 tracking-[0.6em]  mt-2 font-semibold opacity-70">Agendamentos</p>
             </div>
           </div>
           
-          <h1 className="text-4xl md:text-6xl font-sans font-medium text-gray-900 mb-2 text-center lg:text-left tracking-tight hidden">
+          <h1 className="text-3xl md:text-6xl font-sans font-medium text-gray-900 mb-2 text-center lg:text-left tracking-tight hidden">
             MarcaJá Appointments
           </h1>
           <div className="flex items-center gap-2 mb-8 justify-center lg:justify-start">
-            <span className="text-xs uppercase tracking-[0.3em] font-medium text-primary-600/80">AGENDE • CONFIRME • ORGANIZE</span>
+            <span className="text-xs   font-medium text-primary-600/80">AGENDE • CONFIRME • ORGANIZE</span>
           </div>
           
           <p className="text-gray-600 text-center lg:text-left mb-12 text-lg font-light">
@@ -106,13 +106,13 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
             {/* Client Option */}
             <button 
               onClick={() => onSelectMode('client')}
-              className="w-full group bg-white p-6 rounded-[32px] border border-gray-200 hover:border-primary-400 shadow-md hover:shadow-xl hover:shadow-primary-500/10 transition-all flex items-center gap-6 text-left focus:outline-none"
+              className="w-full group bg-white p-6 rounded-2xl border border-gray-200 hover:border-primary-400 shadow-md hover:shadow-xl hover:shadow-primary-500/10 transition-all flex items-center gap-6 text-left focus:outline-none"
             >
               <div className="w-16 h-16 rounded-3xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform border border-primary-100 shadow-sm">
                 <CalendarHeart size={32} />
               </div>
               <div className="flex-1">
-                <h3 className="text-xl font-sans font-bold text-gray-900 mb-1">{t('landing.i_am_client')}</h3>
+                <h3 className="text-xl font-sans font-semibold text-gray-900 mb-1">{t('landing.i_am_client')}</h3>
                 <p className="text-sm text-gray-500 font-medium">{t('landing.client_desc')}</p>
               </div>
               <div className="text-gray-300 group-hover:text-primary-400 group-hover:translate-x-1 transition-all">
@@ -124,13 +124,13 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
             {!showPasswordPrompt ? (
               <button 
                 onClick={() => setShowPasswordPrompt(true)}
-                className="w-full group bg-white p-6 rounded-[32px] border border-gray-200 hover:border-secondary-500 shadow-sm hover:shadow-xl hover:shadow-secondary-500/10 transition-all flex items-center gap-6 text-left focus:outline-none"
+                className="w-full group bg-white p-6 rounded-2xl border border-gray-200 hover:border-secondary-500 shadow-sm hover:shadow-xl hover:shadow-secondary-500/10 transition-all flex items-center gap-6 text-left focus:outline-none"
               >
                 <div className="w-16 h-16 rounded-3xl bg-secondary-50 text-secondary-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform border border-secondary-100">
                   <UserCog size={32} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-xl font-sans font-bold text-gray-900 mb-1">{t('landing.i_am_team')}</h3>
+                  <h3 className="text-xl font-sans font-semibold text-gray-900 mb-1">{t('landing.i_am_team')}</h3>
                   <p className="text-sm text-gray-500 font-medium">{t('landing.team_desc')}</p>
                 </div>
                 <div className="text-gray-300 group-hover:text-secondary-500 group-hover:translate-x-1 transition-all">
@@ -138,7 +138,7 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
                 </div>
               </button>
             ) : (
-              <form onSubmit={handleAdminAuth} className="w-full bg-white p-8 rounded-[32px] border border-gray-200 shadow-xl transition-all focus:outline-none animate-in fade-in slide-in-from-bottom-4 relative">
+              <form onSubmit={handleAdminAuth} className="w-full bg-white p-8 rounded-2xl border border-gray-200 shadow-xl transition-all focus:outline-none animate-in fade-in slide-in-from-bottom-4 relative">
                 <button
                   type="button"
                   onClick={() => {
@@ -205,7 +205,7 @@ export const Landing = ({ onSelectMode }: { onSelectMode: (mode: 'client' | 'adm
             )}
           </div>
           
-          <div className="mt-20 text-center lg:text-left text-[10px] font-medium text-gray-400 uppercase tracking-[0.4em]">
+          <div className="mt-20 text-center lg:text-left text-xs font-medium text-gray-400  tracking-[0.4em]">
             {t('landing.location')} &copy; {new Date().getFullYear()}
           </div>
         </div>

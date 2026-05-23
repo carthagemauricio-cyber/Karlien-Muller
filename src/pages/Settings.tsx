@@ -38,12 +38,12 @@ export const Settings = () => {
   return (
     <div className="p-6 md:p-10 max-w-4xl mx-auto pb-24 md:pb-10 relative min-h-screen">
       <div className="mb-10">
-        <h1 className="text-4xl font-sans font-medium text-gray-900 mb-2">{t('settings.title', 'Configurações de Segurança')}</h1>
+        <h1 className="text-3xl  font-medium text-gray-900 mb-2">{t('settings.title', 'Configurações de Segurança')}</h1>
         <div className="h-1 w-20 bg-primary-400 mb-2"></div>
         <p className="text-gray-600 font-light">{t('settings.subtitle', 'Gerencie as credenciais de acesso da equipe')}</p>
       </div>
 
-      <div className="bg-gray-50 rounded-[40px] p-8 md:p-10 shadow-2xl border border-gray-200 max-w-lg">
+      <div className="bg-gray-50 rounded-2xl p-8 md:p-10 shadow-2xl border border-gray-200 max-w-lg">
         <div className="flex items-center gap-4 mb-8">
           <div className="w-12 h-12 bg-primary-400/10 rounded-full flex items-center justify-center text-primary-400">
             <Lock size={24} />
@@ -56,7 +56,7 @@ export const Settings = () => {
 
         <form onSubmit={handlePasswordChange} className="space-y-6">
           <div className="space-y-2">
-            <label className="block text-[10px] font-bold text-primary-400/80 uppercase tracking-widest ml-2">
+            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
               {t('settings.current_password', 'Palavra-passe Atual')}
             </label>
             <input
@@ -69,7 +69,7 @@ export const Settings = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-[10px] font-bold text-primary-400/80 uppercase tracking-widest ml-2">
+            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
               {t('settings.new_password', 'Nova Palavra-passe')}
             </label>
             <input
@@ -82,7 +82,7 @@ export const Settings = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-[10px] font-bold text-primary-400/80 uppercase tracking-widest ml-2">
+            <label className="block text-xs font-semibold text-primary-400/80   ml-2">
               {t('settings.confirm_password', 'Confirmar Nova Palavra-passe')}
             </label>
             <input
@@ -96,7 +96,7 @@ export const Settings = () => {
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-3 bg-primary-600 hover:bg-primary-500 text-white px-8 py-5 rounded-2xl font-bold shadow-xl shadow-primary-900/20 transition-all text-xs uppercase tracking-[0.2em] font-sans pt-6 mt-4"
+            className="w-full flex items-center justify-center gap-3 bg-primary-600 hover:bg-primary-500 text-white px-8 py-5 rounded-2xl font-semibold shadow-xl shadow-primary-900/20 transition-all text-xs   font-sans pt-6 mt-4"
           >
             <Save size={18} /> {t('common.save', 'Guardar Alterações')}
           </button>

@@ -38,7 +38,7 @@ export const CalendarView = () => {
     <div className="p-6 md:p-10 max-w-6xl mx-auto pb-24 md:pb-10">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-4xl font-sans font-medium text-gray-900 mb-2">{t('calendar.title')}</h1>
+          <h1 className="text-3xl  font-medium text-gray-900 mb-2">{t('calendar.title')}</h1>
           <div className="h-1 w-20 bg-primary-400 mb-4"></div>
           <p className="text-gray-600 flex items-center gap-2 font-light">
              <CalendarIcon size={16} className="text-primary-400" /> 
@@ -53,7 +53,7 @@ export const CalendarView = () => {
           >
             <ChevronLeft size={20} />
           </button>
-          <span className="text-xs font-bold uppercase tracking-widest px-4 text-secondary-200">{t('calendar.this_week')}</span>
+          <span className="text-xs font-semibold   px-4 text-secondary-200">{t('calendar.this_week')}</span>
           <button 
             onClick={() => setSelectedDate(prev => addDays(prev, 7))}
             className="p-2 hover:bg-gray-100 rounded-full text-gray-600 hover:text-primary-400 transition-colors"
@@ -81,7 +81,7 @@ export const CalendarView = () => {
               )}
             >
               <span className={cn(
-                "text-[10px] font-bold uppercase tracking-widest mb-1",
+                "text-xs font-semibold   mb-1",
                 isSelected ? "text-white/80" : "text-gray-500"
               )}>
                 {format(day, 'E', { locale: currentLocale })}
@@ -101,12 +101,12 @@ export const CalendarView = () => {
       </div>
 
       {/* Timeline View */}
-      <div className="bg-gray-50 rounded-[40px] p-6 md:p-10 shadow-2xl border border-gray-200 relative overflow-hidden">
+      <div className="bg-gray-50 rounded-2xl p-6 md:p-10 shadow-2xl border border-gray-200 relative overflow-hidden">
         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-primary-400/30 to-transparent"></div>
         
         <h3 className="text-2xl font-sans text-gray-900 mb-8 flex items-center justify-between">
            <span>{t('calendar.appointments_title')}</span>
-           <span className="text-[10px] font-bold uppercase tracking-widest bg-primary-400/10 text-primary-400 px-4 py-2 rounded-full border border-primary-400/20">
+           <span className="text-xs font-semibold   bg-primary-400/10 text-primary-400 px-4 py-2 rounded-full border border-primary-400/20">
              {dayAppointments.length === 1 ? t('calendar.appointments_count_one') : t('calendar.appointments_count', { count: dayAppointments.length })}
            </span>
         </h3>
@@ -130,7 +130,7 @@ export const CalendarView = () => {
                   )}
                 >
                   <div className="flex items-center gap-5">
-                    <div className="bg-gray-50 p-3.5 rounded-2xl font-mono text-xs font-bold whitespace-nowrap flex items-center gap-2 shadow-inner border border-gray-200 text-primary-400">
+                    <div className="bg-gray-50 p-3.5 rounded-2xl font-mono text-xs font-semibold whitespace-nowrap flex items-center gap-2 shadow-inner border border-gray-200 text-primary-400">
                       <Clock size={16} />
                       {apt.time}h
                     </div>
@@ -143,19 +143,19 @@ export const CalendarView = () => {
                         {apt.status === 'Em Progresso' && <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>}
                         {apt.status === 'Concluído' && <div className="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]"></div>}
                       </h4>
-                      <p className="text-[10px] font-mono text-gray-500 uppercase tracking-widest mt-1">{apt.clientPhone}</p>
+                      <p className="text-xs font-mono text-gray-500   mt-1">{apt.clientPhone}</p>
                     </div>
                   </div>
                   
                   <div className="flex items-center gap-10 md:ml-auto pt-4 md:pt-0 border-t md:border-t-0 border-gray-200">
                     <div className="flex-1 min-w-[120px]">
-                       <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5 text-secondary-400/50">{t('common.service')}</p>
+                       <p className="text-[9px] font-semibold   mb-1.5 text-secondary-400/50">{t('common.service')}</p>
                        <p className="font-medium text-sm text-gray-800">{service?.name}</p>
                     </div>
                     <div className="flex items-center gap-3 flex-1 min-w-[150px]">
                        <img src={professional?.photo} alt={professional?.name} className="w-10 h-10 rounded-full border border-secondary-400/20 object-cover shadow-lg" />
                        <div>
-                         <p className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5 text-secondary-400/50">{t('common.professional')}</p>
+                         <p className="text-[9px] font-semibold   mb-1.5 text-secondary-400/50">{t('common.professional')}</p>
                          <p className="font-medium text-sm text-gray-800">{professional?.name}</p>
                        </div>
                     </div>
@@ -164,7 +164,7 @@ export const CalendarView = () => {
               );
             })
           ) : (
-            <div className="py-20 text-center bg-white/50 rounded-[32px] border border-gray-200 border-dashed">
+            <div className="py-20 text-center bg-white/50 rounded-2xl border border-gray-200 border-dashed">
               <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center text-gray-400 mx-auto mb-6 shadow-inner">
                <CalendarIcon size={36} />
               </div>

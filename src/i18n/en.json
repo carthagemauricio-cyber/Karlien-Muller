@@ -40,7 +40,11 @@
     "logout": "Logout",
     "team": "Team",
     "home": "Home",
-    "login": "Login"
+    "login": "Login",
+    "exit": "Logout",
+    "settings": "Settings",
+    "management": "Management",
+    "system": "System"
   },
   "auth": {
     "login_title": "Staff Portal",
@@ -157,7 +161,8 @@
     "fill_all_fields": "Fill in all fields!",
     "name_required": "Name is required!",
     "select_at_least_one_day": "Select at least one work day!",
-    "add_services_first": "Add services first."
+    "add_services_first": "Add services first.",
+    "completed": "Successfully completed!"
   },
   "my_bookings": {
     "title": "My Bookings",
@@ -166,5 +171,18 @@
     "search_btn": "Search",
     "no_bookings": "No bookings found for this name.",
     "professional_with": "Professional: "
+  },
+  "settings": {
+    "title": "Security Settings",
+    "subtitle": "Manage team access credentials",
+    "change_password": "Change Password",
+    "change_password_desc": "Set a new password for the team area",
+    "current_password": "Current Password",
+    "new_password": "New Password",
+    "confirm_password": "Confirm New Password",
+    "incorrect_current_password": "The current password is incorrect.",
+    "passwords_dont_match": "The new passwords do not match.",
+    "password_too_short": "The new password must be at least 6 characters long.",
+    "password_changed": "Password successfully changed."
   }
 }
