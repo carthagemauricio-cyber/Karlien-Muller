@@ -1,0 +1,107 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Calendar, CheckCircle2, UserCheck } from 'lucide-react';
+import { useChurchStore } from '../store';
+import { getDefaultMinistryImage } from '../data/defaults';
+import { resolveMediaUrl } from '../lib/imageUtils';
+import { getLocalizedField } from '../lib/autoTranslate';
+
+export const MinistriesPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const { ministries } = useChurchStore();
+  const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+
+  const publishedMinistries = ministries.filter((m) => m.isPublished);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
+      <header className="max-w-3xl space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+          {t('ministries.eyebrow')}
+        </p>
+        <h1 className="font-display text-4xl sm:text-5xl font-bold text-espresso-900">
+          {t('ministries.title')}
+        </h1>
+        <p className="text-base sm:text-lg text-espresso-700 leading-relaxed">
+          {t('ministries.subtitle')}
+        </p>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+        {publishedMinistries.map((m, idx) => {
+          const name = getLocalizedField(lang, m.namePt, m.nameEn);
+          const desc = getLocalizedField(lang, m.descriptionPt, m.descriptionEn);
+          const activities = getLocalizedField(lang, m.activitiesPt, m.activitiesEn);
+          const leader = getLocalizedField(
+            lang,
+            m.leaderPlaceholderPt,
+            m.leaderPlaceholderEn
+          );
+          const schedule = getLocalizedField(
+            lang,
+            m.schedulePlaceholderPt,
+            m.schedulePlaceholderEn
+          );
+
+          return (
+            <article
+              key={m.id}
+              className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+            >
+              <div className="aspect-[16/10] bg-ivory-100 relative overflow-hidden">
+                <img
+                  src={resolveMediaUrl(m.imageUrl, getDefaultMinistryImage(m.slug))}
+                  alt={name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-espresso-900/65 via-transparent to-transparent" />
+                <span className="absolute bottom-3 left-5 text-xs font-mono-tabular uppercase tracking-widest text-champagne-200 font-semibold">
+                  0{idx + 1}. {name}
+                </span>
+              </div>
+
+              <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
+                <div className="space-y-3">
+                  <h2 className="font-display text-2xl font-bold text-espresso-900">
+                    {name}
+                  </h2>
+                  <p className="text-sm text-espresso-700 leading-relaxed">{desc}</p>
+
+                  {activities && (
+                    <div className="pt-2 space-y-1.5">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-champagne-700 flex items-center gap-1.5">
+                        <CheckCircle2 size={14} />
+                        <span>{t('ministries.activitiesLabel')}</span>
+                      </p>
+                      <p className="text-sm text-espresso-600 leading-relaxed">
+                        {activities}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-ivory-200 space-y-2 text-xs text-espresso-600">
+                  <div className="flex items-start gap-2">
+                    <UserCheck size={14} className="text-champagne-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-espresso-800">{t('ministries.leaderLabel')}:</strong>{' '}
+                      {leader || `[${t('contact.notConfigured')}]`}
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <Calendar size={14} className="text-champagne-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-espresso-800">{t('ministries.scheduleLabel')}:</strong>{' '}
+                      {schedule || `[${t('contact.notConfigured')}]`}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

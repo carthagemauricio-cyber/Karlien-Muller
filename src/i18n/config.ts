@@ -9,16 +9,18 @@ i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: enTranslations },
       pt: { translation: ptTranslations },
+      en: { translation: enTranslations },
     },
     fallbackLng: 'pt',
+    supportedLngs: ['pt', 'en'],
     interpolation: {
       escapeValue: false,
     },
     detection: {
-      order: ['localStorage', 'navigator'],
+      order: ['localStorage'],
       caches: ['localStorage'],
+      lookupLocalStorage: 'reavivamento_lang',
     },
   });
 

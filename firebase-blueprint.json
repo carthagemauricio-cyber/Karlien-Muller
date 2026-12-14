@@ -1,27 +1,278 @@
 {
   "entities": {
-    "Appointment": {
-      "title": "Appointment",
-      "description": "A booking made by a client for a salon service.",
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Bilingual institutional settings, welcome copy, about sections, contact details, map coordinates, and media URLs.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique identifier" },
-        "clientName": { "type": "string", "description": "Name of the client" },
-        "clientPhone": { "type": "string", "description": "Phone number of the client" },
-        "serviceId": { "type": "string", "description": "Reference to the selected service" },
-        "professionalId": { "type": "string", "description": "Reference to the assigned professional" },
-        "date": { "type": "string", "description": "Date of appointment in YYYY-MM-DD" },
-        "time": { "type": "string", "description": "Time of appointment in HH:mm" },
-        "status": { "type": "string", "enum": ["Pendente", "Confirmado", "Cancelado"] },
+        "sloganPt": { "type": "string", "maxLength": 160 },
+        "sloganEn": { "type": "string", "maxLength": 160 },
+        "heroTitlePt": { "type": "string", "maxLength": 200 },
+        "heroTitleEn": { "type": "string", "maxLength": 200 },
+        "heroSubtitlePt": { "type": "string", "maxLength": 800 },
+        "heroSubtitleEn": { "type": "string", "maxLength": 800 },
+        "welcomeTitlePt": { "type": "string", "maxLength": 200 },
+        "welcomeTitleEn": { "type": "string", "maxLength": 200 },
+        "welcomeMessagePt": { "type": "string", "maxLength": 2500 },
+        "welcomeMessageEn": { "type": "string", "maxLength": 2500 },
+        "leadershipTitlePt": { "type": "string", "maxLength": 200 },
+        "leadershipTitleEn": { "type": "string", "maxLength": 200 },
+        "leadershipMessagePt": { "type": "string", "maxLength": 2500 },
+        "leadershipMessageEn": { "type": "string", "maxLength": 2500 },
+        "aboutHistoryPt": { "type": "string", "maxLength": 4000 },
+        "aboutHistoryEn": { "type": "string", "maxLength": 4000 },
+        "aboutMissionPt": { "type": "string", "maxLength": 1500 },
+        "aboutMissionEn": { "type": "string", "maxLength": 1500 },
+        "aboutVisionPt": { "type": "string", "maxLength": 1500 },
+        "aboutVisionEn": { "type": "string", "maxLength": 1500 },
+        "aboutValuesPt": { "type": "string", "maxLength": 2500 },
+        "aboutValuesEn": { "type": "string", "maxLength": 2500 },
+        "aboutObjectivesPt": { "type": "string", "maxLength": 2500 },
+        "aboutObjectivesEn": { "type": "string", "maxLength": 2500 },
+        "leadershipTeamPt": { "type": "string", "maxLength": 2500 },
+        "leadershipTeamEn": { "type": "string", "maxLength": 2500 },
+        "contactPhone": { "type": "string", "maxLength": 80 },
+        "contactWhatsApp": { "type": "string", "maxLength": 80 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactAddressPt": { "type": "string", "maxLength": 300 },
+        "contactAddressEn": { "type": "string", "maxLength": 300 },
+        "mapLat": { "type": "number" },
+        "mapLng": { "type": "number" },
+        "socialFacebook": { "type": "string", "maxLength": 300 },
+        "socialInstagram": { "type": "string", "maxLength": 300 },
+        "socialYoutube": { "type": "string", "maxLength": 300 },
+        "heroImageUrl": { "type": "string", "maxLength": 250000 },
+        "leadershipImageUrl": { "type": "string", "maxLength": 250000 },
+        "logoImageUrl": { "type": "string", "maxLength": 250000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sloganPt", "sloganEn", "heroTitlePt", "heroTitleEn", "updatedAt"]
+    },
+    "Ministry": {
+      "title": "Ministry",
+      "description": "One of the congregation's seven core ministries.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "order": { "type": "number" },
+        "namePt": { "type": "string", "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "descriptionPt": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "activitiesPt": { "type": "string", "maxLength": 1500 },
+        "activitiesEn": { "type": "string", "maxLength": 1500 },
+        "leaderPlaceholderPt": { "type": "string", "maxLength": 200 },
+        "leaderPlaceholderEn": { "type": "string", "maxLength": 200 },
+        "schedulePlaceholderPt": { "type": "string", "maxLength": 200 },
+        "schedulePlaceholderEn": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 250000 },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "order", "namePt", "nameEn", "descriptionPt", "descriptionEn", "isPublished", "updatedAt"]
+    },
+    "ChurchSchedule": {
+      "title": "ChurchSchedule",
+      "description": "Weekly worship service, prayer meeting, or special church gathering.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["weekly", "prayer", "special"] },
+        "titlePt": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "dayPt": { "type": "string", "maxLength": 120 },
+        "dayEn": { "type": "string", "maxLength": 120 },
+        "timeLabel": { "type": "string", "maxLength": 120 },
+        "locationPt": { "type": "string", "maxLength": 200 },
+        "locationEn": { "type": "string", "maxLength": 200 },
+        "descriptionPt": { "type": "string", "maxLength": 1500 },
+        "descriptionEn": { "type": "string", "maxLength": 1500 },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "titlePt", "titleEn", "dayPt", "dayEn", "timeLabel", "isPublished", "order", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Congregational notice or announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "titlePt": { "type": "string", "maxLength": 180 },
+        "titleEn": { "type": "string", "maxLength": 180 },
+        "contentPt": { "type": "string", "maxLength": 2500 },
+        "contentEn": { "type": "string", "maxLength": 2500 },
+        "priority": { "type": "string", "enum": ["normal", "important"] },
+        "publishedDate": { "type": "string", "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titlePt", "titleEn", "contentPt", "contentEn", "priority", "isActive", "updatedAt"]
+    },
+    "Sermon": {
+      "title": "Sermon",
+      "description": "Sermon or Bible teaching entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "speaker": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["revival", "healing", "deliverance", "bible_teaching", "faith"] },
+        "mediaType": { "type": "string", "enum": ["video", "audio", "article"] },
+        "mediaUrl": { "type": "string", "maxLength": 600 },
+        "scriptureRef": { "type": "string", "maxLength": 160 },
+        "summaryPt": { "type": "string", "maxLength": 3000 },
+        "summaryEn": { "type": "string", "maxLength": 3000 },
+        "date": { "type": "string", "maxLength": 60 },
+        "featured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titlePt", "titleEn", "speaker", "category", "mediaType", "summaryPt", "summaryEn", "featured", "isPublished", "updatedAt"]
+    },
+    "ChurchEvent": {
+      "title": "ChurchEvent",
+      "description": "Upcoming congregation event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "descriptionPt": { "type": "string", "maxLength": 3000 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "dateLabel": { "type": "string", "maxLength": 120 },
+        "timeLabel": { "type": "string", "maxLength": 120 },
+        "locationPt": { "type": "string", "maxLength": 240 },
+        "locationEn": { "type": "string", "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 250000 },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titlePt", "titleEn", "descriptionPt", "descriptionEn", "dateLabel", "locationPt", "locationEn", "isPublished", "updatedAt"]
+    },
+    "PrayerRequest": {
+      "title": "PrayerRequest",
+      "description": "Private prayer request submitted by a visitor or member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "requestText": { "type": "string", "maxLength": 3000 },
+        "consentAccepted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "prayed", "archived"] },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "requestText", "consentAccepted", "status", "createdAt"]
+    },
+    "Testimony": {
+      "title": "Testimony",
+      "description": "Member testimony requiring admin approval prior to public publication.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "storyPt": { "type": "string", "maxLength": 3500 },
+        "storyEn": { "type": "string", "maxLength": 3500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorName", "titlePt", "storyPt", "status", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized ministry administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 180 },
+        "displayName": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "super_admin"] },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "clientName", "clientPhone", "serviceId", "professionalId", "date", "time", "status", "createdAt"]
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "DigitalBook": {
+      "title": "DigitalBook",
+      "description": "Christian digital library PDF book with metadata and optional cover image.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "author": { "type": "string", "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": ["revival", "healing", "deliverance", "bible_study", "devotional", "leadership", "family"]
+        },
+        "descriptionPt": { "type": "string", "maxLength": 3000 },
+        "descriptionEn": { "type": "string", "maxLength": 3000 },
+        "coverImageUrl": { "type": "string", "maxLength": 250000 },
+        "coverStoragePath": { "type": "string", "maxLength": 400 },
+        "pdfUrl": { "type": "string", "maxLength": 2000 },
+        "pdfStoragePath": { "type": "string", "maxLength": 400 },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "fileSizeBytes": { "type": "number" },
+        "publishedYear": { "type": "string", "maxLength": 20 },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titlePt", "author", "category", "descriptionPt", "pdfUrl", "isPublished", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/appointments/{appointmentId}": {
-      "schema": { "$ref": "#/entities/Appointment" },
-      "description": "Collection of all appointments."
+    "/site_content/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Institutional content singleton document (main)."
+    },
+    "/ministries/{ministryId}": {
+      "schema": { "$ref": "#/entities/Ministry" },
+      "description": "Seven core congregation ministries."
+    },
+    "/church_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ChurchSchedule" },
+      "description": "Editable service and prayer meeting schedules."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Congregational announcements."
+    },
+    "/sermons/{sermonId}": {
+      "schema": { "$ref": "#/entities/Sermon" },
+      "description": "Sermons and Bible teachings library."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ChurchEvent" },
+      "description": "Upcoming congregation events."
+    },
+    "/prayer_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PrayerRequest" },
+      "description": "Confidential prayer requests (public create, admin-only read/manage)."
+    },
+    "/testimonies/{testimonyId}": {
+      "schema": { "$ref": "#/entities/Testimony" },
+      "description": "Testimonies (public create pending, public read approved only, admin moderation)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin records."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/DigitalBook" },
+      "description": "Biblioteca Digital books (public reads published only; admins manage all)."
     }
   }
 }

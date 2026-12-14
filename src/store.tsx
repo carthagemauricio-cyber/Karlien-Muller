@@ -1,305 +1,1270 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
-import toast from 'react-hot-toast';
-import { Appointment, Professional, Service } from './types';
-import { addDays, format, startOfToday } from 'date-fns';
-import { db, handleFirestoreError, OperationType } from './lib/firebase';
-import { collection, query, where, getDocs, onSnapshot, doc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import {
+  auth,
+  BOOTSTRAP_ADMIN_EMAIL,
+  db,
+  deleteStorageFile,
+  handleFirestoreError,
+  OperationType,
+} from './lib/firebase';
+import { resolveEnglishFromPortuguese } from './lib/autoTranslate';
+import {
+  AdminUserRecord,
+  Announcement,
+  ChurchEvent,
+  ChurchSchedule,
+  DigitalBook,
+  Ministry,
+  PrayerRequest,
+  PrayerRequestStatus,
+  Sermon,
+  SiteContent,
+  Testimony,
+  TestimonyStatus,
+} from './types';
+import {
+  DEFAULT_ANNOUNCEMENTS,
+  DEFAULT_EVENTS,
+  DEFAULT_MINISTRIES,
+  DEFAULT_SCHEDULES,
+  DEFAULT_SERMONS,
+  DEFAULT_SITE_CONTENT,
+} from './data/defaults';
 
-interface AppContextType {
- professionals: Professional[];
-  services: Service[];
-  appointments: Appointment[];
-  addProfessional: (p: Professional) => void;
-  updateProfessional: (p: Professional) => void;
-  removeProfessional: (id: string) => void;
-  addService: (s: Service) => void;
-  updateService: (s: Service) => void;
-  removeService: (id: string) => void;
-  addAppointment: (a: Appointment) => void;
-  updateAppointmentStatus: (id: string, status: Appointment['status']) => void;
-  updateAppointment: (a: Appointment) => void;
-  removeAppointment: (id: string) => void;
-  publicSlots: any[];
-  searchAppointments: (clientName: string) => Promise<Appointment[]>;
-  subscribeToAppointmentsSearch: (clientName: string, callback: (apps: Appointment[]) => void) => () => void;
-  setAdminMode: (mode: boolean) => void;
+interface ChurchContextValue {
+  siteContent: SiteContent;
+  ministries: Ministry[];
+  schedules: ChurchSchedule[];
+  announcements: Announcement[];
+  sermons: Sermon[];
+  events: ChurchEvent[];
+  approvedTestimonies: Testimony[];
+  allTestimonies: Testimony[];
+  prayerRequests: PrayerRequest[];
+  adminUsers: AdminUserRecord[];
+  books: DigitalBook[];
+  loadingPublic: boolean;
+  hasFirestoreSeed: boolean;
+  authReady: boolean;
+  currentUser: User | null;
+  isAdmin: boolean;
+  isBootstrapAdmin: boolean;
+  refreshPublicData: () => Promise<void>;
+  refreshAdminData: () => Promise<void>;
+  saveSiteContent: (content: SiteContent) => Promise<void>;
+  saveMinistry: (ministry: Ministry) => Promise<void>;
+  deleteMinistry: (id: string) => Promise<void>;
+  saveSchedule: (schedule: ChurchSchedule) => Promise<void>;
+  deleteSchedule: (id: string) => Promise<void>;
+  saveAnnouncement: (announcement: Announcement) => Promise<void>;
+  deleteAnnouncement: (id: string) => Promise<void>;
+  saveSermon: (sermon: Sermon) => Promise<void>;
+  deleteSermon: (id: string) => Promise<void>;
+  saveEvent: (eventItem: ChurchEvent) => Promise<void>;
+  deleteEvent: (id: string) => Promise<void>;
+  saveBook: (book: Omit<DigitalBook, 'id'> & { id?: string }) => Promise<void>;
+  toggleBookPublished: (id: string, isPublished: boolean) => Promise<void>;
+  deleteBook: (book: DigitalBook) => Promise<void>;
+  submitPrayerRequest: (payload: {
+    fullName: string;
+    phone?: string;
+    requestText: string;
+    consentAccepted: boolean;
+  }) => Promise<void>;
+  updatePrayerRequestStatus: (
+    id: string,
+    status: PrayerRequestStatus,
+    adminNotes?: string
+  ) => Promise<void>;
+  deletePrayerRequest: (id: string) => Promise<void>;
+  submitTestimony: (payload: {
+    authorName: string;
+    location?: string;
+    titlePt: string;
+    storyPt: string;
+  }) => Promise<void>;
+  updateTestimony: (
+    id: string,
+    updates: Partial<Testimony> & { status: TestimonyStatus }
+  ) => Promise<void>;
+  deleteTestimony: (id: string) => Promise<void>;
+  addAdminUser: (payload: {
+    uid: string;
+    email: string;
+    displayName?: string;
+    role: 'admin' | 'super_admin';
+  }) => Promise<void>;
+  removeAdminUser: (uid: string) => Promise<void>;
+  initializeMinistryDefaults: () => Promise<void>;
 }
 
-const AppContext = createContext<AppContextType | undefined>(undefined);
+const ChurchContext = createContext<ChurchContextValue | null>(null);
 
+function makeId(prefix: string): string {
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  return `${prefix}_${randomPart}`;
+}
 
-const today = startOfToday();
+function timestampToIso(val: unknown): string | undefined {
+  if (!val) return undefined;
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object' && val !== null) {
+    if ('toDate' in val) {
+      const fn = (val as { toDate?: () => Date }).toDate;
+      if (typeof fn === 'function') {
+        try {
+          return fn.call(val).toISOString();
+        } catch {
+          return undefined;
+        }
+      }
+    }
+    if ('seconds' in val && typeof (val as { seconds?: unknown }).seconds === 'number') {
+      return new Date((val as { seconds: number }).seconds * 1000).toISOString();
+    }
+  }
+  return undefined;
+}
 
-export const AppProvider = ({ children }: { children: ReactNode }) => {
-  const [professionals, setProfessionals] = useState<Professional[]>([]);
-  const [services, setServices] = useState<Service[]>([]);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [publicSlots, setPublicSlots] = useState<any[]>([]);
-  const [isAdminMode, setAdminMode] = useState(false);
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+}
+
+export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [ministries, setMinistries] = useState<Ministry[]>(DEFAULT_MINISTRIES);
+  const [schedules, setSchedules] = useState<ChurchSchedule[]>(DEFAULT_SCHEDULES);
+  const [announcements, setAnnouncements] = useState<Announcement[]>(DEFAULT_ANNOUNCEMENTS);
+  const [sermons, setSermons] = useState<Sermon[]>(DEFAULT_SERMONS);
+  const [events, setEvents] = useState<ChurchEvent[]>(DEFAULT_EVENTS);
+  const [approvedTestimonies, setApprovedTestimonies] = useState<Testimony[]>([]);
+
+  const [allTestimonies, setAllTestimonies] = useState<Testimony[]>([]);
+  const [prayerRequests, setPrayerRequests] = useState<PrayerRequest[]>([]);
+  const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
+  const [books, setBooks] = useState<DigitalBook[]>([]);
+
+  const [loadingPublic, setLoadingPublic] = useState(true);
+  const [hasFirestoreSeed, setHasFirestoreSeed] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isListedAdmin, setIsListedAdmin] = useState(false);
+
+  const isBootstrapAdmin = Boolean(
+    currentUser &&
+      currentUser.emailVerified &&
+      currentUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
+  );
+
+  const isAdmin = Boolean(isBootstrapAdmin || isListedAdmin);
 
   useEffect(() => {
-  // Services
-    const unsubServices = onSnapshot(collection(db, 'services'), (snapshot) => {
-      setServices(snapshot.docs.map(d => d.data() as Service));
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setCurrentUser(user);
+      if (user && user.emailVerified) {
+        if (user.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
+          setIsListedAdmin(true);
+        } else {
+          try {
+            const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+            setIsListedAdmin(adminSnap.exists());
+          } catch {
+            setIsListedAdmin(false);
+          }
+        }
+      } else {
+        setIsListedAdmin(false);
+      }
+      setAuthReady(true);
     });
-
-    // Professionals
-    const unsubProfessionals = onSnapshot(collection(db, 'professionals'), (snapshot) => {
-      setProfessionals(snapshot.docs.map(d => d.data() as Professional));
-    });
-
-    // Always listen to public slots (safe for all)
-    const unsubPublic = onSnapshot(collection(db, 'public_slots'), (snapshot) => {
-      setPublicSlots(snapshot.docs.map(doc => doc.data()));
-    }, () => {});
-
-    return () => {
-      unsubServices();
-      unsubProfessionals();
-      unsubPublic();
-    };
+    return () => unsub();
   }, []);
 
-  useEffect(() => {
-    let unsubAppointments: () => void = () => {};
-    
-    if (isAdminMode) {
-      let isInitialLoad = true;
-      unsubAppointments = onSnapshot(collection(db, 'appointments'), (snapshot) => {
-         const apps = snapshot.docs.map(doc => doc.data() as Appointment);
-             setAppointments(apps);
-             
-             if (!isInitialLoad) {
-               snapshot.docChanges().forEach(change => {
-                 if (!change.doc.metadata.hasPendingWrites) {
-                   const data = change.doc.data() as Appointment;
-                   if (change.type === 'added') {
-                     toast.success(`Novo agendamento: ${data.clientName}`);
-                   } else if (change.type === 'modified') {
-                     toast(`Agendamento de ${data.clientName} atualizado para ${data.status}`, { icon: '🔄' });
-                   } else if (change.type === 'removed') {
-                     toast.error(`Agendamento removido: ${data.clientName}`);
-                   }
-                 }
-               });
-             }
-             isInitialLoad = false;
-          }, (error) => {
-             console.error("Appointments fetch error:", error);
+  const refreshPublicData = useCallback(async () => {
+    setLoadingPublic(true);
+    try {
+      const [
+        siteSnap,
+        minSnap,
+        schedSnap,
+        annSnap,
+        sermonSnap,
+        eventSnap,
+        testSnap,
+        bookSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'site_content', 'main')).catch(() => null),
+        getDocs(query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25))).catch(
+          () => null
+        ),
+        getDocs(
+          query(collection(db, 'church_schedules'), where('isPublished', '==', true), limit(50))
+        ).catch(() => null),
+        getDocs(
+          query(collection(db, 'announcements'), where('isActive', '==', true), limit(30))
+        ).catch(() => null),
+        getDocs(query(collection(db, 'sermons'), where('isPublished', '==', true), limit(60))).catch(
+          () => null
+        ),
+        getDocs(query(collection(db, 'events'), where('isPublished', '==', true), limit(40))).catch(
+          () => null
+        ),
+        getDocs(query(collection(db, 'testimonies'), where('status', '==', 'approved'), limit(60))).catch(
+          () => null
+        ),
+        getDocs(query(collection(db, 'books'), where('isPublished', '==', true), limit(100))).catch(
+          () => null
+        ),
+      ]);
+
+      const isSeeded = Boolean(siteSnap && siteSnap.exists());
+      if (isSeeded && siteSnap) {
+        setHasFirestoreSeed(true);
+        const data = siteSnap.data() as SiteContent;
+        setSiteContent({
+          ...DEFAULT_SITE_CONTENT,
+          ...data,
+          updatedAt: timestampToIso(data.updatedAt),
+        });
+      }
+
+      if (minSnap && (!minSnap.empty || isSeeded)) {
+        const list = minSnap.docs
+          .map((d) => d.data() as Ministry)
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setMinistries(list);
+      }
+
+      if (schedSnap && (!schedSnap.empty || isSeeded)) {
+        const list = schedSnap.docs
+          .map((d) => d.data() as ChurchSchedule)
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setSchedules(list);
+      }
+
+      if (annSnap && (!annSnap.empty || isSeeded)) {
+        const list = annSnap.docs
+          .map((d) => d.data() as Announcement)
+          .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''));
+        setAnnouncements(list);
+      }
+
+      if (sermonSnap && (!sermonSnap.empty || isSeeded)) {
+        const list = sermonSnap.docs
+          .map((d) => d.data() as Sermon)
+          .sort((a, b) => Number(b.featured) - Number(a.featured));
+        setSermons(list);
+      }
+
+      if (eventSnap && (!eventSnap.empty || isSeeded)) {
+        const list = eventSnap.docs
+          .map((d) => d.data() as ChurchEvent)
+          .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+        setEvents(list);
+      }
+
+      if (testSnap) {
+        const list = testSnap.docs
+          .map((d) => {
+            const raw = d.data() as Testimony;
+            return {
+              ...raw,
+              createdAt: timestampToIso(raw.createdAt),
+            };
+          })
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setApprovedTestimonies(list);
+      }
+
+      if (bookSnap) {
+        const list = bookSnap.docs
+          .map((d) => {
+            const raw = d.data() as DigitalBook;
+            return {
+              ...raw,
+              createdAt: timestampToIso(raw.createdAt),
+              updatedAt: timestampToIso(raw.updatedAt),
+            };
+          })
+          .sort((a, b) => {
+            const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+            if (featDiff !== 0) return featDiff;
+            return (b.createdAt || '').localeCompare(a.createdAt || '');
           });
-    } else {
-      setAppointments([]);
+        setBooks(list);
+      }
+    } finally {
+      setLoadingPublic(false);
     }
+  }, []);
 
-    return () => {
-      unsubAppointments();
-    };
-  }, [isAdminMode]);
-
-  const addProfessional = async (p: Professional) => {
+  const refreshAdminData = useCallback(async () => {
+    if (!authReady || !isAdmin) return;
     try {
-      await setDoc(doc(db, 'professionals', p.id), p);
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, 'professionals');
-    }
-  };
+      const [
+        siteSnap,
+        minSnap,
+        schedSnap,
+        annSnap,
+        sermonSnap,
+        eventSnap,
+        prayerSnap,
+        testSnap,
+        bookSnap,
+        adminsSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'site_content', 'main')),
+        getDocs(query(collection(db, 'ministries'), limit(50))),
+        getDocs(query(collection(db, 'church_schedules'), limit(100))),
+        getDocs(query(collection(db, 'announcements'), limit(100))),
+        getDocs(query(collection(db, 'sermons'), limit(100))),
+        getDocs(query(collection(db, 'events'), limit(100))),
+        getDocs(query(collection(db, 'prayer_requests'), limit(150))),
+        getDocs(query(collection(db, 'testimonies'), limit(150))),
+        getDocs(query(collection(db, 'books'), limit(150))),
+        isBootstrapAdmin
+          ? getDocs(query(collection(db, 'admins'), limit(50)))
+          : Promise.resolve(null),
+      ]);
 
-  const updateProfessional = async (p: Professional) => {
-    try {
-      await setDoc(doc(db, 'professionals', p.id), p);
-    } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, 'professionals');
-    }
-  };
+      const isSeeded = siteSnap.exists();
+      if (isSeeded) {
+        setHasFirestoreSeed(true);
+        const siteData = siteSnap.data() as SiteContent;
+        setSiteContent({
+          ...DEFAULT_SITE_CONTENT,
+          ...siteData,
+          updatedAt: timestampToIso(siteData.updatedAt),
+        });
+      }
 
-  // Eager sync utility to match user's explicit pattern
-  const salvarDados = (newProfessionals: Professional[], newServices: Service[]) => {
-    localStorage.setItem("profissionais", JSON.stringify(newProfessionals));
-    localStorage.setItem("servicos", JSON.stringify(newServices));
-  };
+      if (!minSnap.empty || isSeeded) {
+        setMinistries(
+          minSnap.docs
+            .map((d) => d.data() as Ministry)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        );
+      }
+      if (!schedSnap.empty || isSeeded) {
+        setSchedules(
+          schedSnap.docs
+            .map((d) => d.data() as ChurchSchedule)
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+        );
+      }
+      if (!annSnap.empty || isSeeded) {
+        setAnnouncements(annSnap.docs.map((d) => d.data() as Announcement));
+      }
+      if (!sermonSnap.empty || isSeeded) {
+        setSermons(sermonSnap.docs.map((d) => d.data() as Sermon));
+      }
+      if (!eventSnap.empty || isSeeded) {
+        setEvents(eventSnap.docs.map((d) => d.data() as ChurchEvent));
+      }
 
-  const removeProfessional = async (id: string) => {
-    // Eagerly update local state and localStorage
-    const newProfessionals = professionals.filter(p => p.id !== id);
-    setProfessionals(newProfessionals);
-    salvarDados(newProfessionals, services);
+      const prayers = prayerSnap.docs
+        .map((d) => {
+          const raw = d.data() as PrayerRequest;
+          return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setPrayerRequests(prayers);
 
-    try {
-      await deleteDoc(doc(db, 'professionals', id));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, 'professionals');
-    }
-  };
+      const tests = testSnap.docs
+        .map((d) => {
+          const raw = d.data() as Testimony;
+          return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setAllTestimonies(tests);
+      setApprovedTestimonies(tests.filter((t) => t.status === 'approved'));
 
-  const addService = async (s: Service) => {
-    try {
-      await setDoc(doc(db, 'services', s.id), s);
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, 'services');
-    }
-  };
+      const bookList = bookSnap.docs
+        .map((d) => {
+          const raw = d.data() as DigitalBook;
+          return {
+            ...raw,
+            createdAt: timestampToIso(raw.createdAt),
+            updatedAt: timestampToIso(raw.updatedAt),
+          };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setBooks(bookList);
 
-  const updateService = async (s: Service) => {
-    try {
-      await setDoc(doc(db, 'services', s.id), s);
-    } catch (e) {
-      handleFirestoreError(e, OperationType.UPDATE, 'services');
-    }
-  };
-
-  const removeService = async (id: string) => {
-    // Eagerly update local state and localStorage
-    const newServices = services.filter(servico => servico.id !== id);
-    setServices(newServices);
-    salvarDados(professionals, newServices);
-
-    try {
-      await deleteDoc(doc(db, 'services', id));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, 'services');
-    }
-  };
-
-  const addAppointment = async (a: Appointment) => {
-    console.log("Saving new booking to Firestore:", a);
-    try {
-      // 1. Save Full Appointment to 'appointments' (Private, Admin Only)
-      await setDoc(doc(db, 'appointments', a.id), a);
-      
-      // 2. Save Public Slot to 'public_slots' (Public Read, No PII)
-      const slotId = `${a.professionalId}_${a.date}_${a.time.replace(':','')}`;
-      await setDoc(doc(db, 'public_slots', slotId), {
-        id: slotId,
-        appId: a.id,
-        professionalId: a.professionalId,
-        date: a.date,
-        time: a.time,
-        status: a.status
-      });
-      
-      console.log("Booking saved successfully!");
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `appointments/${a.id}`);
-    }
-  };
-  
-  const updateAppointmentStatus = async (id: string, status: Appointment['status']) => {
-    try {
-      const appToUpdate = appointments.find(a => a.id === id);
-      if (!appToUpdate) throw new Error("Agendamento não encontrado.");
-      
-      const batch = writeBatch(db);
-      
-      batch.update(doc(db, 'appointments', id), { status });
-      
-      const slotId = `${appToUpdate.professionalId}_${appToUpdate.date}_${appToUpdate.time.replace(':','')}`;
-      batch.set(doc(db, 'public_slots', slotId), { status }, { merge: true });
-      
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `appointments/${id}`);
-    }
-  };
-  
-  const updateAppointment = async (a: Appointment) => {
-    try {
-      await setDoc(doc(db, 'appointments', a.id), a);
-    } catch (error) {
-       handleFirestoreError(error, OperationType.UPDATE, `appointments/${a.id}`);
-    }
-  };
-
-  const removeAppointment = async (id: string) => {
-    try {
-      const appToDelete = appointments.find(a => a.id === id);
-      await deleteDoc(doc(db, 'appointments', id));
-      
-      if (appToDelete) {
-        const slotId = `${appToDelete.professionalId}_${appToDelete.date}_${appToDelete.time.replace(':','')}`;
-        await deleteDoc(doc(db, 'public_slots', slotId)).catch(() => {});
+      if (adminsSnap) {
+        setAdminUsers(
+          adminsSnap.docs.map((d) => {
+            const raw = d.data() as AdminUserRecord;
+            return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+          })
+        );
       }
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `appointments/${id}`);
+      handleFirestoreError(error, OperationType.LIST, 'admin_dashboard', { rethrow: false });
     }
-  };
+  }, [authReady, isAdmin, isBootstrapAdmin]);
 
-  const searchAppointments = async (clientSearchTerm: string): Promise<Appointment[]> => {
+  useEffect(() => {
+    refreshPublicData();
+  }, [refreshPublicData]);
+
+  useEffect(() => {
+    if (authReady && isAdmin) {
+      refreshAdminData();
+    } else if (authReady) {
+      setPrayerRequests([]);
+      setAllTestimonies([]);
+      setAdminUsers([]);
+      setBooks((prev) => prev.filter((b) => b.isPublished));
+    }
+  }, [authReady, isAdmin, refreshAdminData]);
+
+  const saveSiteContent = async (content: SiteContent) => {
     try {
-      // Because we don't have full-text search, and for privacy we only want exact or prefix matches,
-      // we'll fetch all public_slots if we had to, but wait.
-      // `appointments` is restricted for unauthenticated list? No, our rules say `allow read, list: if true`.
-      // The frontend is doing the protection by NOT subscribing.
-      
-      const q = query(collection(db, 'appointments'), where('clientName', '==', clientSearchTerm.trim()));
-      const snapshot = await getDocs(q);
-      
-      return snapshot.docs.map(doc => doc.data() as Appointment);
+      const prev = siteContent;
+      const sloganPt = (content.sloganPt.trim() || DEFAULT_SITE_CONTENT.sloganPt).slice(0, 160);
+      const heroTitlePt = (content.heroTitlePt.trim() || DEFAULT_SITE_CONTENT.heroTitlePt).slice(0, 200);
+      const heroSubtitlePt = content.heroSubtitlePt.trim().slice(0, 800);
+      const welcomeTitlePt = content.welcomeTitlePt.trim().slice(0, 200);
+      const welcomeMessagePt = content.welcomeMessagePt.trim().slice(0, 2500);
+      const leadershipTitlePt = content.leadershipTitlePt.trim().slice(0, 200);
+      const leadershipMessagePt = content.leadershipMessagePt.trim().slice(0, 2500);
+      const aboutHistoryPt = content.aboutHistoryPt.trim().slice(0, 4000);
+      const aboutMissionPt = content.aboutMissionPt.trim().slice(0, 1500);
+      const aboutVisionPt = content.aboutVisionPt.trim().slice(0, 1500);
+      const aboutValuesPt = content.aboutValuesPt.trim().slice(0, 2500);
+      const aboutObjectivesPt = content.aboutObjectivesPt.trim().slice(0, 2500);
+      const leadershipTeamPt = content.leadershipTeamPt.trim().slice(0, 2500);
+      const contactAddressPt = content.contactAddressPt.trim().slice(0, 300);
 
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
-  };
+      const sloganEn = (
+        resolveEnglishFromPortuguese(sloganPt, prev.sloganPt, prev.sloganEn) ||
+        DEFAULT_SITE_CONTENT.sloganEn
+      ).slice(0, 160);
+      const heroTitleEn = (
+        resolveEnglishFromPortuguese(heroTitlePt, prev.heroTitlePt, prev.heroTitleEn) ||
+        DEFAULT_SITE_CONTENT.heroTitleEn
+      ).slice(0, 200);
+      const heroSubtitleEn = resolveEnglishFromPortuguese(
+        heroSubtitlePt,
+        prev.heroSubtitlePt,
+        prev.heroSubtitleEn
+      ).slice(0, 800);
+      const welcomeTitleEn = resolveEnglishFromPortuguese(
+        welcomeTitlePt,
+        prev.welcomeTitlePt,
+        prev.welcomeTitleEn
+      ).slice(0, 200);
+      const welcomeMessageEn = resolveEnglishFromPortuguese(
+        welcomeMessagePt,
+        prev.welcomeMessagePt,
+        prev.welcomeMessageEn
+      ).slice(0, 2500);
+      const leadershipTitleEn = resolveEnglishFromPortuguese(
+        leadershipTitlePt,
+        prev.leadershipTitlePt,
+        prev.leadershipTitleEn
+      ).slice(0, 200);
+      const leadershipMessageEn = resolveEnglishFromPortuguese(
+        leadershipMessagePt,
+        prev.leadershipMessagePt,
+        prev.leadershipMessageEn
+      ).slice(0, 2500);
+      const aboutHistoryEn = resolveEnglishFromPortuguese(
+        aboutHistoryPt,
+        prev.aboutHistoryPt,
+        prev.aboutHistoryEn
+      ).slice(0, 4000);
+      const aboutMissionEn = resolveEnglishFromPortuguese(
+        aboutMissionPt,
+        prev.aboutMissionPt,
+        prev.aboutMissionEn
+      ).slice(0, 1500);
+      const aboutVisionEn = resolveEnglishFromPortuguese(
+        aboutVisionPt,
+        prev.aboutVisionPt,
+        prev.aboutVisionEn
+      ).slice(0, 1500);
+      const aboutValuesEn = resolveEnglishFromPortuguese(
+        aboutValuesPt,
+        prev.aboutValuesPt,
+        prev.aboutValuesEn
+      ).slice(0, 2500);
+      const aboutObjectivesEn = resolveEnglishFromPortuguese(
+        aboutObjectivesPt,
+        prev.aboutObjectivesPt,
+        prev.aboutObjectivesEn
+      ).slice(0, 2500);
+      const leadershipTeamEn = resolveEnglishFromPortuguese(
+        leadershipTeamPt,
+        prev.leadershipTeamPt,
+        prev.leadershipTeamEn
+      ).slice(0, 2500);
+      const contactAddressEn = resolveEnglishFromPortuguese(
+        contactAddressPt,
+        prev.contactAddressPt,
+        prev.contactAddressEn
+      ).slice(0, 300);
 
-  const unsubscribeFromSearch = (unsubRef: { current: (() => void) | null }) => {
-    if (unsubRef.current) {
-        unsubRef.current();
-        unsubRef.current = null;
-    }
-  };
+      const resolvedContent: SiteContent = {
+        ...content,
+        sloganPt,
+        sloganEn,
+        heroTitlePt,
+        heroTitleEn,
+        heroSubtitlePt,
+        heroSubtitleEn,
+        welcomeTitlePt,
+        welcomeTitleEn,
+        welcomeMessagePt,
+        welcomeMessageEn,
+        leadershipTitlePt,
+        leadershipTitleEn,
+        leadershipMessagePt,
+        leadershipMessageEn,
+        aboutHistoryPt,
+        aboutHistoryEn,
+        aboutMissionPt,
+        aboutMissionEn,
+        aboutVisionPt,
+        aboutVisionEn,
+        aboutValuesPt,
+        aboutValuesEn,
+        aboutObjectivesPt,
+        aboutObjectivesEn,
+        leadershipTeamPt,
+        leadershipTeamEn,
+        contactPhone: content.contactPhone.slice(0, 80),
+        contactWhatsApp: content.contactWhatsApp.slice(0, 80),
+        contactEmail: content.contactEmail.slice(0, 160),
+        contactAddressPt,
+        contactAddressEn,
+        mapLat:
+          typeof content.mapLat === 'number' && Number.isFinite(content.mapLat)
+            ? content.mapLat
+            : undefined,
+        mapLng:
+          typeof content.mapLng === 'number' && Number.isFinite(content.mapLng)
+            ? content.mapLng
+            : undefined,
+        socialFacebook: content.socialFacebook.slice(0, 300),
+        socialInstagram: content.socialInstagram.slice(0, 300),
+        socialYoutube: content.socialYoutube.slice(0, 300),
+        heroImageUrl: content.heroImageUrl.slice(0, 250000),
+        leadershipImageUrl: content.leadershipImageUrl.slice(0, 250000),
+        logoImageUrl: content.logoImageUrl.slice(0, 250000),
+      };
 
-  const subscribeToAppointmentsSearch = (clientSearchTerm: string, callback: (apps: Appointment[]) => void): (() => void) => {
-    let internalUnsub: (() => void) | null = null;
-    let isCancelled = false;
-    let isInitialLoad = true;
-    
-    if (isCancelled) return () => {};
-    
-    const q = query(collection(db, 'appointments'), where('clientName', '==', clientSearchTerm.trim()));
-    
-    internalUnsub = onSnapshot(q, (snapshot) => {
-        if (!isInitialLoad) {
-          snapshot.docChanges().forEach(change => {
-            if (!change.doc.metadata.hasPendingWrites) {
-              const data = change.doc.data() as Appointment;
-              if (change.type === 'modified') {
-                toast(`O status do seu agendamento foi atualizado para: ${data.status}`, { icon: '🔔' });
-              }
-            }
-          });
-        }
-        isInitialLoad = false;
-
-        const results = snapshot.docs.map(doc => doc.data() as Appointment);
-        callback(results);
-      }, (error) => {
-        console.error("Search error: ", error);
-        callback([]);
+      const payload = stripUndefined({
+        ...resolvedContent,
+        updatedAt: serverTimestamp(),
       });
-
-    return () => {
-      isCancelled = true;
-      if (internalUnsub) internalUnsub();
-    };
+      await setDoc(doc(db, 'site_content', 'main'), payload);
+      setSiteContent({ ...resolvedContent, updatedAt: new Date().toISOString() });
+      setHasFirestoreSeed(true);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'site_content/main');
+    }
   };
 
-  return (
-    <AppContext.Provider value={{
-      professionals, services, appointments,
-      addProfessional, updateProfessional, removeProfessional,
-      addService, updateService, removeService,
-      addAppointment, updateAppointmentStatus, updateAppointment, removeAppointment, publicSlots,
-      searchAppointments, subscribeToAppointmentsSearch, setAdminMode
-    }}>
-      {children}
-    </AppContext.Provider>
+  const saveMinistry = async (ministry: Ministry) => {
+    const id = ministry.id || makeId('ministry');
+    const prev = ministries.find((m) => m.id === id);
+    try {
+      const namePt = ministry.namePt.trim().slice(0, 160);
+      const descriptionPt = ministry.descriptionPt.trim().slice(0, 2000);
+      const activitiesPt = (ministry.activitiesPt || '').trim().slice(0, 1500);
+      const leaderPlaceholderPt = (ministry.leaderPlaceholderPt || '').trim().slice(0, 200);
+      const schedulePlaceholderPt = (ministry.schedulePlaceholderPt || '').trim().slice(0, 200);
+
+      const nameEn = resolveEnglishFromPortuguese(namePt, prev?.namePt, prev?.nameEn).slice(0, 160);
+      const descriptionEn = resolveEnglishFromPortuguese(
+        descriptionPt,
+        prev?.descriptionPt,
+        prev?.descriptionEn
+      ).slice(0, 2000);
+      const activitiesEn = resolveEnglishFromPortuguese(
+        activitiesPt,
+        prev?.activitiesPt,
+        prev?.activitiesEn
+      ).slice(0, 1500);
+      const leaderPlaceholderEn = resolveEnglishFromPortuguese(
+        leaderPlaceholderPt,
+        prev?.leaderPlaceholderPt,
+        prev?.leaderPlaceholderEn
+      ).slice(0, 200);
+      const schedulePlaceholderEn = resolveEnglishFromPortuguese(
+        schedulePlaceholderPt,
+        prev?.schedulePlaceholderPt,
+        prev?.schedulePlaceholderEn
+      ).slice(0, 200);
+
+      const payload = stripUndefined({
+        id,
+        slug: (ministry.slug.trim() || id).slice(0, 80),
+        order:
+          Number.isFinite(Number(ministry.order)) && Number(ministry.order) > 0
+            ? Number(ministry.order)
+            : 1,
+        namePt,
+        nameEn,
+        descriptionPt,
+        descriptionEn,
+        activitiesPt,
+        activitiesEn,
+        leaderPlaceholderPt,
+        leaderPlaceholderEn,
+        schedulePlaceholderPt,
+        schedulePlaceholderEn,
+        imageUrl: (ministry.imageUrl || '').trim().slice(0, 250000),
+        isPublished: Boolean(ministry.isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'ministries', id), payload);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `ministries/${id}`);
+    }
+  };
+
+  const deleteMinistry = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'ministries', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `ministries/${id}`);
+    }
+  };
+
+  const saveSchedule = async (schedule: ChurchSchedule) => {
+    const id = schedule.id || makeId('sched');
+    const prev = schedules.find((s) => s.id === id);
+    try {
+      const titlePt = schedule.titlePt.trim().slice(0, 160);
+      const dayPt = schedule.dayPt.trim().slice(0, 120);
+      const locationPt = (schedule.locationPt || '').trim().slice(0, 200);
+      const descriptionPt = (schedule.descriptionPt || '').trim().slice(0, 1500);
+
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(
+        0,
+        160
+      );
+      const dayEn = resolveEnglishFromPortuguese(dayPt, prev?.dayPt, prev?.dayEn).slice(0, 120);
+      const locationEn = resolveEnglishFromPortuguese(
+        locationPt,
+        prev?.locationPt,
+        prev?.locationEn
+      ).slice(0, 200);
+      const descriptionEn = resolveEnglishFromPortuguese(
+        descriptionPt,
+        prev?.descriptionPt,
+        prev?.descriptionEn
+      ).slice(0, 1500);
+
+      const payload = stripUndefined({
+        id,
+        category: schedule.category,
+        titlePt,
+        titleEn,
+        dayPt,
+        dayEn,
+        timeLabel: schedule.timeLabel.trim().slice(0, 120),
+        locationPt,
+        locationEn,
+        descriptionPt,
+        descriptionEn,
+        isFeatured: Boolean(schedule.isFeatured),
+        isPublished: Boolean(schedule.isPublished),
+        order:
+          Number.isFinite(Number(schedule.order)) && Number(schedule.order) > 0
+            ? Number(schedule.order)
+            : 1,
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'church_schedules', id), payload);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `church_schedules/${id}`);
+    }
+  };
+
+  const deleteSchedule = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'church_schedules', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `church_schedules/${id}`);
+    }
+  };
+
+  const saveAnnouncement = async (announcement: Announcement) => {
+    const id = announcement.id || makeId('ann');
+    const prev = announcements.find((a) => a.id === id);
+    try {
+      const titlePt = announcement.titlePt.trim().slice(0, 180);
+      const contentPt = announcement.contentPt.trim().slice(0, 2500);
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(
+        0,
+        180
+      );
+      const contentEn = resolveEnglishFromPortuguese(
+        contentPt,
+        prev?.contentPt,
+        prev?.contentEn
+      ).slice(0, 2500);
+      const payload = stripUndefined({
+        id,
+        titlePt,
+        titleEn,
+        contentPt,
+        contentEn,
+        priority: announcement.priority,
+        publishedDate: (announcement.publishedDate || '').trim().slice(0, 60),
+        isActive: Boolean(announcement.isActive),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'announcements', id), payload);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `announcements/${id}`);
+    }
+  };
+
+  const deleteAnnouncement = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'announcements', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `announcements/${id}`);
+    }
+  };
+
+  const saveSermon = async (sermon: Sermon) => {
+    const id = sermon.id || makeId('sermon');
+    const prev = sermons.find((s) => s.id === id);
+    try {
+      const titlePt = sermon.titlePt.trim().slice(0, 200);
+      const summaryPt = sermon.summaryPt.trim().slice(0, 3000);
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(
+        0,
+        200
+      );
+      const summaryEn = resolveEnglishFromPortuguese(
+        summaryPt,
+        prev?.summaryPt,
+        prev?.summaryEn
+      ).slice(0, 3000);
+      const payload = stripUndefined({
+        id,
+        titlePt,
+        titleEn,
+        speaker: sermon.speaker.trim().slice(0, 160),
+        category: sermon.category,
+        mediaType: sermon.mediaType,
+        mediaUrl: (sermon.mediaUrl || '').trim().slice(0, 600),
+        scriptureRef: (sermon.scriptureRef || '').trim().slice(0, 160),
+        summaryPt,
+        summaryEn,
+        date: (sermon.date || '').trim().slice(0, 60),
+        featured: Boolean(sermon.featured),
+        isPublished: Boolean(sermon.isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'sermons', id), payload);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `sermons/${id}`);
+    }
+  };
+
+  const deleteSermon = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'sermons', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `sermons/${id}`);
+    }
+  };
+
+  const saveEvent = async (eventItem: ChurchEvent) => {
+    const id = eventItem.id || makeId('event');
+    const prev = events.find((ev) => ev.id === id);
+    try {
+      const titlePt = eventItem.titlePt.trim().slice(0, 200);
+      const descriptionPt = eventItem.descriptionPt.trim().slice(0, 3000);
+      const locationPt = eventItem.locationPt.trim().slice(0, 240);
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(
+        0,
+        200
+      );
+      const descriptionEn = resolveEnglishFromPortuguese(
+        descriptionPt,
+        prev?.descriptionPt,
+        prev?.descriptionEn
+      ).slice(0, 3000);
+      const locationEn = resolveEnglishFromPortuguese(
+        locationPt,
+        prev?.locationPt,
+        prev?.locationEn
+      ).slice(0, 240);
+      const payload = stripUndefined({
+        id,
+        titlePt,
+        titleEn,
+        descriptionPt,
+        descriptionEn,
+        dateLabel: eventItem.dateLabel.trim().slice(0, 120),
+        timeLabel: (eventItem.timeLabel || '').trim().slice(0, 120),
+        locationPt,
+        locationEn,
+        imageUrl: (eventItem.imageUrl || '').trim().slice(0, 250000),
+        isFeatured: Boolean(eventItem.isFeatured),
+        isPublished: Boolean(eventItem.isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'events', id), payload);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `events/${id}`);
+    }
+  };
+
+  const deleteEvent = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'events', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `events/${id}`);
+    }
+  };
+
+  const saveBook = async (book: Omit<DigitalBook, 'id'> & { id?: string }) => {
+    const isNew = !book.id;
+    const id = book.id || makeId('book');
+    const prev = isNew ? undefined : books.find((b) => b.id === id);
+    try {
+      const normalizedSize =
+        typeof book.fileSizeBytes === 'number' &&
+        Number.isFinite(book.fileSizeBytes) &&
+        book.fileSizeBytes >= 0
+          ? Math.round(book.fileSizeBytes)
+          : 0;
+
+      const normalizedPdfUrl = book.pdfUrl
+        .trim()
+        .replace(/^https?:\/\//i, (match) => match.toLowerCase())
+        .slice(0, 2000);
+
+      const titlePt = book.titlePt.trim().slice(0, 200);
+      const descriptionPt = book.descriptionPt.trim().slice(0, 3000);
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(
+        0,
+        200
+      );
+      const descriptionEn = resolveEnglishFromPortuguese(
+        descriptionPt,
+        prev?.descriptionPt,
+        prev?.descriptionEn
+      ).slice(0, 3000);
+
+      const baseFields = {
+        id,
+        titlePt,
+        titleEn,
+        author: book.author.trim().slice(0, 160),
+        category: book.category,
+        descriptionPt,
+        descriptionEn,
+        coverImageUrl: (book.coverImageUrl || '').trim().slice(0, 250000),
+        coverStoragePath: (book.coverStoragePath || '').trim().slice(0, 400),
+        pdfUrl: normalizedPdfUrl,
+        pdfStoragePath: (book.pdfStoragePath || '').trim().slice(0, 400),
+        fileName: (book.fileName || '').trim().slice(0, 240),
+        fileSizeBytes: normalizedSize,
+        publishedYear: (book.publishedYear || '').trim().slice(0, 20),
+        isFeatured: Boolean(book.isFeatured),
+        isPublished: Boolean(book.isPublished),
+      };
+
+      if (isNew) {
+        await setDoc(
+          doc(db, 'books', id),
+          stripUndefined({
+            ...baseFields,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      } else {
+        await updateDoc(
+          doc(db, 'books', id),
+          stripUndefined({
+            ...baseFields,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `books/${id}`);
+    }
+  };
+
+  const toggleBookPublished = async (id: string, isPublished: boolean) => {
+    try {
+      await updateDoc(doc(db, 'books', id), {
+        isPublished: Boolean(isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `books/${id}`);
+    }
+  };
+
+  const deleteBook = async (book: DigitalBook) => {
+    try {
+      await deleteDoc(doc(db, 'books', book.id));
+      await Promise.all([
+        deleteStorageFile(book.pdfStoragePath),
+        deleteStorageFile(book.coverStoragePath),
+      ]);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `books/${book.id}`);
+    }
+  };
+
+  const submitPrayerRequest = async (payload: {
+    fullName: string;
+    phone?: string;
+    requestText: string;
+    consentAccepted: boolean;
+  }) => {
+    const id = makeId('prayer');
+    try {
+      const docData = stripUndefined({
+        id,
+        fullName: payload.fullName.trim().slice(0, 160),
+        phone: payload.phone?.trim() ? payload.phone.trim().slice(0, 60) : undefined,
+        requestText: payload.requestText.trim().slice(0, 3000),
+        consentAccepted: true,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'prayer_requests', id), docData);
+      if (isAdmin) {
+        await refreshAdminData();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `prayer_requests/${id}`);
+    }
+  };
+
+  const updatePrayerRequestStatus = async (
+    id: string,
+    status: PrayerRequestStatus,
+    adminNotes?: string
+  ) => {
+    try {
+      const updates: Record<string, unknown> = {
+        status,
+        updatedAt: serverTimestamp(),
+      };
+      if (adminNotes !== undefined) {
+        updates.adminNotes = adminNotes.slice(0, 1000);
+      }
+      await updateDoc(doc(db, 'prayer_requests', id), updates);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`);
+    }
+  };
+
+  const deletePrayerRequest = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'prayer_requests', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `prayer_requests/${id}`);
+    }
+  };
+
+  const submitTestimony = async (payload: {
+    authorName: string;
+    location?: string;
+    titlePt: string;
+    storyPt: string;
+  }) => {
+    const id = makeId('testimony');
+    try {
+      const docData = stripUndefined({
+        id,
+        authorName: payload.authorName.trim().slice(0, 160),
+        location: payload.location?.trim() ? payload.location.trim().slice(0, 160) : undefined,
+        titlePt: payload.titlePt.trim().slice(0, 200),
+        storyPt: payload.storyPt.trim().slice(0, 3500),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'testimonies', id), docData);
+      if (isAdmin) {
+        await refreshAdminData();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `testimonies/${id}`);
+    }
+  };
+
+  const updateTestimony = async (
+    id: string,
+    updates: Partial<Testimony> & { status: TestimonyStatus }
+  ) => {
+    const prev = allTestimonies.find((item) => item.id === id);
+    try {
+      const titlePt =
+        updates.titlePt !== undefined ? updates.titlePt.trim().slice(0, 200) : undefined;
+      const storyPt =
+        updates.storyPt !== undefined ? updates.storyPt.trim().slice(0, 3500) : undefined;
+      const titleEn =
+        titlePt !== undefined
+          ? resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(0, 200)
+          : updates.titleEn !== undefined
+            ? updates.titleEn.trim().slice(0, 200)
+            : undefined;
+      const storyEn =
+        storyPt !== undefined
+          ? resolveEnglishFromPortuguese(storyPt, prev?.storyPt, prev?.storyEn).slice(0, 3500)
+          : updates.storyEn !== undefined
+            ? updates.storyEn.trim().slice(0, 3500)
+            : undefined;
+
+      const cleanUpdates = stripUndefined({
+        status: updates.status,
+        titlePt,
+        titleEn,
+        storyPt,
+        storyEn,
+        authorName:
+          updates.authorName !== undefined ? updates.authorName.trim().slice(0, 160) : undefined,
+        location: updates.location !== undefined ? updates.location.trim().slice(0, 160) : undefined,
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(doc(db, 'testimonies', id), cleanUpdates);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `testimonies/${id}`);
+    }
+  };
+
+  const deleteTestimony = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'testimonies', id));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `testimonies/${id}`);
+    }
+  };
+
+  const addAdminUser = async (payload: {
+    uid: string;
+    email: string;
+    displayName?: string;
+    role: 'admin' | 'super_admin';
+  }) => {
+    const cleanUid = payload.uid.trim();
+    try {
+      await setDoc(
+        doc(db, 'admins', cleanUid),
+        stripUndefined({
+          uid: cleanUid,
+          email: payload.email.trim().slice(0, 180),
+          displayName: payload.displayName?.trim()
+            ? payload.displayName.trim().slice(0, 160)
+            : undefined,
+          role: payload.role,
+          createdAt: serverTimestamp(),
+        })
+      );
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `admins/${cleanUid}`);
+    }
+  };
+
+  const removeAdminUser = async (uid: string) => {
+    try {
+      await deleteDoc(doc(db, 'admins', uid));
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
+    }
+  };
+
+  // Explicit admin action to initialize institutional base docs (<= 10 docs per batch)
+  const initializeMinistryDefaults = async () => {
+    try {
+      // Batch 1: site_content + 7 ministries (8 docs)
+      const batch1 = writeBatch(db);
+      batch1.set(
+        doc(db, 'site_content', 'main'),
+        stripUndefined({
+          ...DEFAULT_SITE_CONTENT,
+          updatedAt: serverTimestamp(),
+        })
+      );
+      for (const m of DEFAULT_MINISTRIES) {
+        batch1.set(
+          doc(db, 'ministries', m.id),
+          stripUndefined({
+            ...m,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+      await batch1.commit();
+
+      // Batch 2: schedules + announcements + sermons + events (7 docs)
+      const batch2 = writeBatch(db);
+      for (const s of DEFAULT_SCHEDULES) {
+        batch2.set(
+          doc(db, 'church_schedules', s.id),
+          stripUndefined({ ...s, updatedAt: serverTimestamp() })
+        );
+      }
+      for (const a of DEFAULT_ANNOUNCEMENTS) {
+        batch2.set(
+          doc(db, 'announcements', a.id),
+          stripUndefined({ ...a, updatedAt: serverTimestamp() })
+        );
+      }
+      for (const sr of DEFAULT_SERMONS) {
+        batch2.set(
+          doc(db, 'sermons', sr.id),
+          stripUndefined({ ...sr, updatedAt: serverTimestamp() })
+        );
+      }
+      for (const ev of DEFAULT_EVENTS) {
+        batch2.set(
+          doc(db, 'events', ev.id),
+          stripUndefined({ ...ev, updatedAt: serverTimestamp() })
+        );
+      }
+      await batch2.commit();
+
+      setHasFirestoreSeed(true);
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'initialize_defaults');
+    }
+  };
+
+  const value = useMemo<ChurchContextValue>(
+    () => ({
+      siteContent,
+      ministries,
+      schedules,
+      announcements,
+      sermons,
+      events,
+      approvedTestimonies,
+      allTestimonies,
+      prayerRequests,
+      adminUsers,
+      books,
+      loadingPublic,
+      hasFirestoreSeed,
+      authReady,
+      currentUser,
+      isAdmin,
+      isBootstrapAdmin,
+      refreshPublicData,
+      refreshAdminData,
+      saveSiteContent,
+      saveMinistry,
+      deleteMinistry,
+      saveSchedule,
+      deleteSchedule,
+      saveAnnouncement,
+      deleteAnnouncement,
+      saveSermon,
+      deleteSermon,
+      saveEvent,
+      deleteEvent,
+      saveBook,
+      toggleBookPublished,
+      deleteBook,
+      submitPrayerRequest,
+      updatePrayerRequestStatus,
+      deletePrayerRequest,
+      submitTestimony,
+      updateTestimony,
+      deleteTestimony,
+      addAdminUser,
+      removeAdminUser,
+      initializeMinistryDefaults,
+    }),
+    [
+      siteContent,
+      ministries,
+      schedules,
+      announcements,
+      sermons,
+      events,
+      approvedTestimonies,
+      allTestimonies,
+      prayerRequests,
+      adminUsers,
+      books,
+      loadingPublic,
+      hasFirestoreSeed,
+      authReady,
+      currentUser,
+      isAdmin,
+      isBootstrapAdmin,
+      refreshPublicData,
+      refreshAdminData,
+    ]
   );
+
+  return <ChurchContext.Provider value={value}>{children}</ChurchContext.Provider>;
 };
 
-export const useAppStore = () => {
-  const context = useContext(AppContext);
-  if (context === undefined) {
-    throw new Error('useAppStore must be used within an AppProvider');
+export function useChurchStore(): ChurchContextValue {
+  const ctx = useContext(ChurchContext);
+  if (!ctx) {
+    throw new Error('useChurchStore must be used inside ChurchProvider');
   }
-  return context;
-};
+  return ctx;
+}

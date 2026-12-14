@@ -1,134 +1,161 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
-import { AppProvider, useAppStore } from './store';
-import { Sidebar, MobileNav } from './components/Navigation';
-import { Dashboard } from './pages/Dashboard';
-import { ClientBooking } from './pages/ClientBooking';
-import { ClientAppointments } from './pages/ClientAppointments';
-import { Professionals } from './pages/Professionals';
-import { ServicesPage } from './pages/Services';
-import { CalendarView } from './pages/CalendarView';
-import { Landing } from './pages/Landing';
-import { Settings } from './pages/Settings';
-import { ArrowLeft, CalendarCheck } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ChurchProvider } from './store';
+import { PublicSection } from './types';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
+import { HomePage } from './pages/HomePage';
+import { AboutPage } from './pages/AboutPage';
+import { MinistriesPage } from './pages/MinistriesPage';
+import { ServicesSchedulePage } from './pages/ServicesSchedulePage';
+import { SermonsPage } from './pages/SermonsPage';
+import { PrayerRequestPage } from './pages/PrayerRequestPage';
+import { TestimoniesPage } from './pages/TestimoniesPage';
+import { EventsPage } from './pages/EventsPage';
+import { LibraryPage } from './pages/LibraryPage';
+import { ContactPage } from './pages/ContactPage';
+import { AdminDashboard } from './pages/AdminDashboard';
 
-function AppContent() {
- const [appMode, setAppMode] = useState<'landing' | 'client' | 'admin'>('landing');
-  const [currentView, setCurrentView] = useState('dashboard');
-  const { setAdminMode } = useAppStore();
+const VALID_SECTIONS: PublicSection[] = [
+  'home',
+  'about',
+  'ministries',
+  'services',
+  'sermons',
+  'library',
+  'prayer',
+  'testimonies',
+  'events',
+  'contact',
+  'admin',
+];
+
+function getInitialSection(): PublicSection {
+  if (typeof window === 'undefined') return 'home';
+  const hash = window.location.hash.replace('#', '') as PublicSection;
+  return VALID_SECTIONS.includes(hash) ? hash : 'home';
+}
+
+const AppShell: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const [activeSection, setActiveSection] = useState<PublicSection>(getInitialSection);
+  const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
 
   useEffect(() => {
-  setAdminMode(appMode === 'admin');
-  }, [appMode, setAdminMode]);
+    const onQuotaExceeded = () => setGmpQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
-  if (appMode === 'landing') {
-    return (
-       <>
-         <Landing onSelectMode={setAppMode} />
-       </>
-    );
-  }
+  useEffect(() => {
+    const syncSectionFromHash = () => {
+      const hash = (window.location.hash.replace('#', '') || 'home') as PublicSection;
+      if (VALID_SECTIONS.includes(hash)) {
+        setActiveSection(hash);
+      }
+    };
+    window.addEventListener('hashchange', syncSectionFromHash);
+    window.addEventListener('popstate', syncSectionFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncSectionFromHash);
+      window.removeEventListener('popstate', syncSectionFromHash);
+    };
+  }, []);
 
-  if (appMode === 'client') {
+  useEffect(() => {
+    const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+    document.documentElement.lang = lang;
 
-    return (
-      <div className="flex flex-col min-h-screen bg-gray-50/50  text-gray-900">
-        <header className="bg-white/90 backdrop-blur-xl border-b border-gray-200 p-4 md:px-8 sticky top-0 z-10 flex justify-between items-center shadow-sm">
-           <div className="flex items-center gap-4">
-             <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-primary-100 bg-primary-50 text-primary-600 shadow-sm">
-               <CalendarCheck className="w-6 h-6" />
-             </div>
-             <div className="hidden sm:block">
-               <h1 className="text-xl font-bold text-primary-900 tracking-tight leading-tight">Marca<span className="text-secondary-500">Já</span></h1>
-               <p className="text-sm font-medium text-gray-500   leading-tight mt-0.5">Agendamentos</p>
-             </div>
-           </div>
-           
-           <div className="flex items-center gap-2 md:gap-4">
-             <button 
-               onClick={() => setCurrentView('book')}
-               className={`text-sm font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'book' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
-             >
-               Agendar
-             </button>
-             <button 
-               onClick={() => setCurrentView('my-appointments')}
-               className={`text-sm font-bold   transition-all px-4 py-3 rounded-xl border ${currentView === 'my-appointments' ? 'text-primary-700 border-primary-200 bg-primary-50 shadow-sm' : 'text-gray-600 border-transparent hover:text-primary-600 hover:bg-gray-50 hover:border-gray-200'}`}
-             >
-               Consultar
-             </button>
+    const sectionTitleMap: Record<PublicSection, string> = {
+      home: t('brand.name'),
+      about: `${t('nav.about')} | ${t('brand.shortName')}`,
+      ministries: `${t('nav.ministries')} | ${t('brand.shortName')}`,
+      services: `${t('nav.services')} | ${t('brand.shortName')}`,
+      sermons: `${t('nav.sermons')} | ${t('brand.shortName')}`,
+      library: `${t('nav.library')} | ${t('brand.shortName')}`,
+      prayer: `${t('nav.prayer')} | ${t('brand.shortName')}`,
+      testimonies: `${t('nav.testimonies')} | ${t('brand.shortName')}`,
+      events: `${t('nav.events')} | ${t('brand.shortName')}`,
+      contact: `${t('nav.contact')} | ${t('brand.shortName')}`,
+      admin: `${t('nav.admin')} | ${t('brand.shortName')}`,
+    };
+    document.title = sectionTitleMap[activeSection] || t('brand.name');
+  }, [activeSection, i18n.language, t]);
 
-             <div className="w-px h-6 bg-gray-100 mx-1 md:mx-2 hidden sm:block"></div>
-
-             <button 
-               onClick={() => setAppMode('landing')}
-               className="flex items-center gap-2 text-sm font-bold   text-gray-600 hover:text-secondary-400 transition-all bg-gray-50 px-4 md:px-6 py-3 rounded-full border border-gray-200 shadow-lg font-sans"
-             >
-               <ArrowLeft size={16} /> <span>Voltar</span>
-             </button>
-           </div>
-        </header>
-
-        <main className="flex-1 w-full relative">
-          {currentView === 'my-appointments' ? <ClientAppointments /> : <ClientBooking onGoToAppointments={() => setCurrentView('my-appointments')} />}
-        </main>
-      </div>
-    );
-  }
-
-  const handleSignOut = () => {
-    setAppMode('landing');
+  const handleNavigate = (section: PublicSection) => {
+    setActiveSection(section);
+    if (window.location.hash !== `#${section}`) {
+      window.history.pushState(null, '', `#${section}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="flex h-screen bg-white overflow-hidden font-sans text-gray-900">
-      <Sidebar 
-
-        currentView={currentView} 
-        setCurrentView={setCurrentView} 
-        onBackToLanding={handleSignOut}
-      />
-      
-      <main className="flex-1 overflow-y-auto w-full relative h-[100dvh]">
-        <div className="pb-32 md:pb-10">
-          {currentView === 'dashboard' && <Dashboard />}
-          {currentView === 'calendar' && <CalendarView />}
-          {currentView === 'book' && <ClientBooking />}
-          {currentView === 'professionals' && <Professionals />}
-          {currentView === 'services' && <ServicesPage />}
-          {currentView === 'settings' && <Settings />}
+    <div className="min-h-screen flex flex-col bg-ivory-50 text-espresso-900">
+      {gmpQuotaExceeded && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+          <span>
+            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              maps developer site
+            </a>{' '}
+            for instructions to update your account.
+          </span>
         </div>
+      )}
+
+      <Navbar activeSection={activeSection} onNavigate={handleNavigate} />
+
+      <main className="flex-1">
+        {activeSection === 'home' && <HomePage onNavigate={handleNavigate} />}
+        {activeSection === 'about' && <AboutPage />}
+        {activeSection === 'ministries' && <MinistriesPage />}
+        {activeSection === 'services' && (
+          <ServicesSchedulePage onNavigate={handleNavigate} />
+        )}
+        {activeSection === 'sermons' && <SermonsPage />}
+        {activeSection === 'library' && <LibraryPage />}
+        {activeSection === 'prayer' && <PrayerRequestPage />}
+        {activeSection === 'testimonies' && <TestimoniesPage />}
+        {activeSection === 'events' && <EventsPage />}
+        {activeSection === 'contact' && (
+          <ContactPage quotaExceeded={gmpQuotaExceeded} />
+        )}
+        {activeSection === 'admin' && <AdminDashboard />}
       </main>
 
-      <MobileNav 
-        currentView={currentView} 
-        setCurrentView={setCurrentView} 
-        onBackToLanding={handleSignOut}
-      />
+      <Footer onNavigate={handleNavigate} />
     </div>
+  );
+};
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <ChurchProvider>
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            style: {
+              background: '#2C1B12',
+              color: '#FBF9F5',
+              borderRadius: '12px',
+              border: '1px solid rgba(200, 155, 60, 0.35)',
+              fontSize: '14px',
+            },
+          }}
+        />
+        <AppShell />
+      </ChurchProvider>
+    </ErrorBoundary>
   );
 }
 
-export default function App() {
-  return (
-    <AppProvider>
-      <AppContent />
-      <Toaster 
-        position="top-center" 
-        toastOptions={{
-          style: {
-            borderRadius: '24px',
-            background: '#1a1a1a',
-            color: '#ff4fa3',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-            border: '1px solid rgba(255, 79, 163, 0.2)',
-            fontSize: '13px',
-            fontWeight: '600',
-            letterSpacing: '0.05em',
-            padding: '16px 24px',
-          },
-        }}
-      />
-    </AppProvider>
-  );
-}
+export default App;

@@ -1,89 +1,67 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Montserrat:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  
-  /* Primary: Professional Blue Palette (#0A66C2) */
-  --color-primary-50: #F0F6FC;
-  --color-primary-100: #DEEDF8;
-  --color-primary-200: #B4DBF2;
-  --color-primary-300: #7BC0E8;
-  --color-primary-400: #3AA1D9;
-  --color-primary-500: #107DC4;
-  --color-primary-600: #0A66C2; /* Base Professional Blue */
-  --color-primary-700: #08519E;
-  --color-primary-800: #074585;
-  --color-primary-900: #06396E;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Secondary: Soft Gray Palette for consistency */
-  --color-secondary-50: #F9FAFB;
-  --color-secondary-100: #F3F4F6;
-  --color-secondary-200: #E5E7EB;
-  --color-secondary-300: #D1D5DB;
-  --color-secondary-400: #9CA3AF;
-  --color-secondary-500: #6B7280;
-  --color-secondary-600: #4B5563;
-  --color-secondary-700: #374151;
-  --color-secondary-800: #1F2937;
-  --color-secondary-900: #111827;
-  
-  /* Legacy Mappings to minimize breakage */
-  --color-gold-50: var(--color-primary-50);
-  --color-gold-100: var(--color-primary-100);
-  --color-gold-200: var(--color-primary-200);
-  --color-gold-300: var(--color-primary-300);
-  --color-gold-400: var(--color-primary-400); 
-  --color-gold-500: var(--color-primary-500);
-  --color-gold-600: var(--color-primary-600);
-  --color-gold-700: var(--color-primary-700);
-  --color-gold-800: var(--color-primary-800);
-  --color-gold-900: var(--color-primary-900);
+  /* Ivory & Warm Parchment Surfaces */
+  --color-ivory-50: #FBF9F5;
+  --color-ivory-100: #F6F1E7;
+  --color-ivory-200: #EAE1D0;
+  --color-ivory-300: #D8C9B0;
 
-  --color-tulip-50: var(--color-secondary-900);
-  --color-tulip-100: var(--color-secondary-100);
-  --color-tulip-200: var(--color-secondary-200);
-  --color-tulip-300: var(--color-secondary-300);
-  --color-tulip-400: var(--color-primary-400);
-  --color-tulip-500: var(--color-primary-500);
-  --color-tulip-600: var(--color-primary-600);
-  --color-tulip-700: var(--color-primary-700);
-  --color-tulip-800: var(--color-primary-800);
-  --color-tulip-900: var(--color-primary-900);
+  /* Champagne & Sacred Gold */
+  --color-champagne-100: #FAF2DF;
+  --color-champagne-200: #F4EBD3;
+  --color-champagne-300: #E5D1A0;
+  --color-champagne-400: #D8B45A;
+  --color-champagne-500: #C89B3C;
+  --color-champagne-600: #B8860B;
+  --color-champagne-700: #8E6508;
 
-  --color-lilac-50: var(--color-secondary-800);
-  --color-lilac-100: var(--color-secondary-700);
-  --color-lilac-200: var(--color-secondary-200);
-  --color-lilac-300: var(--color-secondary-300);
-  --color-lilac-400: var(--color-secondary-400);
-  --color-lilac-500: var(--color-secondary-500);
+  /* Dark Brown Ink & Editorial Espresso */
+  --color-espresso-500: #785B46;
+  --color-espresso-600: #5D4334;
+  --color-espresso-700: #4A3427;
+  --color-espresso-800: #382419;
+  --color-espresso-900: #2C1B12;
+
+  /* Subtle Flame Orange Accent */
+  --color-flame-400: #E8823F;
+  --color-flame-500: #D96B27;
+  --color-flame-600: #B85216;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: #F9FAFB; /* Gray 50 */
-  color: #111827; /* Gray 900 */
+  background-color: #FBF9F5;
+  color: #2C1B12;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-sans);
-  letter-spacing: -0.01em;
+.font-display {
+  font-family: var(--font-display);
 }
 
-h1 { font-size: 32px; font-weight: 700; }
-h2 { font-size: 24px; font-weight: 600; }
-h3 { font-size: 18px; font-weight: 500; }
-p { font-size: 16px; font-weight: 400; }
-.text-secondary { font-size: 14px; font-weight: 400; color: #6B7280; }
-
-.glass-panel {
-  background: #ffffff;
-  border: 1px solid #E5E7EB; /* Gray 200 */
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbar */
+.sacred-surface {
+  background-color: #FFFFFF;
+  border: 1px solid #EAE1D0;
+  box-shadow: 0 10px 30px -12px rgba(44, 27, 18, 0.08);
+}
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }
@@ -91,21 +69,13 @@ p { font-size: 16px; font-weight: 400; }
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: rgba(44, 27, 18, 0.16);
   border-radius: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: rgba(44, 27, 18, 0.28);
 }
 
-/* Hide scrollbar for clean look in some lists */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
-}
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
+  padding-bottom: env(safe-area-inset-bottom, 16px);
 }
