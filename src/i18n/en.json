@@ -263,7 +263,10 @@
     "libraryUnpublishBtn": "Unpublish",
     "libraryNoBooks": "No books have been added to the Digital Library yet.",
     "libraryPdfRequired": "Please upload a PDF file or provide a valid HTTPS PDF link.",
-    "libraryStorageError": "Could not upload the file to Firebase Storage. Please verify Storage rules and configuration."
+    "libraryPdfTooLarge": "The PDF file exceeds the 15 MB direct upload limit. Please compress the PDF or paste an HTTPS link.",
+    "libraryPdfStoredHint": "[PDF file uploaded to the Library]",
+    "libraryCoverStoredHint": "[Cover image uploaded in optimized format]",
+    "libraryStorageError": "Could not upload the file. Please check your connection and try again."
   },
   "library": {
     "eyebrow": "Edification & Study",

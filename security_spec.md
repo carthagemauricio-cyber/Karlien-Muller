@@ -7,6 +7,7 @@
 4. **Verified Admin Gate (`isAdmin()`)**: Requires `request.auth != null && request.auth.token.email_verified == true` AND either the bootstrapped admin email (`carthagemauricio@gmail.com`) or existence of `/admins/$(request.auth.uid)`.
 5. **Path ID & Payload Boundary Guards**: All single-document operations validate `isValidId(docId)` (`^[a-zA-Z0-9_-]+$`, `<= 128`), enforce `keys().hasAll(...)` and `keys().hasOnly(...)` on create, validate every string length and field type via standalone `isValid*()` helpers on both `create` and `update`, and preserve immutable `createdAt` and server `request.time`.
 6. **Public Institutional Content**: `/site_content`, `/ministries`, `/church_schedules`, `/announcements`, `/sermons`, and `/events` are readable by website visitors (`get` and `list` only where published/valid) and writable exclusively by verified administrators.
+7. **Digital Library & Stored PDFs (`/books/{bookId}`, `/book_files/{fileId}`, `/book_files/{fileId}/chunks/{chunkId}`)**: Visitors can only read published books (`isPublished == true`) and PDF file chunks whose parent `/book_files/{fileId}` has `isPublished == true`. Only verified administrators can upload, edit, publish, unpublish, or delete books and file chunks.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
 1. **Unauthenticated read of `/prayer_requests/req_1`**: Visitor attempts `get` on confidential prayer request -> DENIED (`!isAdmin()`).

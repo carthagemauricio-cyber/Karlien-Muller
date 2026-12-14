@@ -25,9 +25,12 @@ import {
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
   db,
+  deleteFirestoreBookFile,
   deleteStorageFile,
+  extractFirestoreBookFileId,
   handleFirestoreError,
   OperationType,
+  syncFirestoreBookFilePublished,
 } from './lib/firebase';
 import { resolveEnglishFromPortuguese } from './lib/autoTranslate';
 import {
@@ -935,6 +938,10 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       }
+      const bookFileId = extractFirestoreBookFileId(normalizedPdfUrl, baseFields.pdfStoragePath);
+      if (bookFileId) {
+        await syncFirestoreBookFilePublished(bookFileId, Boolean(book.isPublished));
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `books/${id}`);
@@ -947,6 +954,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPublished: Boolean(isPublished),
         updatedAt: serverTimestamp(),
       });
+      const targetBook = books.find((b) => b.id === id);
+      const bookFileId = extractFirestoreBookFileId(
+        targetBook?.pdfUrl,
+        targetBook?.pdfStoragePath
+      );
+      if (bookFileId) {
+        await syncFirestoreBookFilePublished(bookFileId, Boolean(isPublished));
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `books/${id}`);
@@ -956,8 +971,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteBook = async (book: DigitalBook) => {
     try {
       await deleteDoc(doc(db, 'books', book.id));
+      const bookFileId = extractFirestoreBookFileId(book.pdfUrl, book.pdfStoragePath);
       await Promise.all([
-        deleteStorageFile(book.pdfStoragePath),
+        bookFileId ? deleteFirestoreBookFile(bookFileId) : deleteStorageFile(book.pdfStoragePath),
         deleteStorageFile(book.coverStoragePath),
       ]);
       await refreshAdminData();

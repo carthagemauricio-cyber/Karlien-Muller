@@ -31,6 +31,7 @@ import {
   signInAdminWithGoogle,
   signOutAdmin,
   uploadFileToStorage,
+  uploadPdfBookFile,
 } from '../lib/firebase';
 import {
   Announcement,
@@ -45,7 +46,12 @@ import {
   Testimony,
 } from '../types';
 import { ImageField } from '../components/ImageField';
-import { compressImageFile, isSafeUrl, OFFICIAL_LOGO_PATH } from '../lib/imageUtils';
+import {
+  compressImageFile,
+  isSafePdfUrl,
+  isSafeUrl,
+  OFFICIAL_LOGO_PATH,
+} from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { cn } from '../lib/utils';
 
@@ -1822,7 +1828,7 @@ export const AdminDashboard: React.FC = () => {
                   return;
                 }
                 const trimmedPdf = editingBook.pdfUrl.trim();
-                if (!/^https?:\/\/.+/i.test(trimmedPdf) || !isSafeUrl(trimmedPdf)) {
+                if (!isSafePdfUrl(trimmedPdf)) {
                   toast.error(t('admin.libraryPdfRequired'));
                   return;
                 }
@@ -1965,11 +1971,9 @@ export const AdminDashboard: React.FC = () => {
                           setUploadingPdf(true);
                           setPdfProgress(0);
                           try {
-                            const { url, storagePath } = await uploadFileToStorage(
-                              'library/pdfs',
+                            const { url, storagePath } = await uploadPdfBookFile(
                               file,
-                              file.name,
-                              'application/pdf',
+                              Boolean(editingBook.isPublished),
                               setPdfProgress
                             );
                             setEditingBook((prev) =>
@@ -1986,12 +1990,16 @@ export const AdminDashboard: React.FC = () => {
                             toast.success(t('admin.savedSuccess'));
                           } catch (err) {
                             const code = getStorageErrorCode(err);
-                            toast.error(
-                              code
-                                ? `${t('admin.libraryStorageError')} (${code})`
-                                : t('admin.libraryStorageError'),
-                              { duration: 6000 }
-                            );
+                            if (code === 'pdf/too-large') {
+                              toast.error(t('admin.libraryPdfTooLarge'), { duration: 6000 });
+                            } else {
+                              toast.error(
+                                code
+                                  ? `${t('admin.libraryStorageError')} (${code})`
+                                  : t('admin.libraryStorageError'),
+                                { duration: 6000 }
+                              );
+                            }
                           } finally {
                             setUploadingPdf(false);
                           }
@@ -2026,14 +2034,39 @@ export const AdminDashboard: React.FC = () => {
                       {t('admin.libraryPdfUrlLabel')}
                     </label>
                     <input
-                      type="url"
-                      placeholder="https://..."
-                      value={editingBook.pdfUrl}
+                      type="text"
+                      placeholder={
+                        editingBook.pdfUrl.startsWith('firestore://book_files/')
+                          ? t('admin.libraryPdfStoredHint')
+                          : 'https://...'
+                      }
+                      value={
+                        editingBook.pdfUrl.startsWith('firestore://book_files/')
+                          ? ''
+                          : editingBook.pdfUrl
+                      }
                       onChange={(e) =>
                         setEditingBook({ ...editingBook, pdfUrl: e.target.value })
                       }
                       className={inputClass}
                     />
+                    {editingBook.pdfUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingBook({
+                            ...editingBook,
+                            pdfUrl: '',
+                            pdfStoragePath: '',
+                            fileName: '',
+                            fileSizeBytes: 0,
+                          })
+                        }
+                        className="mt-1.5 text-xs font-semibold text-red-700 hover:underline"
+                      >
+                        {t('common.delete')}
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -2137,9 +2170,17 @@ export const AdminDashboard: React.FC = () => {
                     )}
                     <div className="flex-1 space-y-1.5">
                       <input
-                        type="url"
-                        placeholder="https://..."
-                        value={editingBook.coverImageUrl || ''}
+                        type="text"
+                        placeholder={
+                          editingBook.coverImageUrl?.startsWith('data:image/')
+                            ? t('admin.libraryCoverStoredHint')
+                            : 'https://...'
+                        }
+                        value={
+                          editingBook.coverImageUrl?.startsWith('data:image/')
+                            ? ''
+                            : editingBook.coverImageUrl || ''
+                        }
                         onChange={(e) =>
                           setEditingBook({
                             ...editingBook,

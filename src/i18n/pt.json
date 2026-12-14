@@ -263,7 +263,10 @@
     "libraryUnpublishBtn": "Despublicar",
     "libraryNoBooks": "Ainda não existem livros registados na Biblioteca Digital.",
     "libraryPdfRequired": "Carregue um ficheiro PDF ou forneça um link HTTPS válido do PDF.",
-    "libraryStorageError": "Não foi possível carregar o ficheiro para o Firebase Storage. Verifique as regras/configuração do Storage."
+    "libraryPdfTooLarge": "O ficheiro PDF excede o limite de 15 MB para carregamento directo. Comprima o PDF ou forneça um link HTTPS.",
+    "libraryPdfStoredHint": "[Ficheiro PDF carregado na Biblioteca]",
+    "libraryCoverStoredHint": "[Imagem de capa carregada em formato optimizado]",
+    "libraryStorageError": "Não foi possível guardar o ficheiro. Verifique a sua ligação e tente novamente."
   },
   "library": {
     "eyebrow": "Edificação e Estudo",

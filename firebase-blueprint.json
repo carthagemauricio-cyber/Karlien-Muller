@@ -220,7 +220,7 @@
         "descriptionEn": { "type": "string", "maxLength": 3000 },
         "coverImageUrl": { "type": "string", "maxLength": 250000 },
         "coverStoragePath": { "type": "string", "maxLength": 400 },
-        "pdfUrl": { "type": "string", "maxLength": 2000 },
+        "pdfUrl": { "type": "string", "maxLength": 2000, "description": "HTTPS PDF URL or firestore://book_files/<fileId> reference" },
         "pdfStoragePath": { "type": "string", "maxLength": 400 },
         "fileName": { "type": "string", "maxLength": 240 },
         "fileSizeBytes": { "type": "number" },
@@ -231,6 +231,32 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "titlePt", "author", "category", "descriptionPt", "pdfUrl", "isPublished", "createdAt", "updatedAt"]
+    },
+    "BookFile": {
+      "title": "BookFile",
+      "description": "Metadata header for a chunked PDF stored in Firestore when external bucket storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "contentType": { "type": "string", "enum": ["application/pdf"] },
+        "fileSizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fileName", "contentType", "fileSizeBytes", "chunkCount", "isPublished", "createdAt", "updatedAt"]
+    },
+    "BookFileChunk": {
+      "title": "BookFileChunk",
+      "description": "Ordered base64 chunk of an uploaded PDF file.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 600000 }
+      },
+      "required": ["index", "data"]
     }
   },
   "firestore": {
@@ -273,6 +299,14 @@
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/DigitalBook" },
       "description": "Biblioteca Digital books (public reads published only; admins manage all)."
+    },
+    "/book_files/{fileId}": {
+      "schema": { "$ref": "#/entities/BookFile" },
+      "description": "Stored PDF file headers synced with DigitalBook publish state."
+    },
+    "/book_files/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/BookFileChunk" },
+      "description": "Stored PDF file chunks readable when parent BookFile is published or by admins."
     }
   }
 }

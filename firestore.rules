@@ -280,7 +280,8 @@ service cloud.firestore {
         && isOptionalString(data, 'descriptionEn', 3000)
         && isOptionalString(data, 'coverImageUrl', 250000)
         && isOptionalString(data, 'coverStoragePath', 400)
-        && data.pdfUrl is string && data.pdfUrl.size() >= 8 && data.pdfUrl.size() <= 2000 && data.pdfUrl.matches('^https?://.*')
+        && data.pdfUrl is string && data.pdfUrl.size() >= 8 && data.pdfUrl.size() <= 2000
+        && (data.pdfUrl.matches('^https?://.*') || data.pdfUrl.matches('^firestore://book_files/[a-zA-Z0-9_\\-]+$'))
         && isOptionalString(data, 'pdfStoragePath', 400)
         && isOptionalString(data, 'fileName', 240)
         && isOptionalNumber(data, 'fileSizeBytes')
@@ -289,6 +290,26 @@ service cloud.firestore {
         && data.isPublished is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidBookFile(data) {
+      return data.keys().hasAll(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'isPublished', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType == 'application/pdf'
+        && (data.fileSizeBytes is int || data.fileSizeBytes is float) && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 20000000
+        && (data.chunkCount is int || data.chunkCount is float) && data.chunkCount >= 1 && data.chunkCount <= 100
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookFileChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && (data.index is int || data.index is float) && data.index >= 0 && data.index < 100
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
     }
 
     // --- Collection Rules ---
@@ -410,6 +431,30 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    // Digital Library PDF File Metadata (Public reads when published; Admin manages all)
+    match /book_files/{fileId} {
+      allow get: if isValidId(fileId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(fileId) && isValidBookFile(incoming()) && incoming().id == fileId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(fileId)
+        && isValidBookFile(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isPublished', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(fileId);
+
+      // PDF Chunks (Master Gate: strictly inherits publish state from parent book_files doc)
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true);
+        allow list: if isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true;
+        allow create: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming());
+        allow update: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
+        allow delete: if isAdmin() && isValidId(fileId) && isValidId(chunkId);
+      }
     }
   }
 }
