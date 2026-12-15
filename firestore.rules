@@ -315,6 +315,51 @@ service cloud.firestore {
         && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
     }
 
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll([
+          'id', 'titlePt', 'section', 'fileName', 'contentType',
+          'fileSizeBytes', 'width', 'height', 'chunkCount', 'url',
+          'uploadedByUid', 'uploadedByEmail', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'descriptionPt', 'descriptionEn',
+          'section', 'fileName', 'contentType', 'fileSizeBytes', 'width', 'height',
+          'chunkCount', 'url', 'storagePath', 'uploadedByUid', 'uploadedByEmail',
+          'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
+        && isOptionalString(data, 'titleEn', 200)
+        && isOptionalString(data, 'descriptionPt', 2000)
+        && isOptionalString(data, 'descriptionEn', 2000)
+        && data.section in ['institutional', 'ministry', 'event', 'library', 'gallery']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && (data.fileSizeBytes is int || data.fileSizeBytes is float) && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 15000000
+        && (data.width is int || data.width is float) && data.width >= 1 && data.width <= 20000
+        && (data.height is int || data.height is float) && data.height >= 1 && data.height <= 20000
+        && (data.chunkCount is int || data.chunkCount is float) && data.chunkCount >= 0 && data.chunkCount <= 100
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 2000
+        && (
+          data.url.matches('^https?://.*') ||
+          data.url.matches('^/.*') ||
+          data.url.matches('^firestore://media_assets/[a-zA-Z0-9_\\-]+$')
+        )
+        && isOptionalString(data, 'storagePath', 400)
+        && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+        && data.uploadedByEmail is string && data.uploadedByEmail.size() >= 3 && data.uploadedByEmail.size() <= 180
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAssetChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && (data.index is int || data.index is float) && data.index >= 0 && data.index < 100
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
+    }
+
     // --- Collection Rules ---
 
     // Connection check doc (safe single doc read)
@@ -457,6 +502,23 @@ service cloud.firestore {
         allow create: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming());
         allow update: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
         allow delete: if isAdmin() && isValidId(fileId) && isValidId(chunkId);
+      }
+    }
+
+    // Original-Resolution Media Assets & Gallery (Public reads published only; any authorized admin manages all)
+    match /media_assets/{assetId} {
+      allow get: if isValidId(assetId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == assetId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(assetId);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(assetId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true);
+        allow list: if isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true;
+        allow create: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && exists(/databases/$(database)/documents/media_assets/$(assetId)) && isValidMediaAssetChunk(incoming());
+        allow update: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && exists(/databases/$(database)/documents/media_assets/$(assetId)) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
+        allow delete: if isAdmin() && isValidId(assetId) && isValidId(chunkId);
       }
     }
   }

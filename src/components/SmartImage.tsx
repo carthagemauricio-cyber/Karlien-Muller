@@ -1,0 +1,195 @@
+import React, { useEffect, useState } from 'react';
+import { ImageOff, Maximize2 } from 'lucide-react';
+import { resolveMediaAssetUrl } from '../lib/firebase';
+import { isSafeUrl, resolveMediaUrl } from '../lib/imageUtils';
+import { cn } from '../lib/utils';
+
+export interface SmartImageInfo {
+  resolvedUrl: string;
+  width: number;
+  height: number;
+}
+
+interface SmartImageProps {
+  src?: string;
+  fallbackSrc?: string;
+  alt: string;
+  mode?: 'contain' | 'decorative-bg';
+  className?: string;
+  imgClassName?: string;
+  style?: React.CSSProperties;
+  disableFallback?: boolean;
+  onImageLoaded?: (info: SmartImageInfo) => void;
+  onImageError?: () => void;
+  onOpenFull?: (info: SmartImageInfo) => void;
+  errorLabel?: string;
+}
+
+export const SmartImage: React.FC<SmartImageProps> = ({
+  src,
+  fallbackSrc,
+  alt,
+  mode = 'contain',
+  className = '',
+  imgClassName = '',
+  style,
+  disableFallback = false,
+  onImageLoaded,
+  onImageError,
+  onOpenFull,
+  errorLabel = 'Imagem indisponível',
+}) => {
+  const effectiveRawSrc =
+    disableFallback || !fallbackSrc
+      ? (src || '').trim()
+      : resolveMediaUrl(src, fallbackSrc);
+
+  const [resolvedUrl, setResolvedUrl] = useState<string>('');
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [dims, setDims] = useState<{ width: number; height: number } | null>(null);
+  const [usedFallback, setUsedFallback] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setUsedFallback(false);
+    setDims(null);
+
+    const target = effectiveRawSrc;
+    if (!target || !isSafeUrl(target)) {
+      if (!disableFallback && fallbackSrc && target !== fallbackSrc) {
+        setUsedFallback(true);
+        setResolvedUrl(fallbackSrc);
+        setStatus('loading');
+      } else {
+        setResolvedUrl('');
+        setStatus('error');
+        onImageError?.();
+      }
+      return;
+    }
+
+    setStatus('loading');
+    resolveMediaAssetUrl(target)
+      .then((finalUrl) => {
+        if (!active) return;
+        setResolvedUrl(finalUrl);
+      })
+      .catch(() => {
+        if (!active) return;
+        if (!disableFallback && fallbackSrc && target !== fallbackSrc) {
+          setUsedFallback(true);
+          setResolvedUrl(fallbackSrc);
+        } else {
+          setResolvedUrl('');
+          setStatus('error');
+          onImageError?.();
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [effectiveRawSrc, fallbackSrc, disableFallback]);
+
+  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    const width = img.naturalWidth || img.width || 0;
+    const height = img.naturalHeight || img.height || 0;
+    if (width <= 0 || height <= 0) {
+      handleError();
+      return;
+    }
+    setDims({ width, height });
+    setStatus('loaded');
+    onImageLoaded?.({ resolvedUrl, width, height });
+  };
+
+  const handleError = () => {
+    if (!disableFallback && !usedFallback && fallbackSrc && resolvedUrl !== fallbackSrc) {
+      setUsedFallback(true);
+      setResolvedUrl(fallbackSrc);
+      setStatus('loading');
+      return;
+    }
+    setStatus('error');
+    onImageError?.();
+  };
+
+  if (mode === 'decorative-bg') {
+    if (!resolvedUrl || status === 'error') {
+      return null;
+    }
+    return (
+      <img
+        src={resolvedUrl}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onLoad={handleLoad}
+        onError={handleError}
+        style={style}
+        className={cn(
+          'w-full h-full object-cover transition-opacity duration-300',
+          status === 'loaded' ? 'opacity-100' : 'opacity-0',
+          className,
+          imgClassName
+        )}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'relative w-full flex items-center justify-center overflow-hidden bg-ivory-100',
+        className
+      )}
+    >
+      {status === 'loading' && (
+        <div
+          className="w-full min-h-[140px] flex items-center justify-center bg-ivory-100 animate-pulse"
+          aria-hidden="true"
+        >
+          <div className="w-8 h-8 rounded-full border-2 border-champagne-400 border-t-transparent animate-spin" />
+        </div>
+      )}
+
+      {status === 'error' && (
+        <div className="w-full min-h-[140px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2 text-xs text-espresso-500 bg-ivory-100">
+          <ImageOff size={22} className="text-espresso-400" />
+          <span>{errorLabel}</span>
+        </div>
+      )}
+
+      {resolvedUrl && status !== 'error' && (
+        <img
+          src={resolvedUrl}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          onLoad={handleLoad}
+          onError={handleError}
+          style={style}
+          className={cn(
+            'w-full h-auto max-w-full object-contain block mx-auto transition-opacity duration-300',
+            status === 'loaded' ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none',
+            imgClassName
+          )}
+        />
+      )}
+
+      {onOpenFull && status === 'loaded' && dims && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenFull({ resolvedUrl, width: dims.width, height: dims.height });
+          }}
+          title="Ver imagem completa em alta resolução"
+          aria-label="Ver imagem completa em alta resolução"
+          className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-espresso-900/75 hover:bg-espresso-900 text-ivory-50 shadow-md backdrop-blur-sm transition-colors"
+        >
+          <Maximize2 size={14} />
+        </button>
+      )}
+    </div>
+  );
+};

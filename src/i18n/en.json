@@ -183,6 +183,7 @@
     "title": "Events & News",
     "subtitle": "Stay informed about upcoming conferences, special services, prayer campaigns, and church news.",
     "upcomingEvents": "Upcoming Events",
+    "galleryTitle": "Ministry Gallery",
     "announcementsTitle": "Announcements & News",
     "noEvents": "New church events will be posted here soon by administration.",
     "noAnnouncements": "No active announcements at this time."
@@ -249,6 +250,9 @@
     "addAdminHint": "Enter the Firebase Auth UID and verified email of the Google account.",
     "restoreOfficialLogo": "Restore Official Logo",
     "tabLibrary": "Manage Library",
+    "tabMedia": "Manage Images",
+    "mediaSubtitle": "Manage all uploaded and published full-resolution images across every website section without cropping.",
+    "mediaUploadBtn": "Upload New Image",
     "librarySubtitle": "Upload PDF books and covers for the congregation's Digital Library.",
     "libraryAddBook": "Add Book",
     "libraryEditBook": "Edit Book",
@@ -265,7 +269,7 @@
     "libraryPdfRequired": "Please upload a PDF file or provide a valid HTTPS PDF link.",
     "libraryPdfTooLarge": "The PDF file exceeds the 15 MB direct upload limit. Please compress the PDF or paste an HTTPS link.",
     "libraryPdfStoredHint": "[PDF file uploaded to the Library]",
-    "libraryCoverStoredHint": "[Cover image uploaded in optimized format]",
+    "libraryCoverStoredHint": "[Original cover image saved uncropped]",
     "libraryStorageError": "Could not upload the file. Please check your connection and try again."
   },
   "library": {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Compass, Eye, Heart, Landmark, Target, Users } from 'lucide-react';
 import { useChurchStore } from '../store';
@@ -6,11 +6,14 @@ import { BUNDLED_IMAGES } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { MinistryLogo } from '../components/MinistryLogo';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 
 export const AboutPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { siteContent } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
 
   const history = getLocalizedField(lang, siteContent.aboutHistoryPt, siteContent.aboutHistoryEn);
   const mission = getLocalizedField(lang, siteContent.aboutMissionPt, siteContent.aboutMissionEn);
@@ -120,13 +123,21 @@ export const AboutPage: React.FC = () => {
       </section>
 
       <section className="sacred-surface rounded-3xl overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-5 h-72 sm:h-80 lg:h-full bg-ivory-100">
-            <img
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+          <div className="lg:col-span-5 bg-ivory-100 p-3 sm:p-4 lg:p-6 flex items-center justify-center">
+            <SmartImage
               src={leadershipImage}
+              fallbackSrc={BUNDLED_IMAGES.pastoralLeadership}
               alt={t('about.leadershipTitle')}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-left"
+              className="rounded-2xl"
+              imgClassName="max-h-[520px]"
+              onOpenFull={() =>
+                setPreviewImage({
+                  url: leadershipImage,
+                  title: t('about.leadershipTitle'),
+                  sectionLabel: t('about.eyebrow'),
+                })
+              }
             />
           </div>
           <div className="lg:col-span-7 p-8 sm:p-10 space-y-4 flex flex-col justify-center">
@@ -145,6 +156,12 @@ export const AboutPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        showPublishCheck={false}
+      />
     </div>
   );
 };

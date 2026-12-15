@@ -183,6 +183,7 @@
     "title": "Eventos e Notícias",
     "subtitle": "Fique a par das conferências, cultos especiais, campanhas de oração e comunicados oficiais.",
     "upcomingEvents": "Próximos Eventos",
+    "galleryTitle": "Galeria do Ministério",
     "announcementsTitle": "Comunicados e Notícias",
     "noEvents": "Novos eventos serão publicados brevemente pela administração.",
     "noAnnouncements": "Sem comunicados activos no momento."
@@ -249,6 +250,9 @@
     "addAdminHint": "Insira o UID do Firebase Authentication e o e-mail verificado do utilizador Google.",
     "restoreOfficialLogo": "Restaurar Logo Oficial",
     "tabLibrary": "Gerir Biblioteca",
+    "tabMedia": "Gerir Imagens",
+    "mediaSubtitle": "Gira todas as imagens carregadas e publicadas em alta resolução, sem cortes, em todas as secções do site.",
+    "mediaUploadBtn": "Carregar Nova Imagem",
     "librarySubtitle": "Carregue livros em PDF e capas para a Biblioteca Digital da congregação.",
     "libraryAddBook": "Adicionar Livro",
     "libraryEditBook": "Editar Livro",
@@ -265,7 +269,7 @@
     "libraryPdfRequired": "Carregue um ficheiro PDF ou forneça um link HTTPS válido do PDF.",
     "libraryPdfTooLarge": "O ficheiro PDF excede o limite de 15 MB para carregamento directo. Comprima o PDF ou forneça um link HTTPS.",
     "libraryPdfStoredHint": "[Ficheiro PDF carregado na Biblioteca]",
-    "libraryCoverStoredHint": "[Imagem de capa carregada em formato optimizado]",
+    "libraryCoverStoredHint": "[Imagem de capa original guardada sem cortes]",
     "libraryStorageError": "Não foi possível guardar o ficheiro. Verifique a sua ligação e tente novamente."
   },
   "library": {

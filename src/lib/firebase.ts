@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocFromServer,
   getDocs,
   limit,
@@ -28,6 +29,16 @@ import {
 import toast from 'react-hot-toast';
 import i18n from '../i18n/config';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { MediaAsset, MediaAssetSection } from '../types';
+import { resolveEnglishFromPortuguese } from './autoTranslate';
+import {
+  extractFirestoreMediaAssetId,
+  FIRESTORE_MEDIA_PREFIX,
+  isFirestoreMediaUrl,
+  isSafeUrl,
+  readImageDimensions,
+  validateImageFile,
+} from './imageUtils';
 
 const app = initializeApp(firebaseConfig);
 const firestoreDb = getFirestoreInstance();
@@ -58,6 +69,9 @@ const FIRESTORE_PDF_PREFIX = 'firestore://book_files/';
 let storageBucketUnavailable = false;
 const resolvedPdfUrlCache = new Map<string, string>();
 const inFlightPdfLoads = new Map<string, Promise<string>>();
+const resolvedMediaUrlCache = new Map<string, string>();
+const inFlightMediaLoads = new Map<string, Promise<string>>();
+const mediaMetaCache = new Map<string, { contentType: string; width: number; height: number }>();
 
 export async function signInAdminWithGoogle() {
   try {
@@ -204,7 +218,7 @@ function isStorageUnavailableError(code: string): boolean {
 }
 
 export async function uploadFileToStorage(
-  folder: 'library/pdfs' | 'library/covers',
+  folder: 'library/pdfs' | 'library/covers' | 'media/images',
   file: Blob,
   originalName: string,
   contentType: string,
@@ -485,10 +499,357 @@ export async function deleteStorageFile(storagePath?: string): Promise<void> {
     await deleteFirestoreBookFile(firestoreFileId);
     return;
   }
+  const firestoreMediaId = extractFirestoreMediaAssetId(undefined, storagePath);
+  if (firestoreMediaId) {
+    await deleteFirestoreMediaAsset(firestoreMediaId);
+    return;
+  }
   try {
     await deleteObject(ref(storage, storagePath));
   } catch {
     // Ignore missing or already-removed storage objects
+  }
+}
+
+function makeMediaAssetId(): string {
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  return `img_${randomPart}`;
+}
+
+async function deleteMediaChunksOnly(assetId: string): Promise<void> {
+  const chunksSnap = await getDocs(
+    query(collection(db, 'media_assets', assetId, 'chunks'), limit(120))
+  );
+  const docs = chunksSnap.docs;
+  for (let i = 0; i < docs.length; i += 25) {
+    const batch = writeBatch(db);
+    for (const d of docs.slice(i, i + 25)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
+}
+
+export async function deleteFirestoreMediaAsset(assetId: string): Promise<void> {
+  if (!assetId) return;
+  const cacheKey = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
+  const prevUrl = resolvedMediaUrlCache.get(cacheKey);
+  if (prevUrl) {
+    try {
+      URL.revokeObjectURL(prevUrl);
+    } catch {
+      // Ignore revoke error
+    }
+    resolvedMediaUrlCache.delete(cacheKey);
+  }
+  mediaMetaCache.delete(cacheKey);
+  try {
+    await deleteMediaChunksOnly(assetId);
+    await deleteDoc(doc(db, 'media_assets', assetId));
+  } catch {
+    // Ignore missing or already-removed docs
+  }
+}
+
+export async function uploadOriginalImageAsset(options: {
+  file: File;
+  section: MediaAssetSection;
+  titlePt?: string;
+  descriptionPt?: string;
+  isPublished: boolean;
+  existingAssetId?: string;
+  onProgress?: (percent: number) => void;
+}): Promise<MediaAsset> {
+  const { file, section, isPublished, existingAssetId, onProgress } = options;
+  const contentType = validateImageFile(file);
+  const { width, height } = await readImageDimensions(file);
+  onProgress?.(10);
+
+  const safeTitle = (
+    options.titlePt?.trim() ||
+    file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() ||
+    'Imagem do Ministério'
+  ).slice(0, 200);
+  const titleEn = resolveEnglishFromPortuguese(safeTitle).slice(0, 200);
+  const descriptionPt = (options.descriptionPt || '').trim().slice(0, 2000);
+  const descriptionEn = descriptionPt
+    ? resolveEnglishFromPortuguese(descriptionPt).slice(0, 2000)
+    : '';
+
+  const uploadedByUid = auth.currentUser?.uid || 'admin';
+  const uploadedByEmail = auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+  const cleanFileName = (file.name.trim() || 'imagem.jpg').slice(0, 240);
+  const assetId = existingAssetId || makeMediaAssetId();
+
+  if (!storageBucketUnavailable) {
+    try {
+      const storageRes = await uploadFileToStorage(
+        'media/images',
+        file,
+        cleanFileName,
+        contentType,
+        (pct) => onProgress?.(10 + Math.round(pct * 0.85))
+      );
+      const assetRef = doc(db, 'media_assets', assetId);
+      const metaPayload = {
+        id: assetId,
+        titlePt: safeTitle,
+        titleEn,
+        descriptionPt,
+        descriptionEn,
+        section,
+        fileName: cleanFileName,
+        contentType,
+        fileSizeBytes: file.size,
+        width,
+        height,
+        chunkCount: 0,
+        url: storageRes.url,
+        storagePath: storageRes.storagePath,
+        uploadedByUid,
+        uploadedByEmail,
+        isPublished: Boolean(isPublished),
+        updatedAt: serverTimestamp(),
+      };
+      if (existingAssetId) {
+        await deleteMediaChunksOnly(assetId).catch(() => undefined);
+        await updateDoc(assetRef, metaPayload);
+      } else {
+        await setDoc(assetRef, { ...metaPayload, createdAt: serverTimestamp() });
+      }
+      onProgress?.(100);
+      return {
+        id: assetId,
+        titlePt: safeTitle,
+        titleEn,
+        descriptionPt,
+        descriptionEn,
+        section,
+        fileName: cleanFileName,
+        contentType,
+        fileSizeBytes: file.size,
+        width,
+        height,
+        chunkCount: 0,
+        url: storageRes.url,
+        storagePath: storageRes.storagePath,
+        uploadedByUid,
+        uploadedByEmail,
+        isPublished: Boolean(isPublished),
+        updatedAt: new Date().toISOString(),
+      };
+    } catch (err) {
+      const code = getStorageErrorCode(err);
+      if (!isStorageUnavailableError(code)) {
+        throw err;
+      }
+    }
+  }
+
+  // Fallback to lossless original-byte Firestore chunks
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += RAW_CHUNK_BYTES) {
+    const slice = bytes.subarray(offset, Math.min(offset + RAW_CHUNK_BYTES, bytes.length));
+    chunks.push(uint8ArrayToBase64(slice));
+  }
+  onProgress?.(20);
+
+  const url = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
+  const storagePath = `media_assets/${assetId}`;
+  const assetRef = doc(db, 'media_assets', assetId);
+
+  const metaPayload = {
+    id: assetId,
+    titlePt: safeTitle,
+    titleEn,
+    descriptionPt,
+    descriptionEn,
+    section,
+    fileName: cleanFileName,
+    contentType,
+    fileSizeBytes: file.size,
+    width,
+    height,
+    chunkCount: chunks.length,
+    url,
+    storagePath,
+    uploadedByUid,
+    uploadedByEmail,
+    isPublished: Boolean(isPublished),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (existingAssetId) {
+    await deleteMediaChunksOnly(assetId).catch(() => undefined);
+    await updateDoc(assetRef, metaPayload);
+  } else {
+    await setDoc(assetRef, { ...metaPayload, createdAt: serverTimestamp() });
+  }
+
+  try {
+    const BATCH_LIMIT = 8;
+    for (let start = 0; start < chunks.length; start += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      const end = Math.min(start + BATCH_LIMIT, chunks.length);
+      for (let i = start; i < end; i++) {
+        const chunkId = `c_${String(i).padStart(4, '0')}`;
+        batch.set(doc(db, 'media_assets', assetId, 'chunks', chunkId), {
+          index: i,
+          data: chunks[i],
+        });
+      }
+      await batch.commit();
+      onProgress?.(20 + Math.round((end / chunks.length) * 80));
+    }
+  } catch (err) {
+    if (!existingAssetId) {
+      await deleteFirestoreMediaAsset(assetId).catch(() => undefined);
+    }
+    throw err;
+  }
+
+  const oldCached = resolvedMediaUrlCache.get(url);
+  if (oldCached) {
+    try {
+      URL.revokeObjectURL(oldCached);
+    } catch {
+      // Ignore revoke error
+    }
+  }
+  const freshBlobUrl = URL.createObjectURL(new Blob([bytes], { type: contentType }));
+  resolvedMediaUrlCache.set(url, freshBlobUrl);
+  mediaMetaCache.set(url, { contentType, width, height });
+
+  return {
+    id: assetId,
+    titlePt: safeTitle,
+    titleEn,
+    descriptionPt,
+    descriptionEn,
+    section,
+    fileName: cleanFileName,
+    contentType,
+    fileSizeBytes: file.size,
+    width,
+    height,
+    chunkCount: chunks.length,
+    url,
+    storagePath,
+    uploadedByUid,
+    uploadedByEmail,
+    isPublished: Boolean(isPublished),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function resolveMediaAssetUrl(mediaUrl: string): Promise<string> {
+  const trimmed = mediaUrl.trim();
+  if (!trimmed || !isSafeUrl(trimmed)) {
+    throw new Error('image/invalid-url');
+  }
+  if (!isFirestoreMediaUrl(trimmed)) {
+    return trimmed;
+  }
+
+  const cached = resolvedMediaUrlCache.get(trimmed);
+  if (cached) return cached;
+
+  const existingPromise = inFlightMediaLoads.get(trimmed);
+  if (existingPromise) return existingPromise;
+
+  const assetId = extractFirestoreMediaAssetId(trimmed);
+  if (!assetId) {
+    throw new Error('image/invalid-id');
+  }
+
+  const loadPromise = (async () => {
+    const [metaSnap, chunksSnap] = await Promise.all([
+      getDoc(doc(db, 'media_assets', assetId)).catch(() => null),
+      getDocs(query(collection(db, 'media_assets', assetId, 'chunks'), limit(120))),
+    ]);
+
+    const metaData = metaSnap?.exists()
+      ? (metaSnap.data() as Partial<MediaAsset>)
+      : undefined;
+    const contentType = metaData?.contentType || 'image/jpeg';
+
+    const sorted = chunksSnap.docs
+      .map((d) => d.data() as { index: number; data: string })
+      .sort((a, b) => a.index - b.index);
+
+    if (sorted.length === 0) {
+      throw new Error('image/not-found');
+    }
+
+    const byteParts = sorted.map((chunk) => base64ToUint8Array(chunk.data));
+    const blob = new Blob(byteParts, { type: contentType });
+    const blobUrl = URL.createObjectURL(blob);
+    resolvedMediaUrlCache.set(trimmed, blobUrl);
+    if (metaData?.width && metaData?.height) {
+      mediaMetaCache.set(trimmed, {
+        contentType,
+        width: metaData.width,
+        height: metaData.height,
+      });
+    }
+    return blobUrl;
+  })();
+
+  inFlightMediaLoads.set(trimmed, loadPromise);
+  try {
+    return await loadPromise;
+  } finally {
+    inFlightMediaLoads.delete(trimmed);
+  }
+}
+
+export async function verifyImageLoadable(
+  rawUrl: string
+): Promise<{ ok: boolean; resolvedUrl?: string; width?: number; height?: number; error?: string }> {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) {
+    return { ok: false, error: 'URL vazio' };
+  }
+  if (!isSafeUrl(trimmed)) {
+    return { ok: false, error: 'URL não suportado' };
+  }
+  try {
+    const resolved = await resolveMediaAssetUrl(trimmed);
+    return await new Promise((resolve) => {
+      const img = new Image();
+      const timer = setTimeout(() => {
+        resolve({ ok: false, resolvedUrl: resolved, error: 'Tempo limite excedido' });
+      }, 12000);
+      img.onload = () => {
+        clearTimeout(timer);
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          resolve({
+            ok: true,
+            resolvedUrl: resolved,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+          });
+        } else {
+          resolve({ ok: false, resolvedUrl: resolved, error: 'Dimensões inválidas' });
+        }
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        resolve({ ok: false, resolvedUrl: resolved, error: 'Ficheiro indisponível ou corrompido' });
+      };
+      img.referrerPolicy = 'no-referrer';
+      img.src = resolved;
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Falha ao carregar imagem',
+    };
   }
 }
 

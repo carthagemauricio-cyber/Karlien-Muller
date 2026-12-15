@@ -1,0 +1,334 @@
+import React, { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Maximize2,
+  RotateCcw,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { resolveMediaAssetUrl } from '../lib/firebase';
+import { formatAspectRatio, formatBytes, isSafeUrl } from '../lib/imageUtils';
+
+export interface PreviewImagePayload {
+  url: string;
+  title: string;
+  description?: string;
+  fileName?: string;
+  contentType?: string;
+  fileSizeBytes?: number;
+  width?: number;
+  height?: number;
+  sectionLabel?: string;
+  uploadedByEmail?: string;
+}
+
+interface ImagePreviewModalProps {
+  image: PreviewImagePayload | null;
+  onClose: () => void;
+  showPublishCheck?: boolean;
+}
+
+export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
+  image,
+  onClose,
+  showPublishCheck = true,
+}) => {
+  const [resolvedUrl, setResolvedUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(100);
+  const [naturalDims, setNaturalDims] = useState<{ width: number; height: number } | null>(
+    null
+  );
+  const [previewMode, setPreviewMode] = useState<'full' | 'published-card'>('full');
+
+  useEffect(() => {
+    if (!image) {
+      setResolvedUrl('');
+      setNaturalDims(null);
+      setZoom(100);
+      setFailed(false);
+      setPreviewMode('full');
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    setZoom(100);
+    setNaturalDims(
+      image.width && image.height ? { width: image.width, height: image.height } : null
+    );
+
+    if (!isSafeUrl(image.url)) {
+      setLoading(false);
+      setFailed(true);
+      return;
+    }
+
+    resolveMediaAssetUrl(image.url)
+      .then((url) => {
+        if (active) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      active = false;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [image, onClose]);
+
+  if (!image) return null;
+
+  const width = naturalDims?.width || image.width;
+  const height = naturalDims?.height || image.height;
+  const aspectLabel = formatAspectRatio(width, height);
+  const sizeLabel = formatBytes(image.fileSizeBytes);
+  const formatLabel = image.contentType
+    ? image.contentType.replace('image/', '').toUpperCase()
+    : '';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-espresso-900/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="image-preview-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-3xl border border-ivory-200 max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 sm:px-7 py-4 border-b border-ivory-200 flex items-start justify-between gap-4 bg-ivory-50">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-champagne-700">
+              <Maximize2 size={13} />
+              <span>{image.sectionLabel || 'Pré-visualização em Resolução Completa'}</span>
+              {formatLabel && (
+                <span className="px-2 py-0.5 rounded-md bg-champagne-100 text-espresso-800">
+                  {formatLabel}
+                </span>
+              )}
+              {width && height && (
+                <span className="font-mono-tabular text-espresso-600">
+                  {width} × {height} px {aspectLabel ? `(${aspectLabel})` : ''}
+                </span>
+              )}
+              {sizeLabel && (
+                <span className="font-mono-tabular text-espresso-500">· {sizeLabel}</span>
+              )}
+            </div>
+            <h2
+              id="image-preview-modal-title"
+              className="font-display text-xl sm:text-2xl font-bold text-espresso-900 truncate"
+            >
+              {image.title}
+            </h2>
+            {image.uploadedByEmail && (
+              <p className="text-xs text-espresso-500">
+                Carregada por: <strong className="text-espresso-700">{image.uploadedByEmail}</strong>
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar pré-visualização"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-200 text-espresso-700 shrink-0"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Zoom & View Mode Toolbar */}
+        <div className="px-5 sm:px-7 py-2.5 border-b border-ivory-200 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('full')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                previewMode === 'full'
+                  ? 'bg-espresso-900 text-ivory-50'
+                  : 'bg-ivory-100 text-espresso-700 hover:bg-ivory-200'
+              }`}
+            >
+              Imagem Completa (Original)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewMode('published-card');
+                setZoom(100);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                previewMode === 'published-card'
+                  ? 'bg-espresso-900 text-ivory-50'
+                  : 'bg-ivory-100 text-espresso-700 hover:bg-ivory-200'
+              }`}
+            >
+              Simular Cartão Publicado
+            </button>
+          </div>
+
+          {previewMode === 'full' && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(50, z - 25))}
+                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                aria-label="Diminuir zoom"
+              >
+                <ZoomOut size={15} />
+              </button>
+              <span className="text-xs font-mono-tabular font-semibold text-espresso-800 w-12 text-center">
+                {zoom}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(300, z + 25))}
+                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                aria-label="Aumentar zoom"
+              >
+                <ZoomIn size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoom(100)}
+                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                aria-label="Repor zoom a 100%"
+              >
+                <RotateCcw size={15} />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Viewport */}
+        <div className="flex-1 overflow-auto bg-espresso-900/5 p-4 sm:p-6 flex items-center justify-center min-h-[320px]">
+          {loading ? (
+            <div className="flex flex-col items-center gap-3 text-sm text-espresso-600">
+              <div className="w-8 h-8 rounded-full border-2 border-champagne-500 border-t-transparent animate-spin" />
+              <span>A carregar imagem em resolução completa...</span>
+            </div>
+          ) : failed || !resolvedUrl ? (
+            <div className="text-center space-y-2 p-6">
+              <p className="text-sm font-semibold text-red-700">
+                Não foi possível carregar esta imagem.
+              </p>
+              <p className="text-xs text-espresso-600">
+                Verifique se o ficheiro ou URL existe ou substitua a imagem no painel.
+              </p>
+            </div>
+          ) : previewMode === 'published-card' ? (
+            <div className="max-w-md w-full sacred-surface rounded-3xl overflow-hidden shadow-lg bg-white">
+              <div className="w-full bg-ivory-100 border-b border-ivory-200">
+                <img
+                  src={resolvedUrl}
+                  alt={image.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-auto max-w-full object-contain block mx-auto"
+                />
+              </div>
+              <div className="p-5 space-y-1.5">
+                <h3 className="font-display text-xl font-bold text-espresso-900">
+                  {image.title}
+                </h3>
+                {image.description && (
+                  <p className="text-sm text-espresso-700 leading-relaxed">
+                    {image.description}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-auto max-w-full max-h-full flex items-center justify-center">
+              <img
+                src={resolvedUrl}
+                alt={image.title}
+                referrerPolicy="no-referrer"
+                onLoad={(e) => {
+                  const el = e.currentTarget;
+                  if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+                    setNaturalDims({ width: el.naturalWidth, height: el.naturalHeight });
+                  }
+                }}
+                onError={() => setFailed(true)}
+                style={{
+                  width: zoom === 100 ? 'auto' : `${zoom}%`,
+                  maxWidth: zoom <= 100 ? '100%' : 'none',
+                  maxHeight: zoom === 100 ? '62vh' : 'none',
+                }}
+                className="h-auto object-contain rounded-xl shadow-md bg-white"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Description & Aspect-Ratio Verification Footer */}
+        <div className="px-5 sm:px-7 py-4 border-t border-ivory-200 bg-ivory-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            {image.description && (
+              <p className="text-xs sm:text-sm text-espresso-700 leading-relaxed">
+                {image.description}
+              </p>
+            )}
+            {showPublishCheck && !failed && (
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 size={14} />
+                <span>
+                  Proporção original preservada ({aspectLabel || 'automática'}) — imagem 100% visível sem cortes ao publicar.
+                </span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {resolvedUrl && !failed && (
+              <>
+                <a
+                  href={resolvedUrl}
+                  download={image.fileName || 'imagem-ministerio'}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900"
+                >
+                  <Download size={14} />
+                  <span>Transferir Original</span>
+                </a>
+                <a
+                  href={resolvedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900"
+                >
+                  <ExternalLink size={14} />
+                  <span>Abrir Original</span>
+                </a>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold hover:bg-espresso-800"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

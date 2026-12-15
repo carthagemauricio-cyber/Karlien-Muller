@@ -16,6 +16,8 @@ import { isSafePdfUrl, isSafeUrl } from '../lib/imageUtils';
 import { resolvePdfBlobUrl } from '../lib/firebase';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { cn } from '../lib/utils';
 
 function formatFileSize(bytes?: number): string {
@@ -95,6 +97,7 @@ export const LibraryPage: React.FC = () => {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [failedCovers, setFailedCovers] = useState<Record<string, boolean>>({});
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [previewCover, setPreviewCover] = useState<PreviewImagePayload | null>(null);
 
   const categoryLabels: Record<BookCategory, string> = {
     revival: t('library.catRevival'),
@@ -184,12 +187,11 @@ export const LibraryPage: React.FC = () => {
           </p>
         </div>
         <div className="lg:col-span-5">
-          <div className="aspect-[16/9] rounded-2xl overflow-hidden border border-ivory-200 shadow-md">
-            <img
+          <div className="rounded-2xl overflow-hidden border border-ivory-200 shadow-md">
+            <SmartImage
               src={BUNDLED_IMAGES.bibleTeaching}
               alt={t('library.title')}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+              imgClassName="max-h-[340px]"
             />
           </div>
         </div>
@@ -273,19 +275,27 @@ export const LibraryPage: React.FC = () => {
               >
                 <div>
                   {/* Cover */}
-                  <div className="aspect-[3/4] w-full bg-espresso-900 relative overflow-hidden border-b border-ivory-200">
+                  <div className="w-full bg-espresso-900/5 relative overflow-hidden border-b border-ivory-200">
                     {showImage ? (
-                      <img
+                      <SmartImage
                         src={book.coverImageUrl}
                         alt={title}
-                        referrerPolicy="no-referrer"
-                        onError={() =>
+                        disableFallback
+                        imgClassName="max-h-[460px]"
+                        onImageError={() =>
                           setFailedCovers((prev) => ({ ...prev, [book.id]: true }))
                         }
-                        className="w-full h-full object-cover"
+                        onOpenFull={() =>
+                          setPreviewCover({
+                            url: book.coverImageUrl!,
+                            title,
+                            description,
+                            sectionLabel: t('library.title'),
+                          })
+                        }
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-espresso-900 via-espresso-800 to-espresso-900 p-8 flex flex-col justify-between text-ivory-50">
+                      <div className="w-full aspect-[3/4] bg-gradient-to-br from-espresso-900 via-espresso-800 to-espresso-900 p-8 flex flex-col justify-between text-ivory-50">
                         <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-champagne-300 font-semibold">
                           <span>{categoryLabels[book.category]}</span>
                           <BookOpen size={16} className="text-champagne-400" />
@@ -481,6 +491,12 @@ export const LibraryPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ImagePreviewModal
+        image={previewCover}
+        onClose={() => setPreviewCover(null)}
+        showPublishCheck={false}
+      />
     </div>
   );
 };

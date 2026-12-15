@@ -11,6 +11,7 @@ import {
   FileEdit,
   FileText,
   HeartHandshake,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Megaphone,
@@ -30,7 +31,6 @@ import {
   getStorageErrorCode,
   signInAdminWithGoogle,
   signOutAdmin,
-  uploadFileToStorage,
   uploadPdfBookFile,
 } from '../lib/firebase';
 import {
@@ -46,8 +46,11 @@ import {
   Testimony,
 } from '../types';
 import { ImageField } from '../components/ImageField';
+import { AdminMediaManager } from '../components/AdminMediaManager';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import {
-  compressImageFile,
+  isFirestoreMediaUrl,
   isSafePdfUrl,
   isSafeUrl,
   OFFICIAL_LOGO_PATH,
@@ -76,6 +79,7 @@ function formatBookSize(bytes?: number): string {
 type AdminTab =
   | 'overview'
   | 'content'
+  | 'media'
   | 'ministries'
   | 'schedules'
   | 'sermons'
@@ -99,6 +103,7 @@ export const AdminDashboard: React.FC = () => {
     prayerRequests,
     adminUsers,
     books,
+    mediaAssets,
     hasFirestoreSeed,
     authReady,
     currentUser,
@@ -118,6 +123,7 @@ export const AdminDashboard: React.FC = () => {
     saveBook,
     toggleBookPublished,
     deleteBook,
+    uploadMediaAsset,
     updatePrayerRequestStatus,
     deletePrayerRequest,
     updateTestimony,
@@ -147,6 +153,7 @@ export const AdminDashboard: React.FC = () => {
   const [pdfProgress, setPdfProgress] = useState(0);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [coverProgress, setCoverProgress] = useState(0);
+  const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
   // Testimony editing
   const [editingTestimony, setEditingTestimony] = useState<Testimony | null>(null);
   // Prayer filter
@@ -230,6 +237,7 @@ export const AdminDashboard: React.FC = () => {
   const tabs: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'overview', label: t('admin.tabOverview'), icon: <LayoutDashboard size={16} /> },
     { id: 'content', label: t('admin.tabContent'), icon: <FileEdit size={16} /> },
+    { id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> },
     { id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> },
     { id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> },
     { id: 'sermons', label: t('admin.tabSermons'), icon: <BookOpen size={16} /> },
@@ -366,6 +374,7 @@ export const AdminDashboard: React.FC = () => {
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[
+            { label: t('admin.tabMedia'), count: mediaAssets.length, tab: 'media' as AdminTab },
             { label: t('admin.tabMinistries'), count: ministries.length, tab: 'ministries' as AdminTab },
             { label: t('admin.tabSchedules'), count: schedules.length, tab: 'schedules' as AdminTab },
             { label: t('admin.tabSermons'), count: sermons.length, tab: 'sermons' as AdminTab },
@@ -391,6 +400,9 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* MEDIA & IMAGE MANAGER */}
+      {activeTab === 'media' && <AdminMediaManager />}
+
       {/* INSTITUTIONAL CONTENT & IMAGES */}
       {activeTab === 'content' && (
         <form onSubmit={handleSaveSiteContent} className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-8">
@@ -401,7 +413,8 @@ export const AdminDashboard: React.FC = () => {
                 label="Logo Oficial"
                 value={contentDraft.logoImageUrl}
                 onChange={(val) => setContentDraft({ ...contentDraft, logoImageUrl: val })}
-                previewHeight="h-24"
+                section="institutional"
+                assetTitle="Logo Oficial do Ministério"
               />
               {contentDraft.logoImageUrl !== OFFICIAL_LOGO_PATH && (
                 <button
@@ -419,13 +432,15 @@ export const AdminDashboard: React.FC = () => {
               label="Imagem Principal (Hero)"
               value={contentDraft.heroImageUrl}
               onChange={(val) => setContentDraft({ ...contentDraft, heroImageUrl: val })}
-              previewHeight="h-24"
+              section="institutional"
+              assetTitle="Imagem Principal (Hero)"
             />
             <ImageField
               label="Imagem da Liderança"
               value={contentDraft.leadershipImageUrl}
               onChange={(val) => setContentDraft({ ...contentDraft, leadershipImageUrl: val })}
-              previewHeight="h-24"
+              section="institutional"
+              assetTitle="Imagem da Liderança Pastoral"
             />
           </div>
 
@@ -804,6 +819,8 @@ export const AdminDashboard: React.FC = () => {
                 label={t('admin.imageUrlLabel')}
                 value={editingMinistry.imageUrl || ''}
                 onChange={(val) => setEditingMinistry({ ...editingMinistry, imageUrl: val })}
+                section="ministry"
+                assetTitle={editingMinistry.namePt || 'Ministério'}
               />
 
               <div className="flex items-center justify-between pt-2">
@@ -1501,6 +1518,8 @@ export const AdminDashboard: React.FC = () => {
                   label={t('admin.imageUrlLabel')}
                   value={editingEvent.imageUrl}
                   onChange={(val) => setEditingEvent({ ...editingEvent, imageUrl: val })}
+                  section="event"
+                  assetTitle={editingEvent.titlePt || 'Evento'}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <div className="flex flex-wrap gap-5">
@@ -2085,7 +2104,7 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                         disabled={uploadingCover}
                         className="sr-only"
                         onChange={async (e) => {
@@ -2094,49 +2113,30 @@ export const AdminDashboard: React.FC = () => {
                           if (!file) return;
                           setUploadingCover(true);
                           setCoverProgress(0);
-                          let compressedDataUrl = '';
                           try {
-                            compressedDataUrl = await compressImageFile(file, 720, 0.72);
-                          } catch {
-                            compressedDataUrl = '';
-                          }
-                          try {
-                            let uploadBlob: Blob = file;
-                            let uploadType = file.type || 'image/jpeg';
-                            if (compressedDataUrl) {
-                              const res = await fetch(compressedDataUrl);
-                              uploadBlob = await res.blob();
-                              uploadType = 'image/jpeg';
-                            }
-                            const { url, storagePath } = await uploadFileToStorage(
-                              'library/covers',
-                              uploadBlob,
-                              file.name,
-                              uploadType,
-                              setCoverProgress
-                            );
+                            const uploaded = await uploadMediaAsset({
+                              file,
+                              section: 'library',
+                              titlePt: editingBook.titlePt || file.name,
+                              isPublished: Boolean(editingBook.isPublished),
+                              onProgress: setCoverProgress,
+                            });
                             setEditingBook((prev) =>
                               prev
                                 ? {
                                     ...prev,
-                                    coverImageUrl: url,
-                                    coverStoragePath: storagePath,
+                                    coverImageUrl: uploaded.url,
+                                    coverStoragePath: uploaded.storagePath || '',
                                   }
                                 : null
                             );
                             toast.success(t('admin.savedSuccess'));
-                          } catch {
-                            if (compressedDataUrl) {
-                              setEditingBook((prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      coverImageUrl: compressedDataUrl,
-                                      coverStoragePath: '',
-                                    }
-                                  : null
-                              );
-                              toast.success(t('admin.savedSuccess'));
+                          } catch (err) {
+                            const code = getStorageErrorCode(err);
+                            if (code === 'image/invalid-type') {
+                              toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+                            } else if (code === 'image/too-large') {
+                              toast.error('A imagem excede o limite de 15 MB.');
                             } else {
                               toast.error(t('admin.libraryStorageError'));
                             }
@@ -2157,27 +2157,36 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-col sm:flex-row items-start gap-3">
                     {editingBook.coverImageUrl && isSafeUrl(editingBook.coverImageUrl) && (
-                      <div className="w-16 h-20 rounded-xl overflow-hidden border border-ivory-200 bg-white shrink-0">
-                        <img
+                      <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-ivory-200 bg-white shrink-0">
+                        <SmartImage
                           src={editingBook.coverImageUrl}
                           alt={editingBook.titlePt || 'Capa'}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
+                          disableFallback
+                          imgClassName="max-h-40"
+                          onOpenFull={() =>
+                            setPreviewImage({
+                              url: editingBook.coverImageUrl!,
+                              title: editingBook.titlePt || 'Capa do Livro',
+                              sectionLabel: t('admin.tabLibrary'),
+                            })
+                          }
                         />
                       </div>
                     )}
-                    <div className="flex-1 space-y-1.5">
+                    <div className="flex-1 w-full space-y-1.5">
                       <input
                         type="text"
                         placeholder={
-                          editingBook.coverImageUrl?.startsWith('data:image/')
+                          editingBook.coverImageUrl?.startsWith('data:image/') ||
+                          isFirestoreMediaUrl(editingBook.coverImageUrl)
                             ? t('admin.libraryCoverStoredHint')
                             : 'https://...'
                         }
                         value={
-                          editingBook.coverImageUrl?.startsWith('data:image/')
+                          editingBook.coverImageUrl?.startsWith('data:image/') ||
+                          isFirestoreMediaUrl(editingBook.coverImageUrl)
                             ? ''
                             : editingBook.coverImageUrl || ''
                         }
@@ -2189,21 +2198,38 @@ export const AdminDashboard: React.FC = () => {
                         }
                         className={inputClass}
                       />
-                      {editingBook.coverImageUrl && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingBook({
-                              ...editingBook,
-                              coverImageUrl: '',
-                              coverStoragePath: '',
-                            })
-                          }
-                          className="text-xs font-semibold text-red-700 hover:underline"
-                        >
-                          {t('common.delete')}
-                        </button>
-                      )}
+                      <div className="flex flex-wrap gap-3">
+                        {editingBook.coverImageUrl && isSafeUrl(editingBook.coverImageUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewImage({
+                                url: editingBook.coverImageUrl!,
+                                title: editingBook.titlePt || 'Capa do Livro',
+                                sectionLabel: t('admin.tabLibrary'),
+                              })
+                            }
+                            className="text-xs font-semibold text-champagne-800 hover:underline"
+                          >
+                            Pré-visualizar Capa (Zoom)
+                          </button>
+                        )}
+                        {editingBook.coverImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingBook({
+                                ...editingBook,
+                                coverImageUrl: '',
+                                coverStoragePath: '',
+                              })
+                            }
+                            className="text-xs font-semibold text-red-700 hover:underline"
+                          >
+                            {t('common.delete')}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2267,16 +2293,25 @@ export const AdminDashboard: React.FC = () => {
                     className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-20 rounded-xl overflow-hidden border border-ivory-200 bg-espresso-900 text-champagne-300 flex items-center justify-center shrink-0">
+                      <div className="w-20 rounded-xl overflow-hidden border border-ivory-200 bg-espresso-900/5 text-champagne-300 flex items-center justify-center shrink-0">
                         {book.coverImageUrl && isSafeUrl(book.coverImageUrl) ? (
-                          <img
+                          <SmartImage
                             src={book.coverImageUrl}
                             alt={book.titlePt}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
+                            disableFallback
+                            imgClassName="max-h-28"
+                            onOpenFull={() =>
+                              setPreviewImage({
+                                url: book.coverImageUrl!,
+                                title: getLocalizedField(lang, book.titlePt, book.titleEn),
+                                sectionLabel: t('admin.tabLibrary'),
+                              })
+                            }
                           />
                         ) : (
-                          <BookMarked size={20} />
+                          <div className="h-24 flex items-center justify-center text-champagne-600">
+                            <BookMarked size={20} />
+                          </div>
                         )}
                       </div>
                       <div className="space-y-1">
@@ -2725,6 +2760,11 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+      />
     </div>
   );
 };

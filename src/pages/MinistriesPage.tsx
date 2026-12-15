@@ -1,15 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar, CheckCircle2, UserCheck } from 'lucide-react';
 import { useChurchStore } from '../store';
 import { getDefaultMinistryImage } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 
 export const MinistriesPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { ministries } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
 
   const publishedMinistries = ministries.filter((m) => m.isPublished);
 
@@ -42,27 +45,35 @@ export const MinistriesPage: React.FC = () => {
             m.schedulePlaceholderPt,
             m.schedulePlaceholderEn
           );
+          const imgUrl = resolveMediaUrl(m.imageUrl, getDefaultMinistryImage(m.slug));
 
           return (
             <article
               key={m.id}
               className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
             >
-              <div className="aspect-[16/10] bg-ivory-100 relative overflow-hidden">
-                <img
-                  src={resolveMediaUrl(m.imageUrl, getDefaultMinistryImage(m.slug))}
+              <div className="bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                <SmartImage
+                  src={imgUrl}
+                  fallbackSrc={getDefaultMinistryImage(m.slug)}
                   alt={name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  imgClassName="max-h-[380px]"
+                  onOpenFull={() =>
+                    setPreviewImage({
+                      url: imgUrl,
+                      title: name,
+                      description: desc,
+                      sectionLabel: t('ministries.eyebrow'),
+                    })
+                  }
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-espresso-900/65 via-transparent to-transparent" />
-                <span className="absolute bottom-3 left-5 text-xs font-mono-tabular uppercase tracking-widest text-champagne-200 font-semibold">
-                  0{idx + 1}. {name}
-                </span>
               </div>
 
               <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between space-y-5">
                 <div className="space-y-3">
+                  <span className="inline-block text-xs font-mono-tabular uppercase tracking-widest text-champagne-700 font-semibold">
+                    0{idx + 1}. {t('nav.ministries')}
+                  </span>
                   <h2 className="font-display text-2xl font-bold text-espresso-900">
                     {name}
                   </h2>
@@ -102,6 +113,12 @@ export const MinistriesPage: React.FC = () => {
           );
         })}
       </div>
+
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        showPublishCheck={false}
+      />
     </div>
   );
 };

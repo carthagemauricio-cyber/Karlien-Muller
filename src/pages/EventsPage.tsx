@@ -1,18 +1,24 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Calendar, Clock, MapPin, Megaphone } from 'lucide-react';
+import { Calendar, Clock, Image as ImageIcon, MapPin, Megaphone } from 'lucide-react';
 import { useChurchStore } from '../store';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 
 export const EventsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const { events, announcements } = useChurchStore();
+  const { events, announcements, mediaAssets } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
 
   const activeAnnouncements = announcements.filter((a) => a.isActive);
   const publishedEvents = events.filter((e) => e.isPublished);
+  const publishedGallery = mediaAssets.filter(
+    (m) => m.isPublished && m.section === 'gallery'
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14">
@@ -38,57 +44,131 @@ export const EventsPage: React.FC = () => {
             {t('events.noEvents')}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {publishedEvents.map((ev) => (
-              <article
-                key={ev.id}
-                className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
-              >
-                <div className="aspect-[16/9] bg-ivory-100 overflow-hidden">
-                  <img
-                    src={resolveMediaUrl(ev.imageUrl, BUNDLED_IMAGES.eventConference)}
-                    alt={getLocalizedField(lang, ev.titlePt, ev.titleEn)}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-7 flex-1 flex flex-col justify-between space-y-5">
-                  <div className="space-y-2.5">
-                    {ev.isFeatured && (
-                      <p className="text-xs font-semibold uppercase tracking-wider text-flame-600">
-                        {t('common.featured')}
-                      </p>
-                    )}
-                    <h3 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
-                      {getLocalizedField(lang, ev.titlePt, ev.titleEn)}
-                    </h3>
-                    <p className="text-sm sm:text-base text-espresso-700 leading-relaxed whitespace-pre-line">
-                      {getLocalizedField(lang, ev.descriptionPt, ev.descriptionEn)}
-                    </p>
-                  </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            {publishedEvents.map((ev) => {
+              const title = getLocalizedField(lang, ev.titlePt, ev.titleEn);
+              const desc = getLocalizedField(lang, ev.descriptionPt, ev.descriptionEn);
+              const eventImg = resolveMediaUrl(ev.imageUrl, BUNDLED_IMAGES.eventConference);
 
-                  <div className="pt-4 border-t border-ivory-200 space-y-2 text-sm text-espresso-700">
-                    <div className="flex items-center gap-2.5">
-                      <Calendar size={16} className="text-champagne-700 shrink-0" />
-                      <span className="font-medium">{ev.dateLabel}</span>
+              return (
+                <article
+                  key={ev.id}
+                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                >
+                  <div className="w-full bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                    <SmartImage
+                      src={eventImg}
+                      fallbackSrc={BUNDLED_IMAGES.eventConference}
+                      alt={title}
+                      imgClassName="max-h-[560px]"
+                      onOpenFull={() =>
+                        setPreviewImage({
+                          url: eventImg,
+                          title,
+                          description: desc,
+                          sectionLabel: t('events.upcomingEvents'),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="p-7 flex-1 flex flex-col justify-between space-y-5">
+                    <div className="space-y-2.5">
+                      {ev.isFeatured && (
+                        <p className="text-xs font-semibold uppercase tracking-wider text-flame-600">
+                          {t('common.featured')}
+                        </p>
+                      )}
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+                        {title}
+                      </h3>
+                      <p className="text-sm sm:text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+                        {desc}
+                      </p>
                     </div>
-                    {ev.timeLabel && (
+
+                    <div className="pt-4 border-t border-ivory-200 space-y-2 text-sm text-espresso-700">
                       <div className="flex items-center gap-2.5">
-                        <Clock size={16} className="text-champagne-700 shrink-0" />
-                        <span className="font-mono-tabular">{ev.timeLabel}</span>
+                        <Calendar size={16} className="text-champagne-700 shrink-0" />
+                        <span className="font-medium">{ev.dateLabel}</span>
                       </div>
-                    )}
-                    <div className="flex items-start gap-2.5">
-                      <MapPin size={16} className="text-champagne-700 shrink-0 mt-0.5" />
-                      <span>{getLocalizedField(lang, ev.locationPt, ev.locationEn)}</span>
+                      {ev.timeLabel && (
+                        <div className="flex items-center gap-2.5">
+                          <Clock size={16} className="text-champagne-700 shrink-0" />
+                          <span className="font-mono-tabular">{ev.timeLabel}</span>
+                        </div>
+                      )}
+                      <div className="flex items-start gap-2.5">
+                        <MapPin size={16} className="text-champagne-700 shrink-0 mt-0.5" />
+                        <span>{getLocalizedField(lang, ev.locationPt, ev.locationEn)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
+
+      {publishedGallery.length > 0 && (
+        <section className="space-y-6">
+          <div className="flex items-center gap-2.5">
+            <ImageIcon size={22} className="text-champagne-700" />
+            <h2 className="font-display text-3xl font-bold text-espresso-900">
+              {t('events.galleryTitle')}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 items-start">
+            {publishedGallery.map((item) => {
+              const title = getLocalizedField(lang, item.titlePt, item.titleEn);
+              const description = getLocalizedField(
+                lang,
+                item.descriptionPt || '',
+                item.descriptionEn
+              );
+              return (
+                <article
+                  key={item.id}
+                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                >
+                  <div className="w-full bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                    <SmartImage
+                      src={item.url}
+                      alt={title}
+                      disableFallback
+                      imgClassName="max-h-[520px]"
+                      onOpenFull={() =>
+                        setPreviewImage({
+                          url: item.url,
+                          title,
+                          description,
+                          fileName: item.fileName,
+                          contentType: item.contentType,
+                          fileSizeBytes: item.fileSizeBytes,
+                          width: item.width,
+                          height: item.height,
+                          sectionLabel: t('events.galleryTitle'),
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="p-5 space-y-1.5">
+                    <h3 className="font-display text-xl font-bold text-espresso-900">
+                      {title}
+                    </h3>
+                    {description && (
+                      <p className="text-sm text-espresso-700 leading-relaxed whitespace-pre-line">
+                        {description}
+                      </p>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-6">
         <h2 className="font-display text-3xl font-bold text-espresso-900">
@@ -127,6 +207,12 @@ export const EventsPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        showPublishCheck={false}
+      />
     </div>
   );
 };

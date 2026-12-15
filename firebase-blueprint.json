@@ -257,6 +257,49 @@
         "data": { "type": "string", "maxLength": 600000 }
       },
       "required": ["index", "data"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Full-resolution original uploaded image asset with dimensions, metadata, section tag, and publication state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "titlePt": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "descriptionPt": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "section": {
+          "type": "string",
+          "enum": ["institutional", "ministry", "event", "library", "gallery"]
+        },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "fileSizeBytes": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "url": { "type": "string", "maxLength": 2000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "uploadedByEmail": { "type": "string", "maxLength": 180 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titlePt", "section", "fileName", "contentType", "fileSizeBytes", "width", "height", "chunkCount", "url", "uploadedByUid", "uploadedByEmail", "isPublished", "createdAt", "updatedAt"]
+    },
+    "MediaAssetChunk": {
+      "title": "MediaAssetChunk",
+      "description": "Ordered base64 chunk of an uploaded original image file.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 600000 }
+      },
+      "required": ["index", "data"]
     }
   },
   "firestore": {
@@ -307,6 +350,14 @@
     "/book_files/{fileId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/BookFileChunk" },
       "description": "Stored PDF file chunks readable when parent BookFile is published or by admins."
+    },
+    "/media_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Original-quality uploaded image metadata and gallery records (public reads published only; any verified admin manages all)."
+    },
+    "/media_assets/{assetId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaAssetChunk" },
+      "description": "Original image file binary chunks readable when parent MediaAsset is published or by admins."
     }
   }
 }

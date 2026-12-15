@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
@@ -13,6 +13,8 @@ import { PublicSection } from '../types';
 import { useChurchStore } from '../store';
 import { MinistryLogo } from '../components/MinistryLogo';
 import { BurningTreeAccent } from '../components/BurningTreeAccent';
+import { SmartImage } from '../components/SmartImage';
+import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { BUNDLED_IMAGES, getDefaultMinistryImage } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
@@ -25,6 +27,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const { t, i18n } = useTranslation();
   const { siteContent, ministries, announcements, schedules, sermons, events } =
     useChurchStore();
+  const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
 
   const slogan = getLocalizedField(lang, siteContent.sloganPt, siteContent.sloganEn);
@@ -75,11 +78,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
     <div className="space-y-20 pb-20">
       {/* BESPOKE SANCTUARY HERO WITH OFFICIAL SEAL */}
       <section className="relative overflow-hidden bg-espresso-900 text-ivory-50 border-b border-champagne-500/40">
-        <img
+        <SmartImage
           src={heroImage}
+          fallbackSrc={BUNDLED_IMAGES.hero}
           alt={heroTitle}
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-25"
+          mode="decorative-bg"
+          className="absolute inset-0 w-full h-full opacity-25"
         />
         <div
           className="absolute inset-0 bg-gradient-to-br from-espresso-900/95 via-espresso-900/90 to-espresso-800/80"
@@ -253,13 +257,21 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       {/* LEADERSHIP WELCOME MESSAGE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="sacred-surface rounded-3xl overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-5 h-72 sm:h-96 lg:h-full bg-ivory-100">
-              <img
+          <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+            <div className="lg:col-span-5 bg-ivory-100 p-3 sm:p-4 lg:p-6 flex items-center justify-center">
+              <SmartImage
                 src={leadershipImage}
+                fallbackSrc={BUNDLED_IMAGES.pastoralLeadership}
                 alt={leadershipTitle}
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-left"
+                className="rounded-2xl"
+                imgClassName="max-h-[520px]"
+                onOpenFull={() =>
+                  setPreviewImage({
+                    url: leadershipImage,
+                    title: leadershipTitle,
+                    sectionLabel: t('home.leadershipEyebrow'),
+                  })
+                }
               />
             </div>
             <div className="lg:col-span-7 p-8 sm:p-10 lg:p-14 space-y-5 flex flex-col justify-center">
@@ -321,12 +333,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               onKeyDown={(e) => e.key === 'Enter' && onNavigate('ministries')}
               className="group sacred-surface rounded-2xl overflow-hidden cursor-pointer hover:border-champagne-400 transition-all flex flex-col"
             >
-              <div className="aspect-[4/3] bg-ivory-100 overflow-hidden">
-                <img
-                  src={resolveMediaUrl(m.imageUrl, getDefaultMinistryImage(m.slug))}
+              <div className="bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                <SmartImage
+                  src={m.imageUrl}
+                  fallbackSrc={getDefaultMinistryImage(m.slug)}
                   alt={getLocalizedField(lang, m.namePt, m.nameEn)}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  imgClassName="max-h-[340px] group-hover:scale-[1.02] transition-transform duration-500"
                 />
               </div>
               <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
@@ -473,6 +485,12 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </button>
         </div>
       </section>
+
+      <ImagePreviewModal
+        image={previewImage}
+        onClose={() => setPreviewImage(null)}
+        showPublishCheck={false}
+      />
     </div>
   );
 };

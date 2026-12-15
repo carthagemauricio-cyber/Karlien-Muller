@@ -14,6 +14,7 @@ import { useChurchStore } from '../store';
 import { isSafeUrl } from '../lib/imageUtils';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { SmartImage } from '../components/SmartImage';
 import { cn } from '../lib/utils';
 
 export const SermonsPage: React.FC = () => {
@@ -74,12 +75,11 @@ export const SermonsPage: React.FC = () => {
           </p>
         </div>
         <div className="lg:col-span-5">
-          <div className="aspect-[16/9] rounded-2xl overflow-hidden border border-ivory-200 shadow-md">
-            <img
+          <div className="rounded-2xl overflow-hidden border border-ivory-200 shadow-md">
+            <SmartImage
               src={BUNDLED_IMAGES.bibleTeaching}
               alt={t('sermons.title')}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+              imgClassName="max-h-[340px]"
             />
           </div>
         </div>

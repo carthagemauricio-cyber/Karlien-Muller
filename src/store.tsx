@@ -26,12 +26,15 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   db,
   deleteFirestoreBookFile,
+  deleteFirestoreMediaAsset,
   deleteStorageFile,
   extractFirestoreBookFileId,
   handleFirestoreError,
   OperationType,
   syncFirestoreBookFilePublished,
+  uploadOriginalImageAsset,
 } from './lib/firebase';
+import { extractFirestoreMediaAssetId } from './lib/imageUtils';
 import { resolveEnglishFromPortuguese } from './lib/autoTranslate';
 import {
   AdminUserRecord,
@@ -39,6 +42,8 @@ import {
   ChurchEvent,
   ChurchSchedule,
   DigitalBook,
+  MediaAsset,
+  MediaAssetSection,
   Ministry,
   PrayerRequest,
   PrayerRequestStatus,
@@ -68,6 +73,7 @@ interface ChurchContextValue {
   prayerRequests: PrayerRequest[];
   adminUsers: AdminUserRecord[];
   books: DigitalBook[];
+  mediaAssets: MediaAsset[];
   loadingPublic: boolean;
   hasFirestoreSeed: boolean;
   authReady: boolean;
@@ -90,6 +96,26 @@ interface ChurchContextValue {
   saveBook: (book: Omit<DigitalBook, 'id'> & { id?: string }) => Promise<void>;
   toggleBookPublished: (id: string, isPublished: boolean) => Promise<void>;
   deleteBook: (book: DigitalBook) => Promise<void>;
+  uploadMediaAsset: (options: {
+    file: File;
+    section: MediaAssetSection;
+    titlePt?: string;
+    descriptionPt?: string;
+    isPublished?: boolean;
+    existingAssetId?: string;
+    onProgress?: (percent: number) => void;
+  }) => Promise<MediaAsset>;
+  updateMediaAssetMeta: (
+    assetId: string,
+    updates: {
+      titlePt: string;
+      descriptionPt?: string;
+      section: MediaAssetSection;
+      isPublished: boolean;
+    }
+  ) => Promise<void>;
+  toggleMediaAssetPublished: (assetId: string, isPublished: boolean) => Promise<void>;
+  deleteMediaAsset: (asset: MediaAsset) => Promise<void>;
   submitPrayerRequest: (payload: {
     fullName: string;
     phone?: string;
@@ -230,6 +256,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [prayerRequests, setPrayerRequests] = useState<PrayerRequest[]>([]);
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [books, setBooks] = useState<DigitalBook[]>([]);
+  const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
 
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [hasFirestoreSeed, setHasFirestoreSeed] = useState(false);
@@ -279,6 +306,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         eventSnap,
         testSnap,
         bookSnap,
+        mediaSnap,
       ] = await Promise.all([
         getDoc(doc(db, 'site_content', 'main')).catch(() => null),
         getDocs(query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25))).catch(
@@ -300,6 +328,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           () => null
         ),
         getDocs(query(collection(db, 'books'), where('isPublished', '==', true), limit(100))).catch(
+          () => null
+        ),
+        getDocs(query(collection(db, 'media_assets'), where('isPublished', '==', true), limit(120))).catch(
           () => null
         ),
       ]);
@@ -376,6 +407,20 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
         setBooks(list);
       }
+
+      if (mediaSnap) {
+        const list = mediaSnap.docs
+          .map((d) => {
+            const raw = d.data() as MediaAsset;
+            return {
+              ...raw,
+              createdAt: timestampToIso(raw.createdAt),
+              updatedAt: timestampToIso(raw.updatedAt),
+            };
+          })
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setMediaAssets(list);
+      }
     } finally {
       setLoadingPublic(false);
     }
@@ -394,6 +439,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         prayerSnap,
         testSnap,
         bookSnap,
+        mediaSnap,
         adminsSnap,
       ] = await Promise.all([
         getDoc(doc(db, 'site_content', 'main')),
@@ -405,6 +451,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         getDocs(query(collection(db, 'prayer_requests'), limit(150))),
         getDocs(query(collection(db, 'testimonies'), limit(150))),
         getDocs(query(collection(db, 'books'), limit(150))),
+        getDocs(query(collection(db, 'media_assets'), limit(200))),
         isBootstrapAdmin
           ? getDocs(query(collection(db, 'admins'), limit(50)))
           : Promise.resolve(null),
@@ -470,6 +517,18 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       setBooks(bookList);
 
+      const assetList = mediaSnap.docs
+        .map((d) => {
+          const raw = d.data() as MediaAsset;
+          return {
+            ...raw,
+            createdAt: timestampToIso(raw.createdAt),
+            updatedAt: timestampToIso(raw.updatedAt),
+          };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setMediaAssets(assetList);
+
       if (adminsSnap) {
         setAdminUsers(
           adminsSnap.docs.map((d) => {
@@ -495,8 +554,22 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAllTestimonies([]);
       setAdminUsers([]);
       setBooks((prev) => prev.filter((b) => b.isPublished));
+      setMediaAssets((prev) => prev.filter((m) => m.isPublished));
     }
   }, [authReady, isAdmin, refreshAdminData]);
+
+  const syncMediaAssetPublishedForUrl = async (url: string | undefined, publish: boolean) => {
+    const assetId = extractFirestoreMediaAssetId(url);
+    if (!assetId) return;
+    try {
+      await updateDoc(doc(db, 'media_assets', assetId), {
+        isPublished: Boolean(publish),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // Ignore if external URL or asset doc does not exist
+    }
+  };
 
   const saveSiteContent = async (content: SiteContent) => {
     try {
@@ -632,6 +705,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       });
       await setDoc(doc(db, 'site_content', 'main'), payload);
+      await Promise.all([
+        syncMediaAssetPublishedForUrl(resolvedContent.logoImageUrl, true),
+        syncMediaAssetPublishedForUrl(resolvedContent.heroImageUrl, true),
+        syncMediaAssetPublishedForUrl(resolvedContent.leadershipImageUrl, true),
+      ]);
       setSiteContent({ ...resolvedContent, updatedAt: new Date().toISOString() });
       setHasFirestoreSeed(true);
     } catch (error) {
@@ -693,6 +771,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       });
       await setDoc(doc(db, 'ministries', id), payload);
+      if (ministry.isPublished) {
+        await syncMediaAssetPublishedForUrl(ministry.imageUrl, true);
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `ministries/${id}`);
@@ -895,6 +976,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       });
       await setDoc(doc(db, 'events', id), payload);
+      if (eventItem.isPublished) {
+        await syncMediaAssetPublishedForUrl(eventItem.imageUrl, true);
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `events/${id}`);
@@ -980,6 +1064,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (bookFileId) {
         await syncFirestoreBookFilePublished(bookFileId, Boolean(book.isPublished));
       }
+      if (book.isPublished) {
+        await syncMediaAssetPublishedForUrl(baseFields.coverImageUrl, true);
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `books/${id}`);
@@ -1000,6 +1087,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (bookFileId) {
         await syncFirestoreBookFilePublished(bookFileId, Boolean(isPublished));
       }
+      if (isPublished && targetBook?.coverImageUrl) {
+        await syncMediaAssetPublishedForUrl(targetBook.coverImageUrl, true);
+      }
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `books/${id}`);
@@ -1017,6 +1107,91 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `books/${book.id}`);
+    }
+  };
+
+  const uploadMediaAsset = async (options: {
+    file: File;
+    section: MediaAssetSection;
+    titlePt?: string;
+    descriptionPt?: string;
+    isPublished?: boolean;
+    existingAssetId?: string;
+    onProgress?: (percent: number) => void;
+  }): Promise<MediaAsset> => {
+    const uploaded = await uploadOriginalImageAsset({
+      file: options.file,
+      section: options.section,
+      titlePt: options.titlePt,
+      descriptionPt: options.descriptionPt,
+      isPublished: options.isPublished ?? true,
+      existingAssetId: options.existingAssetId,
+      onProgress: options.onProgress,
+    });
+    await refreshAdminData();
+    return uploaded;
+  };
+
+  const updateMediaAssetMeta = async (
+    assetId: string,
+    updates: {
+      titlePt: string;
+      descriptionPt?: string;
+      section: MediaAssetSection;
+      isPublished: boolean;
+    }
+  ) => {
+    const prev = mediaAssets.find((m) => m.id === assetId);
+    try {
+      const titlePt = (updates.titlePt.trim() || prev?.titlePt || 'Imagem do Ministério').slice(0, 200);
+      const descriptionPt = (updates.descriptionPt || '').trim().slice(0, 2000);
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev?.titlePt, prev?.titleEn).slice(0, 200);
+      const descriptionEn = descriptionPt
+        ? resolveEnglishFromPortuguese(descriptionPt, prev?.descriptionPt, prev?.descriptionEn).slice(
+            0,
+            2000
+          )
+        : '';
+      await updateDoc(doc(db, 'media_assets', assetId), {
+        titlePt,
+        titleEn,
+        descriptionPt,
+        descriptionEn,
+        section: updates.section,
+        isPublished: Boolean(updates.isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`);
+    }
+  };
+
+  const toggleMediaAssetPublished = async (assetId: string, isPublished: boolean) => {
+    try {
+      await updateDoc(doc(db, 'media_assets', assetId), {
+        isPublished: Boolean(isPublished),
+        updatedAt: serverTimestamp(),
+      });
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`);
+    }
+  };
+
+  const deleteMediaAsset = async (asset: MediaAsset) => {
+    try {
+      if (asset.chunkCount > 0 || extractFirestoreMediaAssetId(asset.url, asset.storagePath)) {
+        await deleteFirestoreMediaAsset(asset.id);
+      } else {
+        await deleteDoc(doc(db, 'media_assets', asset.id));
+        if (asset.storagePath) {
+          await deleteStorageFile(asset.storagePath);
+        }
+      }
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `media_assets/${asset.id}`);
     }
   };
 
@@ -1257,6 +1432,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       prayerRequests,
       adminUsers,
       books,
+      mediaAssets,
       loadingPublic,
       hasFirestoreSeed,
       authReady,
@@ -1279,6 +1455,10 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       saveBook,
       toggleBookPublished,
       deleteBook,
+      uploadMediaAsset,
+      updateMediaAssetMeta,
+      toggleMediaAssetPublished,
+      deleteMediaAsset,
       submitPrayerRequest,
       updatePrayerRequestStatus,
       deletePrayerRequest,
@@ -1301,6 +1481,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       prayerRequests,
       adminUsers,
       books,
+      mediaAssets,
       loadingPublic,
       hasFirestoreSeed,
       authReady,

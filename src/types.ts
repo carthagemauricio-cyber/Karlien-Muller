@@ -208,3 +208,33 @@ export interface DigitalBook {
   createdAt?: string;
   updatedAt?: string;
 }
+
+export type MediaAssetSection =
+  | 'institutional'
+  | 'ministry'
+  | 'event'
+  | 'library'
+  | 'gallery';
+
+export interface MediaAsset {
+  id: string;
+  titlePt: string;
+  titleEn?: string;
+  descriptionPt?: string;
+  descriptionEn?: string;
+  section: MediaAssetSection;
+  fileName: string;
+  contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+  fileSizeBytes: number;
+  width: number;
+  height: number;
+  chunkCount: number;
+  url: string;
+  storagePath?: string;
+  uploadedByUid: string;
+  uploadedByEmail: string;
+  isPublished: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { resolveMediaAssetUrl } from '../lib/firebase';
 import { OFFICIAL_LOGO_PATH, resolveMediaUrl } from '../lib/imageUtils';
 
 interface MinistryLogoProps {
@@ -14,26 +15,46 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   variant = 'medallion',
   className = '',
 }) => {
-  const src = resolveMediaUrl(logoImageUrl, OFFICIAL_LOGO_PATH);
+  const rawSrc = resolveMediaUrl(logoImageUrl, OFFICIAL_LOGO_PATH);
+  const [resolvedSrc, setResolvedSrc] = useState(rawSrc);
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
+    let active = true;
     setImgFailed(false);
-  }, [src]);
+    resolveMediaAssetUrl(rawSrc)
+      .then((url) => {
+        if (active) setResolvedSrc(url);
+      })
+      .catch(() => {
+        if (active) {
+          setResolvedSrc(OFFICIAL_LOGO_PATH);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [rawSrc]);
 
-  const isOfficialSeal = src === OFFICIAL_LOGO_PATH;
+  const isOfficialSeal = rawSrc === OFFICIAL_LOGO_PATH;
 
   if (variant === 'full-seal' && !imgFailed) {
     return (
       <div
-        className={`relative aspect-[11/10] w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-champagne-400/70 shadow-lg ${className}`}
+        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-champagne-400/70 shadow-lg flex items-center justify-center ${
+          isOfficialSeal ? 'aspect-[11/10]' : 'p-2'
+        } ${className}`}
       >
         <img
-          src={src}
+          src={resolvedSrc}
           alt="Emblema Oficial — Ministério Reavivamento – Cura e Libertação"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
+          className={
+            isOfficialSeal
+              ? 'w-full h-full object-cover'
+              : 'w-full h-auto max-h-[300px] object-contain block mx-auto'
+          }
           style={
             isOfficialSeal
               ? {
@@ -60,14 +81,14 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   if (!imgFailed) {
     return (
       <div
-        className={`${dimensions} rounded-full overflow-hidden border border-champagne-400 bg-white shrink-0 shadow-sm ${className}`}
+        className={`${dimensions} rounded-full overflow-hidden border border-champagne-400 bg-white shrink-0 shadow-sm flex items-center justify-center ${className}`}
       >
         <img
-          src={src}
+          src={resolvedSrc}
           alt="Ministério Reavivamento – Cura e Libertação"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
+          className={isOfficialSeal ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-0.5'}
           style={
             isOfficialSeal
               ? {
