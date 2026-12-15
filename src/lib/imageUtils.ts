@@ -66,12 +66,21 @@ export async function compressImageFile(
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        let dataUrl = canvas.toDataURL('image/jpeg', quality);
         if (dataUrl.length > 240000) {
-          resolve(canvas.toDataURL('image/jpeg', 0.52));
-        } else {
-          resolve(dataUrl);
+          dataUrl = canvas.toDataURL('image/jpeg', 0.52);
         }
+        if (dataUrl.length > 240000) {
+          const smallCanvas = document.createElement('canvas');
+          smallCanvas.width = Math.max(1, Math.round(width * 0.65));
+          smallCanvas.height = Math.max(1, Math.round(height * 0.65));
+          const smallCtx = smallCanvas.getContext('2d');
+          if (smallCtx) {
+            smallCtx.drawImage(img, 0, 0, smallCanvas.width, smallCanvas.height);
+            dataUrl = smallCanvas.toDataURL('image/jpeg', 0.5);
+          }
+        }
+        resolve(dataUrl);
       };
       img.src = String(reader.result);
     };

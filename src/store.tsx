@@ -164,6 +164,59 @@ function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<strin
   return clean;
 }
 
+function asString(val: unknown, fallback = ''): string {
+  return typeof val === 'string' ? val : fallback;
+}
+
+function asFiniteNumber(val: unknown, fallback?: number): number | undefined {
+  return typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+}
+
+function pickSiteContent(raw: Record<string, unknown>, updatedAt?: string): SiteContent {
+  return {
+    sloganPt: asString(raw.sloganPt, DEFAULT_SITE_CONTENT.sloganPt),
+    sloganEn: asString(raw.sloganEn, DEFAULT_SITE_CONTENT.sloganEn),
+    heroTitlePt: asString(raw.heroTitlePt, DEFAULT_SITE_CONTENT.heroTitlePt),
+    heroTitleEn: asString(raw.heroTitleEn, DEFAULT_SITE_CONTENT.heroTitleEn),
+    heroSubtitlePt: asString(raw.heroSubtitlePt, DEFAULT_SITE_CONTENT.heroSubtitlePt),
+    heroSubtitleEn: asString(raw.heroSubtitleEn, DEFAULT_SITE_CONTENT.heroSubtitleEn),
+    welcomeTitlePt: asString(raw.welcomeTitlePt, DEFAULT_SITE_CONTENT.welcomeTitlePt),
+    welcomeTitleEn: asString(raw.welcomeTitleEn, DEFAULT_SITE_CONTENT.welcomeTitleEn),
+    welcomeMessagePt: asString(raw.welcomeMessagePt, DEFAULT_SITE_CONTENT.welcomeMessagePt),
+    welcomeMessageEn: asString(raw.welcomeMessageEn, DEFAULT_SITE_CONTENT.welcomeMessageEn),
+    leadershipTitlePt: asString(raw.leadershipTitlePt, DEFAULT_SITE_CONTENT.leadershipTitlePt),
+    leadershipTitleEn: asString(raw.leadershipTitleEn, DEFAULT_SITE_CONTENT.leadershipTitleEn),
+    leadershipMessagePt: asString(raw.leadershipMessagePt, DEFAULT_SITE_CONTENT.leadershipMessagePt),
+    leadershipMessageEn: asString(raw.leadershipMessageEn, DEFAULT_SITE_CONTENT.leadershipMessageEn),
+    aboutHistoryPt: asString(raw.aboutHistoryPt, DEFAULT_SITE_CONTENT.aboutHistoryPt),
+    aboutHistoryEn: asString(raw.aboutHistoryEn, DEFAULT_SITE_CONTENT.aboutHistoryEn),
+    aboutMissionPt: asString(raw.aboutMissionPt, DEFAULT_SITE_CONTENT.aboutMissionPt),
+    aboutMissionEn: asString(raw.aboutMissionEn, DEFAULT_SITE_CONTENT.aboutMissionEn),
+    aboutVisionPt: asString(raw.aboutVisionPt, DEFAULT_SITE_CONTENT.aboutVisionPt),
+    aboutVisionEn: asString(raw.aboutVisionEn, DEFAULT_SITE_CONTENT.aboutVisionEn),
+    aboutValuesPt: asString(raw.aboutValuesPt, DEFAULT_SITE_CONTENT.aboutValuesPt),
+    aboutValuesEn: asString(raw.aboutValuesEn, DEFAULT_SITE_CONTENT.aboutValuesEn),
+    aboutObjectivesPt: asString(raw.aboutObjectivesPt, DEFAULT_SITE_CONTENT.aboutObjectivesPt),
+    aboutObjectivesEn: asString(raw.aboutObjectivesEn, DEFAULT_SITE_CONTENT.aboutObjectivesEn),
+    leadershipTeamPt: asString(raw.leadershipTeamPt, DEFAULT_SITE_CONTENT.leadershipTeamPt),
+    leadershipTeamEn: asString(raw.leadershipTeamEn, DEFAULT_SITE_CONTENT.leadershipTeamEn),
+    contactPhone: asString(raw.contactPhone, DEFAULT_SITE_CONTENT.contactPhone),
+    contactWhatsApp: asString(raw.contactWhatsApp, DEFAULT_SITE_CONTENT.contactWhatsApp),
+    contactEmail: asString(raw.contactEmail, DEFAULT_SITE_CONTENT.contactEmail),
+    contactAddressPt: asString(raw.contactAddressPt, DEFAULT_SITE_CONTENT.contactAddressPt),
+    contactAddressEn: asString(raw.contactAddressEn, DEFAULT_SITE_CONTENT.contactAddressEn),
+    mapLat: asFiniteNumber(raw.mapLat, DEFAULT_SITE_CONTENT.mapLat),
+    mapLng: asFiniteNumber(raw.mapLng, DEFAULT_SITE_CONTENT.mapLng),
+    socialFacebook: asString(raw.socialFacebook, DEFAULT_SITE_CONTENT.socialFacebook),
+    socialInstagram: asString(raw.socialInstagram, DEFAULT_SITE_CONTENT.socialInstagram),
+    socialYoutube: asString(raw.socialYoutube, DEFAULT_SITE_CONTENT.socialYoutube),
+    heroImageUrl: asString(raw.heroImageUrl, DEFAULT_SITE_CONTENT.heroImageUrl),
+    leadershipImageUrl: asString(raw.leadershipImageUrl, DEFAULT_SITE_CONTENT.leadershipImageUrl),
+    logoImageUrl: asString(raw.logoImageUrl, DEFAULT_SITE_CONTENT.logoImageUrl),
+    updatedAt,
+  };
+}
+
 export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [ministries, setMinistries] = useState<Ministry[]>(DEFAULT_MINISTRIES);
@@ -254,12 +307,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const isSeeded = Boolean(siteSnap && siteSnap.exists());
       if (isSeeded && siteSnap) {
         setHasFirestoreSeed(true);
-        const data = siteSnap.data() as SiteContent;
-        setSiteContent({
-          ...DEFAULT_SITE_CONTENT,
-          ...data,
-          updatedAt: timestampToIso(data.updatedAt),
-        });
+        const data = siteSnap.data() as Record<string, unknown>;
+        setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
       }
 
       if (minSnap && (!minSnap.empty || isSeeded)) {
@@ -364,12 +413,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const isSeeded = siteSnap.exists();
       if (isSeeded) {
         setHasFirestoreSeed(true);
-        const siteData = siteSnap.data() as SiteContent;
-        setSiteContent({
-          ...DEFAULT_SITE_CONTENT,
-          ...siteData,
-          updatedAt: timestampToIso(siteData.updatedAt),
-        });
+        const siteData = siteSnap.data() as Record<string, unknown>;
+        setSiteContent(pickSiteContent(siteData, timestampToIso(siteData.updatedAt)));
       }
 
       if (!minSnap.empty || isSeeded) {
@@ -456,20 +501,20 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const saveSiteContent = async (content: SiteContent) => {
     try {
       const prev = siteContent;
-      const sloganPt = (content.sloganPt.trim() || DEFAULT_SITE_CONTENT.sloganPt).slice(0, 160);
-      const heroTitlePt = (content.heroTitlePt.trim() || DEFAULT_SITE_CONTENT.heroTitlePt).slice(0, 200);
-      const heroSubtitlePt = content.heroSubtitlePt.trim().slice(0, 800);
-      const welcomeTitlePt = content.welcomeTitlePt.trim().slice(0, 200);
-      const welcomeMessagePt = content.welcomeMessagePt.trim().slice(0, 2500);
-      const leadershipTitlePt = content.leadershipTitlePt.trim().slice(0, 200);
-      const leadershipMessagePt = content.leadershipMessagePt.trim().slice(0, 2500);
-      const aboutHistoryPt = content.aboutHistoryPt.trim().slice(0, 4000);
-      const aboutMissionPt = content.aboutMissionPt.trim().slice(0, 1500);
-      const aboutVisionPt = content.aboutVisionPt.trim().slice(0, 1500);
-      const aboutValuesPt = content.aboutValuesPt.trim().slice(0, 2500);
-      const aboutObjectivesPt = content.aboutObjectivesPt.trim().slice(0, 2500);
-      const leadershipTeamPt = content.leadershipTeamPt.trim().slice(0, 2500);
-      const contactAddressPt = content.contactAddressPt.trim().slice(0, 300);
+      const sloganPt = (asString(content.sloganPt).trim() || DEFAULT_SITE_CONTENT.sloganPt).slice(0, 160);
+      const heroTitlePt = (asString(content.heroTitlePt).trim() || DEFAULT_SITE_CONTENT.heroTitlePt).slice(0, 200);
+      const heroSubtitlePt = asString(content.heroSubtitlePt).trim().slice(0, 800);
+      const welcomeTitlePt = asString(content.welcomeTitlePt).trim().slice(0, 200);
+      const welcomeMessagePt = asString(content.welcomeMessagePt).trim().slice(0, 2500);
+      const leadershipTitlePt = asString(content.leadershipTitlePt).trim().slice(0, 200);
+      const leadershipMessagePt = asString(content.leadershipMessagePt).trim().slice(0, 2500);
+      const aboutHistoryPt = asString(content.aboutHistoryPt).trim().slice(0, 4000);
+      const aboutMissionPt = asString(content.aboutMissionPt).trim().slice(0, 1500);
+      const aboutVisionPt = asString(content.aboutVisionPt).trim().slice(0, 1500);
+      const aboutValuesPt = asString(content.aboutValuesPt).trim().slice(0, 2500);
+      const aboutObjectivesPt = asString(content.aboutObjectivesPt).trim().slice(0, 2500);
+      const leadershipTeamPt = asString(content.leadershipTeamPt).trim().slice(0, 2500);
+      const contactAddressPt = asString(content.contactAddressPt).trim().slice(0, 300);
 
       const sloganEn = (
         resolveEnglishFromPortuguese(sloganPt, prev.sloganPt, prev.sloganEn) ||
@@ -541,7 +586,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ).slice(0, 300);
 
       const resolvedContent: SiteContent = {
-        ...content,
         sloganPt,
         sloganEn,
         heroTitlePt,
@@ -568,25 +612,19 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         aboutObjectivesEn,
         leadershipTeamPt,
         leadershipTeamEn,
-        contactPhone: content.contactPhone.slice(0, 80),
-        contactWhatsApp: content.contactWhatsApp.slice(0, 80),
-        contactEmail: content.contactEmail.slice(0, 160),
+        contactPhone: asString(content.contactPhone).trim().slice(0, 80),
+        contactWhatsApp: asString(content.contactWhatsApp).trim().slice(0, 80),
+        contactEmail: asString(content.contactEmail).trim().slice(0, 160),
         contactAddressPt,
         contactAddressEn,
-        mapLat:
-          typeof content.mapLat === 'number' && Number.isFinite(content.mapLat)
-            ? content.mapLat
-            : undefined,
-        mapLng:
-          typeof content.mapLng === 'number' && Number.isFinite(content.mapLng)
-            ? content.mapLng
-            : undefined,
-        socialFacebook: content.socialFacebook.slice(0, 300),
-        socialInstagram: content.socialInstagram.slice(0, 300),
-        socialYoutube: content.socialYoutube.slice(0, 300),
-        heroImageUrl: content.heroImageUrl.slice(0, 250000),
-        leadershipImageUrl: content.leadershipImageUrl.slice(0, 250000),
-        logoImageUrl: content.logoImageUrl.slice(0, 250000),
+        mapLat: asFiniteNumber(content.mapLat),
+        mapLng: asFiniteNumber(content.mapLng),
+        socialFacebook: asString(content.socialFacebook).trim().slice(0, 300),
+        socialInstagram: asString(content.socialInstagram).trim().slice(0, 300),
+        socialYoutube: asString(content.socialYoutube).trim().slice(0, 300),
+        heroImageUrl: asString(content.heroImageUrl).trim().slice(0, 245000),
+        leadershipImageUrl: asString(content.leadershipImageUrl).trim().slice(0, 245000),
+        logoImageUrl: asString(content.logoImageUrl).trim().slice(0, 245000),
       };
 
       const payload = stripUndefined({
