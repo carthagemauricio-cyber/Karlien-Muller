@@ -12,7 +12,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const { t, i18n } = useTranslation();
-  const { siteContent } = useChurchStore();
+  const { siteContent, publicFinanceSummary, hasFinanceAccess } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
 
   const slogan = getLocalizedField(lang, siteContent.sloganPt, siteContent.sloganEn);
@@ -37,6 +37,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     { id: 'events', label: t('nav.events') },
     { id: 'testimonies', label: t('nav.testimonies') },
     { id: 'prayer', label: t('nav.prayer') },
+    ...(publicFinanceSummary?.isPublished || hasFinanceAccess
+      ? [{ id: 'transparency' as PublicSection, label: t('nav.transparency') }]
+      : []),
     { id: 'contact', label: t('nav.contact') },
   ];
 

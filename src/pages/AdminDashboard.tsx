@@ -23,6 +23,7 @@ import {
   Trash2,
   Upload,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -36,6 +37,7 @@ import {
   uploadPdfBookFile,
 } from '../lib/firebase';
 import {
+  AdminRole,
   Announcement,
   BookCategory,
   ChurchEvent,
@@ -49,6 +51,7 @@ import {
 } from '../types';
 import { ImageField } from '../components/ImageField';
 import { AdminMediaManager } from '../components/AdminMediaManager';
+import { AdminFinanceManager } from '../components/AdminFinanceManager';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import {
@@ -89,6 +92,7 @@ type AdminTab =
   | 'events'
   | 'prayers'
   | 'testimonies'
+  | 'finance'
   | 'admins';
 
 export const AdminDashboard: React.FC = () => {
@@ -110,6 +114,7 @@ export const AdminDashboard: React.FC = () => {
     authReady,
     currentUser,
     isAdmin,
+    hasFinanceAccess,
     isBootstrapAdmin,
     recheckAdminSession,
     saveSiteContent,
@@ -132,6 +137,7 @@ export const AdminDashboard: React.FC = () => {
     updateTestimony,
     deleteTestimony,
     addAdminUser,
+    updateAdminPermissions,
     removeAdminUser,
     initializeMinistryDefaults,
   } = useChurchStore();
@@ -163,14 +169,22 @@ export const AdminDashboard: React.FC = () => {
   const [editingTestimony, setEditingTestimony] = useState<Testimony | null>(null);
   // Prayer filter
   const [prayerFilter, setPrayerFilter] = useState<'all' | PrayerRequestStatus>('all');
-  // Add admin form
+  // Add admin / treasurer form
   const [newAdminUid, setNewAdminUid] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminRole, setNewAdminRole] = useState<AdminRole>('admin');
+  const [newAdminFinanceAccess, setNewAdminFinanceAccess] = useState(false);
 
   useEffect(() => {
     setContentDraft(siteContent);
   }, [siteContent]);
+
+  useEffect(() => {
+    if (!isAdmin && hasFinanceAccess) {
+      setActiveTab('finance');
+    }
+  }, [isAdmin, hasFinanceAccess]);
 
   if (!authReady) {
     return (
@@ -207,7 +221,7 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  if (!isAdmin) {
+  if (!isAdmin && !hasFinanceAccess) {
     return (
       <div className="max-w-lg mx-auto px-4 py-20">
         <div className="sacred-surface rounded-3xl p-8 sm:p-10 text-center space-y-5">
@@ -270,28 +284,33 @@ export const AdminDashboard: React.FC = () => {
   const pendingPrayersCount = prayerRequests.filter((p) => p.status === 'pending').length;
   const pendingTestimoniesCount = allTestimonies.filter((item) => item.status === 'pending').length;
 
-  const tabs: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: 'overview', label: t('admin.tabOverview'), icon: <LayoutDashboard size={16} /> },
-    { id: 'content', label: t('admin.tabContent'), icon: <FileEdit size={16} /> },
-    { id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> },
-    { id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> },
-    { id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> },
-    { id: 'sermons', label: t('admin.tabSermons'), icon: <BookOpen size={16} /> },
-    { id: 'library', label: t('admin.tabLibrary'), icon: <BookMarked size={16} /> },
-    { id: 'events', label: t('admin.tabEvents'), icon: <Megaphone size={16} /> },
-    {
-      id: 'prayers',
-      label: t('admin.tabPrayers'),
-      icon: <HeartHandshake size={16} />,
-      badge: pendingPrayersCount,
-    },
-    {
-      id: 'testimonies',
-      label: t('admin.tabTestimonies'),
-      icon: <MessageSquareQuote size={16} />,
-      badge: pendingTestimoniesCount,
-    },
-  ];
+  const tabs: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = isAdmin
+    ? [
+        { id: 'overview', label: t('admin.tabOverview'), icon: <LayoutDashboard size={16} /> },
+        { id: 'content', label: t('admin.tabContent'), icon: <FileEdit size={16} /> },
+        { id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> },
+        { id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> },
+        { id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> },
+        { id: 'sermons', label: t('admin.tabSermons'), icon: <BookOpen size={16} /> },
+        { id: 'library', label: t('admin.tabLibrary'), icon: <BookMarked size={16} /> },
+        { id: 'events', label: t('admin.tabEvents'), icon: <Megaphone size={16} /> },
+        {
+          id: 'prayers',
+          label: t('admin.tabPrayers'),
+          icon: <HeartHandshake size={16} />,
+          badge: pendingPrayersCount,
+        },
+        {
+          id: 'testimonies',
+          label: t('admin.tabTestimonies'),
+          icon: <MessageSquareQuote size={16} />,
+          badge: pendingTestimoniesCount,
+        },
+      ]
+    : [];
+  if (hasFinanceAccess) {
+    tabs.push({ id: 'finance', label: t('admin.tabFinance'), icon: <Wallet size={16} /> });
+  }
   if (isBootstrapAdmin) {
     tabs.push({ id: 'admins', label: t('admin.tabAdmins'), icon: <ShieldCheck size={16} /> });
   }
@@ -361,7 +380,7 @@ export const AdminDashboard: React.FC = () => {
       </div>
 
       {/* Init Firestore Banner */}
-      {!hasFirestoreSeed && (
+      {isAdmin && !hasFirestoreSeed && (
         <div className="rounded-2xl bg-champagne-100 border border-champagne-400 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-display text-xl font-bold text-espresso-900 flex items-center gap-2">
@@ -2751,7 +2770,10 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* ADMIN MANAGEMENT (Bootstrap Super Admin Only) */}
+      {/* CHURCH FUNDS – FINANCIAL MANAGEMENT */}
+      {activeTab === 'finance' && hasFinanceAccess && <AdminFinanceManager />}
+
+      {/* ADMIN & TREASURER PERMISSIONS MANAGEMENT (Bootstrap Super Admin Only) */}
       {activeTab === 'admins' && isBootstrapAdmin && (
         <div className="space-y-6">
           <form
@@ -2769,11 +2791,17 @@ export const AdminDashboard: React.FC = () => {
                   uid: cleanUid,
                   email: cleanEmail,
                   displayName: newAdminName,
-                  role: 'admin',
+                  role: newAdminRole,
+                  financeAccess:
+                    newAdminRole === 'super_admin' ||
+                    newAdminRole === 'treasurer' ||
+                    newAdminFinanceAccess,
                 });
                 setNewAdminUid('');
                 setNewAdminEmail('');
                 setNewAdminName('');
+                setNewAdminRole('admin');
+                setNewAdminFinanceAccess(false);
                 toast.success(t('admin.savedSuccess'));
               } catch {
                 // Handled via handleFirestoreError
@@ -2789,7 +2817,7 @@ export const AdminDashboard: React.FC = () => {
               </h2>
               <p className="text-xs text-espresso-600 mt-1">{t('admin.addAdminHint')}</p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <input
                 required
                 placeholder="Firebase UID"
@@ -2811,46 +2839,144 @@ export const AdminDashboard: React.FC = () => {
                 onChange={(e) => setNewAdminName(e.target.value)}
                 className={inputClass}
               />
+              <select
+                value={newAdminRole}
+                onChange={(e) => {
+                  const nextRole = e.target.value as AdminRole;
+                  setNewAdminRole(nextRole);
+                  if (nextRole === 'super_admin' || nextRole === 'treasurer') {
+                    setNewAdminFinanceAccess(true);
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="admin">{t('admin.roleAdmin')}</option>
+                <option value="treasurer">{t('admin.roleTreasurer')}</option>
+                <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+              </select>
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
-            >
-              {t('common.add')}
-            </button>
+
+            {newAdminRole === 'admin' && (
+              <label className="inline-flex items-center gap-2.5 text-sm text-espresso-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newAdminFinanceAccess}
+                  onChange={(e) => setNewAdminFinanceAccess(e.target.checked)}
+                  className="h-4 w-4 accent-espresso-900"
+                />
+                <span>{t('admin.financeAccessLabel')}</span>
+              </label>
+            )}
+
+            <div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+              >
+                {t('common.add')}
+              </button>
+            </div>
           </form>
 
           <div className="space-y-3">
-            {adminUsers.map((adm) => (
-              <div
-                key={adm.uid}
-                className="sacred-surface rounded-2xl p-5 flex items-center justify-between gap-4"
-              >
-                <div>
-                  <p className="font-semibold text-sm text-espresso-900">{adm.email}</p>
-                  <p className="text-xs text-espresso-500 font-mono-tabular">UID: {adm.uid}</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={busyActionId === `del_adm_${adm.uid}`}
-                  onClick={async () => {
-                    setBusyActionId(`del_adm_${adm.uid}`);
-                    try {
-                      await removeAdminUser(adm.uid);
-                      toast.success(t('admin.deletedSuccess'));
-                    } catch {
-                      // Handled via handleFirestoreError
-                    } finally {
-                      setBusyActionId(null);
-                    }
-                  }}
-                  className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+            {adminUsers.map((adm) => {
+              const effectiveFinance =
+                adm.role === 'super_admin' ||
+                adm.role === 'treasurer' ||
+                Boolean(adm.financeAccess);
+              return (
+                <div
+                  key={adm.uid}
+                  className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
+                  <div>
+                    <p className="font-semibold text-sm text-espresso-900">
+                      {adm.email}
+                      {adm.displayName ? ` · ${adm.displayName}` : ''}
+                    </p>
+                    <p className="text-xs text-espresso-500 font-mono-tabular">UID: {adm.uid}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select
+                      value={adm.role}
+                      disabled={busyActionId === `perm_adm_${adm.uid}`}
+                      onChange={async (e) => {
+                        const nextRole = e.target.value as AdminRole;
+                        setBusyActionId(`perm_adm_${adm.uid}`);
+                        try {
+                          await updateAdminPermissions(adm.uid, {
+                            role: nextRole,
+                            financeAccess:
+                              nextRole === 'super_admin' ||
+                              nextRole === 'treasurer' ||
+                              Boolean(adm.financeAccess),
+                          });
+                          toast.success(t('admin.savedSuccess'));
+                        } catch {
+                          // Handled by store
+                        } finally {
+                          setBusyActionId(null);
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl border border-ivory-200 bg-ivory-50 text-xs font-semibold text-espresso-900"
+                    >
+                      <option value="admin">{t('admin.roleAdmin')}</option>
+                      <option value="treasurer">{t('admin.roleTreasurer')}</option>
+                      <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+                    </select>
+
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-espresso-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={effectiveFinance}
+                        disabled={
+                          busyActionId === `perm_adm_${adm.uid}` ||
+                          adm.role === 'super_admin' ||
+                          adm.role === 'treasurer'
+                        }
+                        onChange={async (e) => {
+                          setBusyActionId(`perm_adm_${adm.uid}`);
+                          try {
+                            await updateAdminPermissions(adm.uid, {
+                              role: adm.role,
+                              financeAccess: e.target.checked,
+                            });
+                            toast.success(t('admin.savedSuccess'));
+                          } catch {
+                            // Handled by store
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        className="h-4 w-4 accent-espresso-900"
+                      />
+                      <span>{t('admin.financeAccessLabel')}</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={busyActionId === `del_adm_${adm.uid}`}
+                      onClick={async () => {
+                        setBusyActionId(`del_adm_${adm.uid}`);
+                        try {
+                          await removeAdminUser(adm.uid);
+                          toast.success(t('admin.deletedSuccess'));
+                        } catch {
+                          // Handled via handleFirestoreError
+                        } finally {
+                          setBusyActionId(null);
+                        }
+                      }}
+                      className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

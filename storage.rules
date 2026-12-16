@@ -17,7 +17,23 @@ service firebase.storage {
     function isAdmin() {
       return isSignedIn() && (
         isBootstrapAdmin() ||
-        firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid))
+        (
+          firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)) &&
+          firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.role in ['admin', 'super_admin']
+        )
+      );
+    }
+
+    function isFinanceManager() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        (
+          firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)) &&
+          (
+            firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.role in ['super_admin', 'treasurer'] ||
+            firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.financeAccess == true
+          )
+        )
       );
     }
 
@@ -51,6 +67,21 @@ service firebase.storage {
           request.resource == null || (
             request.resource.size <= 20 * 1024 * 1024 &&
             request.resource.contentType == 'application/pdf'
+          )
+        );
+    }
+
+    // Private financial supporting receipts & documents (Financial managers ONLY)
+    match /finance/receipts/{fileName} {
+      allow read: if isFinanceManager();
+      allow write: if isFinanceManager()
+        && (
+          request.resource == null || (
+            request.resource.size <= 15 * 1024 * 1024 &&
+            (
+              request.resource.contentType == 'application/pdf' ||
+              request.resource.contentType.matches('image/(jpeg|png|webp)')
+            )
           )
         );
     }

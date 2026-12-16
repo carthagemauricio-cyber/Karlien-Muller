@@ -15,7 +15,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => {
   const { t, i18n } = useTranslation();
-  const { siteContent, isAdmin } = useChurchStore();
+  const { siteContent, isAdmin, hasFinanceAccess, publicFinanceSummary } = useChurchStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -46,6 +46,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
     { id: 'events', label: t('nav.events') },
     { id: 'testimonies', label: t('nav.testimonies') },
     { id: 'prayer', label: t('nav.prayer') },
+    ...(publicFinanceSummary?.isPublished || hasFinanceAccess
+      ? [{ id: 'transparency' as PublicSection, label: t('nav.transparency') }]
+      : []),
     { id: 'contact', label: t('nav.contact') },
   ];
 
@@ -146,7 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 >
                   <ShieldCheck size={15} className="text-champagne-600" />
                   <span>{t('nav.admin')}</span>
-                  {isAdmin && (
+                  {(isAdmin || hasFinanceAccess) && (
                     <span className="ml-auto text-xs font-semibold text-champagne-700">
                       {t('common.active')}
                     </span>

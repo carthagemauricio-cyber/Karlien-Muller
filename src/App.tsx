@@ -15,6 +15,7 @@ import { PrayerRequestPage } from './pages/PrayerRequestPage';
 import { TestimoniesPage } from './pages/TestimoniesPage';
 import { EventsPage } from './pages/EventsPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { FinancialTransparencyPage } from './pages/FinancialTransparencyPage';
 import { ContactPage } from './pages/ContactPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 
@@ -25,6 +26,7 @@ const VALID_SECTIONS: PublicSection[] = [
   'services',
   'sermons',
   'library',
+  'transparency',
   'prayer',
   'testimonies',
   'events',
@@ -75,6 +77,7 @@ const AppShell: React.FC = () => {
       services: `${t('nav.services')} | ${t('brand.shortName')}`,
       sermons: `${t('nav.sermons')} | ${t('brand.shortName')}`,
       library: `${t('nav.library')} | ${t('brand.shortName')}`,
+      transparency: `${t('nav.transparency')} | ${t('brand.shortName')}`,
       prayer: `${t('nav.prayer')} | ${t('brand.shortName')}`,
       testimonies: `${t('nav.testimonies')} | ${t('brand.shortName')}`,
       events: `${t('nav.events')} | ${t('brand.shortName')}`,
@@ -122,6 +125,7 @@ const AppShell: React.FC = () => {
         )}
         {activeSection === 'sermons' && <SermonsPage />}
         {activeSection === 'library' && <LibraryPage />}
+        {activeSection === 'transparency' && <FinancialTransparencyPage />}
         {activeSection === 'prayer' && <PrayerRequestPage />}
         {activeSection === 'testimonies' && <TestimoniesPage />}
         {activeSection === 'events' && <EventsPage />}

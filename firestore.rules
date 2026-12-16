@@ -36,10 +36,30 @@ service cloud.firestore {
         );
     }
 
+    function adminDocExists() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminDocData() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
     function isAdmin() {
       return isVerifiedEmail() && (
         isBootstrapAdmin() ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        (adminDocExists() && adminDocData().role in ['admin', 'super_admin'])
+      );
+    }
+
+    function isFinanceManager() {
+      return isVerifiedEmail() && (
+        isBootstrapAdmin() ||
+        (
+          adminDocExists() && (
+            adminDocData().role in ['super_admin', 'treasurer'] ||
+            ('financeAccess' in adminDocData() && adminDocData().financeAccess == true)
+          )
+        )
       );
     }
 
@@ -262,11 +282,12 @@ service cloud.firestore {
 
     function isValidAdminUser(data) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'financeAccess', 'createdAt'])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
         && isOptionalString(data, 'displayName', 160)
-        && data.role in ['admin', 'super_admin']
+        && data.role in ['admin', 'super_admin', 'treasurer']
+        && isOptionalBool(data, 'financeAccess')
         && data.createdAt is timestamp;
     }
 
@@ -375,6 +396,144 @@ service cloud.firestore {
         && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
     }
 
+    function isValidFinanceTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'referenceCode', 'type', 'transactionDate', 'category',
+          'amountMzn', 'paymentMethod', 'description', 'status',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'referenceCode', 'type', 'transactionDate', 'category',
+          'amountMzn', 'paymentMethod', 'description', 'reason',
+          'contributorName', 'recipientSupplier', 'receiptNumber',
+          'attachmentUrl', 'attachmentStoragePath', 'attachmentFileName', 'attachmentContentType',
+          'status', 'createdByUid', 'createdByEmail', 'createdByName',
+          'updatedByUid', 'updatedByEmail', 'reversedByUid', 'reversedByEmail',
+          'reversalReason', 'reversedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40
+        && data.type in ['income', 'expense']
+        && data.transactionDate is string && data.transactionDate.size() == 10 && data.transactionDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (
+          (data.type == 'income' && data.category in ['tithe', 'offering', 'donation', 'campaign', 'missions', 'other_income']) ||
+          (data.type == 'expense' && data.category in [
+            'utilities', 'rent_maintenance', 'equipment', 'sound_instruments', 'transportation',
+            'evangelism_missions', 'pastoral_ministry', 'events_conferences', 'social_assistance',
+            'construction_renovation', 'other_expense'
+          ])
+        )
+        && (data.amountMzn is int || data.amountMzn is float) && data.amountMzn > 0 && data.amountMzn <= 1000000000
+        && data.paymentMethod in ['cash', 'mpesa', 'emola', 'bank_transfer', 'other']
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 500
+        && isOptionalString(data, 'reason', 1000)
+        && isOptionalString(data, 'contributorName', 160)
+        && isOptionalString(data, 'recipientSupplier', 160)
+        && isOptionalString(data, 'receiptNumber', 100)
+        && isOptionalString(data, 'attachmentUrl', 2000)
+        && (
+          !('attachmentUrl' in data) ||
+          data.attachmentUrl == '' ||
+          data.attachmentUrl.matches('^https?://.*') ||
+          data.attachmentUrl.matches('^firestore://finance_files/[a-zA-Z0-9_\\-]+$')
+        )
+        && isOptionalString(data, 'attachmentStoragePath', 400)
+        && isOptionalString(data, 'attachmentFileName', 240)
+        && isOptionalString(data, 'attachmentContentType', 80)
+        && data.status in ['confirmed', 'reversed']
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() >= 3 && data.createdByEmail.size() <= 180
+        && isOptionalString(data, 'createdByName', 160)
+        && isOptionalString(data, 'updatedByUid', 128)
+        && isOptionalString(data, 'updatedByEmail', 180)
+        && isOptionalString(data, 'reversedByUid', 128)
+        && isOptionalString(data, 'reversedByEmail', 180)
+        && isOptionalString(data, 'reversalReason', 500)
+        && isOptionalTimestamp(data, 'reversedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'transactionId', 'referenceCode', 'action',
+          'actorUid', 'actorEmail', 'summary', 'snapshotAmountMzn',
+          'snapshotStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'transactionId', 'referenceCode', 'action',
+          'actorUid', 'actorEmail', 'summary', 'snapshotAmountMzn',
+          'snapshotStatus', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.transactionId)
+        && data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40
+        && data.action in ['created', 'updated', 'reversed']
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 180
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 1000
+        && (data.snapshotAmountMzn is int || data.snapshotAmountMzn is float) && data.snapshotAmountMzn > 0
+        && data.snapshotStatus in ['confirmed', 'reversed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinanceFile(data) {
+      return data.keys().hasAll(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'uploadedByUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'uploadedByUid', 'createdAt'])
+        && isValidId(data.id)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        && (data.fileSizeBytes is int || data.fileSizeBytes is float) && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 15000000
+        && (data.chunkCount is int || data.chunkCount is float) && data.chunkCount >= 1 && data.chunkCount <= 80
+        && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinanceFileChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && (data.index is int || data.index is float) && data.index >= 0 && data.index < 80
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
+    }
+
+    function isValidPublicFinanceSummary(data) {
+      return data.keys().hasAll([
+          'isPublished', 'showIncome', 'showExpenses', 'showBalance',
+          'showTithesOfferings', 'showMonthlyCharts',
+          'totalIncomeMzn', 'totalExpensesMzn', 'currentBalanceMzn',
+          'totalTithesMzn', 'totalOfferingsMzn', 'totalDonationsAndOtherMzn',
+          'monthlySeries', 'yearlySeries', 'updatedByEmail', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'isPublished', 'showIncome', 'showExpenses', 'showBalance',
+          'showTithesOfferings', 'showMonthlyCharts',
+          'transparencyNotePt', 'transparencyNoteEn',
+          'totalIncomeMzn', 'totalExpensesMzn', 'currentBalanceMzn',
+          'totalTithesMzn', 'totalOfferingsMzn', 'totalDonationsAndOtherMzn',
+          'monthlySeries', 'yearlySeries', 'updatedByEmail', 'updatedAt'
+        ])
+        && data.isPublished is bool
+        && data.showIncome is bool
+        && data.showExpenses is bool
+        && data.showBalance is bool
+        && data.showTithesOfferings is bool
+        && data.showMonthlyCharts is bool
+        && isOptionalString(data, 'transparencyNotePt', 1200)
+        && isOptionalString(data, 'transparencyNoteEn', 1200)
+        && (data.totalIncomeMzn is int || data.totalIncomeMzn is float) && data.totalIncomeMzn >= 0
+        && (data.totalExpensesMzn is int || data.totalExpensesMzn is float) && data.totalExpensesMzn >= 0
+        && (data.currentBalanceMzn is int || data.currentBalanceMzn is float)
+        && (data.totalTithesMzn is int || data.totalTithesMzn is float) && data.totalTithesMzn >= 0
+        && (data.totalOfferingsMzn is int || data.totalOfferingsMzn is float) && data.totalOfferingsMzn >= 0
+        && (data.totalDonationsAndOtherMzn is int || data.totalDonationsAndOtherMzn is float) && data.totalDonationsAndOtherMzn >= 0
+        && data.monthlySeries is list && data.monthlySeries.size() <= 36
+        && (data.monthlySeries.size() == 0 || data.monthlySeries[0] is map)
+        && data.yearlySeries is list && data.yearlySeries.size() <= 15
+        && (data.yearlySeries.size() == 0 || data.yearlySeries[0] is map)
+        && data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 180
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Connection check doc (safe single doc read)
@@ -478,7 +637,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(testimonyId);
     }
 
-    // Admin Users Registry (Bootstrapped super admin manages admins; existing admins can read their own entry)
+    // Admin Users Registry (Bootstrapped super admin manages admins and financial permissions)
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isBootstrapAdmin() || (isVerifiedEmail() && request.auth.uid == uid));
       allow list: if isBootstrapAdmin();
@@ -552,6 +711,108 @@ service cloud.firestore {
         allow update: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && exists(/databases/$(database)/documents/media_assets/$(assetId)) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
         allow delete: if isAdmin() && isValidId(assetId) && isValidId(chunkId);
       }
+    }
+
+    // Private Church Financial Transactions (Financial Managers ONLY; reversal-only, never deleted)
+    match /finance_transactions/{txId} {
+      allow get: if isValidId(txId) && isFinanceManager();
+      allow list: if isFinanceManager();
+      allow create: if isFinanceManager()
+        && isValidId(txId)
+        && isValidFinanceTransaction(incoming())
+        && incoming().id == txId
+        && incoming().status == 'confirmed'
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !('reversedAt' in incoming())
+        && !('reversedByUid' in incoming());
+      allow update: if isFinanceManager()
+        && isValidId(txId)
+        && isValidFinanceTransaction(incoming())
+        && existing().status == 'confirmed'
+        && incoming().id == existing().id
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().type == existing().type
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByEmail == existing().createdByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().updatedByUid == request.auth.uid
+        && (
+          (
+            incoming().status == 'confirmed'
+            && !('reversedAt' in incoming())
+            && !('reversedByUid' in incoming())
+          ) || (
+            incoming().status == 'reversed'
+            && incoming().reversedByUid == request.auth.uid
+            && incoming().reversedAt == request.time
+            && 'reversalReason' in incoming()
+            && incoming().reversalReason is string
+            && incoming().reversalReason.size() >= 3
+          )
+        );
+      allow delete: if false;
+
+      // Append-only Immutable Audit Log (Master Gate + Atomicity with parent txId)
+      match /audit_logs/{logId} {
+        allow get: if isValidId(txId) && isValidId(logId) && isFinanceManager();
+        allow list: if isFinanceManager();
+        allow create: if isFinanceManager()
+          && isValidId(txId)
+          && isValidId(logId)
+          && isValidFinanceAuditLog(incoming())
+          && incoming().id == logId
+          && incoming().transactionId == txId
+          && incoming().actorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/finance_transactions/$(txId));
+        allow update, delete: if false;
+      }
+    }
+
+    // Private Supporting Financial Receipts/Documents (Financial Managers ONLY)
+    match /finance_files/{fileId} {
+      allow get: if isValidId(fileId) && isFinanceManager();
+      allow list: if isFinanceManager();
+      allow create: if isFinanceManager()
+        && isValidId(fileId)
+        && isValidFinanceFile(incoming())
+        && incoming().id == fileId
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isFinanceManager() && isValidId(fileId);
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) && isValidId(chunkId) && isFinanceManager();
+        allow list: if isFinanceManager();
+        allow create: if isFinanceManager()
+          && isValidId(fileId)
+          && isValidId(chunkId)
+          && exists(/databases/$(database)/documents/finance_files/$(fileId))
+          && isValidFinanceFileChunk(incoming());
+        allow update: if false;
+        allow delete: if isFinanceManager() && isValidId(fileId) && isValidId(chunkId);
+      }
+    }
+
+    // Aggregated Non-PII Member Financial Transparency Summary (Singleton 'summary')
+    match /finance_public/{docId} {
+      allow get: if isValidId(docId) && ((resource != null && existing().isPublished == true) || isFinanceManager());
+      allow list: if isFinanceManager();
+      allow create: if isFinanceManager()
+        && isValidId(docId)
+        && docId == 'summary'
+        && isValidPublicFinanceSummary(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isFinanceManager()
+        && isValidId(docId)
+        && docId == 'summary'
+        && isValidPublicFinanceSummary(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

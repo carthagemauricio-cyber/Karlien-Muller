@@ -8,6 +8,7 @@ export type PublicSection =
   | 'testimonies'
   | 'events'
   | 'library'
+  | 'transparency'
   | 'contact'
   | 'admin';
 
@@ -171,11 +172,14 @@ export interface Testimony {
   createdAt?: string;
 }
 
+export type AdminRole = 'admin' | 'super_admin' | 'treasurer';
+
 export interface AdminUserRecord {
   uid: string;
   email: string;
   displayName?: string;
-  role: 'admin' | 'super_admin';
+  role: AdminRole;
+  financeAccess?: boolean;
   createdAt?: string;
 }
 
@@ -239,5 +243,120 @@ export interface MediaAsset {
   isPublished: boolean;
   publishedAt?: string;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FinanceTransactionType = 'income' | 'expense';
+
+export type IncomeCategory =
+  | 'tithe'
+  | 'offering'
+  | 'donation'
+  | 'campaign'
+  | 'missions'
+  | 'other_income';
+
+export type ExpenseCategory =
+  | 'utilities'
+  | 'rent_maintenance'
+  | 'equipment'
+  | 'sound_instruments'
+  | 'transportation'
+  | 'evangelism_missions'
+  | 'pastoral_ministry'
+  | 'events_conferences'
+  | 'social_assistance'
+  | 'construction_renovation'
+  | 'other_expense';
+
+export type FinanceCategory = IncomeCategory | ExpenseCategory;
+
+export type PaymentMethod = 'cash' | 'mpesa' | 'emola' | 'bank_transfer' | 'other';
+
+export type FinanceTransactionStatus = 'confirmed' | 'reversed';
+
+export interface FinanceTransaction {
+  id: string;
+  referenceCode: string;
+  type: FinanceTransactionType;
+  transactionDate: string; // YYYY-MM-DD
+  category: FinanceCategory;
+  amountMzn: number;
+  paymentMethod: PaymentMethod;
+  description: string;
+  reason?: string;
+  contributorName?: string;
+  recipientSupplier?: string;
+  receiptNumber?: string;
+  attachmentUrl?: string;
+  attachmentStoragePath?: string;
+  attachmentFileName?: string;
+  attachmentContentType?: string;
+  status: FinanceTransactionStatus;
+  createdByUid: string;
+  createdByEmail: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByEmail?: string;
+  reversedByUid?: string;
+  reversedByEmail?: string;
+  reversalReason?: string;
+  reversedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FinanceAuditAction = 'created' | 'updated' | 'reversed';
+
+export interface FinanceAuditLog {
+  id: string;
+  transactionId: string;
+  referenceCode: string;
+  action: FinanceAuditAction;
+  actorUid: string;
+  actorEmail: string;
+  summary: string;
+  snapshotAmountMzn: number;
+  snapshotStatus: FinanceTransactionStatus;
+  createdAt?: string;
+}
+
+export interface FinanceMonthlyAggregate {
+  monthKey: string; // YYYY-MM
+  incomeMzn: number;
+  expensesMzn: number;
+  tithesMzn: number;
+  offeringsMzn: number;
+  netBalanceMzn: number;
+}
+
+export interface FinanceYearlyAggregate {
+  year: string; // YYYY
+  incomeMzn: number;
+  expensesMzn: number;
+  netBalanceMzn: number;
+}
+
+export interface FinanceTransparencySettings {
+  isPublished: boolean;
+  showIncome: boolean;
+  showExpenses: boolean;
+  showBalance: boolean;
+  showTithesOfferings: boolean;
+  showMonthlyCharts: boolean;
+  transparencyNotePt?: string;
+  transparencyNoteEn?: string;
+}
+
+export interface PublicFinanceSummary extends FinanceTransparencySettings {
+  totalIncomeMzn: number;
+  totalExpensesMzn: number;
+  currentBalanceMzn: number;
+  totalTithesMzn: number;
+  totalOfferingsMzn: number;
+  totalDonationsAndOtherMzn: number;
+  monthlySeries: FinanceMonthlyAggregate[];
+  yearlySeries: FinanceYearlyAggregate[];
+  updatedByEmail?: string;
   updatedAt?: string;
 }

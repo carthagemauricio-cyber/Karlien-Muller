@@ -192,13 +192,14 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Authorized ministry administrator.",
+      "description": "Authorized ministry administrator or financial treasurer.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "maxLength": 180 },
         "displayName": { "type": "string", "maxLength": 160 },
-        "role": { "type": "string", "enum": ["admin", "super_admin"] },
+        "role": { "type": "string", "enum": ["admin", "super_admin", "treasurer"] },
+        "financeAccess": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "role", "createdAt"]
@@ -302,6 +303,119 @@
         "data": { "type": "string", "maxLength": 600000 }
       },
       "required": ["index", "data"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Private church income or expense ledger entry in MZN with reversal support (never permanently deleted once confirmed).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "transactionDate": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "tithe", "offering", "donation", "campaign", "missions", "other_income",
+            "utilities", "rent_maintenance", "equipment", "sound_instruments", "transportation",
+            "evangelism_missions", "pastoral_ministry", "events_conferences", "social_assistance",
+            "construction_renovation", "other_expense"
+          ]
+        },
+        "amountMzn": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "mpesa", "emola", "bank_transfer", "other"] },
+        "description": { "type": "string", "maxLength": 500 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "contributorName": { "type": "string", "maxLength": 160 },
+        "recipientSupplier": { "type": "string", "maxLength": 160 },
+        "receiptNumber": { "type": "string", "maxLength": 100 },
+        "attachmentUrl": { "type": "string", "maxLength": 2000 },
+        "attachmentStoragePath": { "type": "string", "maxLength": 400 },
+        "attachmentFileName": { "type": "string", "maxLength": 240 },
+        "attachmentContentType": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["confirmed", "reversed"] },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 180 },
+        "createdByName": { "type": "string", "maxLength": 160 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 180 },
+        "reversedByUid": { "type": "string", "maxLength": 128 },
+        "reversedByEmail": { "type": "string", "maxLength": 180 },
+        "reversalReason": { "type": "string", "maxLength": 500 },
+        "reversedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "type", "transactionDate", "category", "amountMzn", "paymentMethod", "description", "status", "createdByUid", "createdByEmail", "createdAt", "updatedAt"]
+    },
+    "FinanceAuditLog": {
+      "title": "FinanceAuditLog",
+      "description": "Append-only immutable audit history record for each financial transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "referenceCode": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "enum": ["created", "updated", "reversed"] },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "snapshotAmountMzn": { "type": "number" },
+        "snapshotStatus": { "type": "string", "enum": ["confirmed", "reversed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "transactionId", "referenceCode", "action", "actorUid", "actorEmail", "summary", "snapshotAmountMzn", "snapshotStatus", "createdAt"]
+    },
+    "FinanceFile": {
+      "title": "FinanceFile",
+      "description": "Private metadata header for supporting expense receipt or document stored in Firestore when bucket storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 240 },
+        "contentType": { "type": "string", "enum": ["application/pdf", "image/jpeg", "image/png", "image/webp"] },
+        "fileSizeBytes": { "type": "number" },
+        "chunkCount": { "type": "number" },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fileName", "contentType", "fileSizeBytes", "chunkCount", "uploadedByUid", "createdAt"]
+    },
+    "FinanceFileChunk": {
+      "title": "FinanceFileChunk",
+      "description": "Private ordered base64 chunk of a supporting receipt document.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "number" },
+        "data": { "type": "string", "maxLength": 600000 }
+      },
+      "required": ["index", "data"]
+    },
+    "PublicFinanceSummary": {
+      "title": "PublicFinanceSummary",
+      "description": "Privacy-safe aggregated financial summary approved by church administration for member transparency.",
+      "type": "object",
+      "properties": {
+        "isPublished": { "type": "boolean" },
+        "showIncome": { "type": "boolean" },
+        "showExpenses": { "type": "boolean" },
+        "showBalance": { "type": "boolean" },
+        "showTithesOfferings": { "type": "boolean" },
+        "showMonthlyCharts": { "type": "boolean" },
+        "transparencyNotePt": { "type": "string", "maxLength": 1200 },
+        "transparencyNoteEn": { "type": "string", "maxLength": 1200 },
+        "totalIncomeMzn": { "type": "number" },
+        "totalExpensesMzn": { "type": "number" },
+        "currentBalanceMzn": { "type": "number" },
+        "totalTithesMzn": { "type": "number" },
+        "totalOfferingsMzn": { "type": "number" },
+        "totalDonationsAndOtherMzn": { "type": "number" },
+        "monthlySeries": { "type": "array" },
+        "yearlySeries": { "type": "array" },
+        "updatedByEmail": { "type": "string", "maxLength": 180 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["isPublished", "showIncome", "showExpenses", "showBalance", "showTithesOfferings", "showMonthlyCharts", "totalIncomeMzn", "totalExpensesMzn", "currentBalanceMzn", "totalTithesMzn", "totalOfferingsMzn", "totalDonationsAndOtherMzn", "monthlySeries", "yearlySeries", "updatedByEmail", "updatedAt"]
     }
   },
   "firestore": {
@@ -339,7 +453,7 @@
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Authorized admin records."
+      "description": "Authorized admin and financial manager records."
     },
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/DigitalBook" },
@@ -360,6 +474,26 @@
     "/media_assets/{assetId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/MediaAssetChunk" },
       "description": "Original image file binary chunks readable when parent MediaAsset is published or by admins."
+    },
+    "/finance_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Private church income and expense ledger (financial managers only; reversal-only, no delete)."
+    },
+    "/finance_transactions/{txId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FinanceAuditLog" },
+      "description": "Append-only immutable audit log for financial transactions (financial managers only)."
+    },
+    "/finance_files/{fileId}": {
+      "schema": { "$ref": "#/entities/FinanceFile" },
+      "description": "Private receipt/document header metadata (financial managers only)."
+    },
+    "/finance_files/{fileId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/FinanceFileChunk" },
+      "description": "Private receipt/document chunks (financial managers only)."
+    },
+    "/finance_public/{docId}": {
+      "schema": { "$ref": "#/entities/PublicFinanceSummary" },
+      "description": "Aggregated non-PII financial transparency summary readable when isPublished == true or by financial managers."
     }
   }
 }

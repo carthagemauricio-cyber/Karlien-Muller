@@ -42,17 +42,33 @@ import {
 import { extractFirestoreMediaAssetId } from './lib/imageUtils';
 import { resolveEnglishFromPortuguese } from './lib/autoTranslate';
 import {
+  buildPublicFinanceSummaryPayload,
+  DEFAULT_TRANSPARENCY_SETTINGS,
+  formatMzn,
+  generateReferenceCode,
+  getFinanceCategoryLabel,
+  roundMzn,
+} from './lib/financeUtils';
+import {
+  AdminRole,
   AdminUserRecord,
   Announcement,
   ChurchEvent,
   ChurchSchedule,
   DigitalBook,
+  FinanceAuditLog,
+  FinanceCategory,
+  FinanceTransaction,
+  FinanceTransactionType,
+  FinanceTransparencySettings,
   MediaAsset,
   MediaAssetSection,
   MediaAssetStatus,
   Ministry,
+  PaymentMethod,
   PrayerRequest,
   PrayerRequestStatus,
+  PublicFinanceSummary,
   Sermon,
   SiteContent,
   Testimony,
@@ -80,11 +96,15 @@ interface ChurchContextValue {
   adminUsers: AdminUserRecord[];
   books: DigitalBook[];
   mediaAssets: MediaAsset[];
+  financeTransactions: FinanceTransaction[];
+  publicFinanceSummary: PublicFinanceSummary | null;
   loadingPublic: boolean;
   hasFirestoreSeed: boolean;
   authReady: boolean;
   currentUser: User | null;
   isAdmin: boolean;
+  hasFinanceAccess: boolean;
+  adminRole: AdminRole | null;
   isBootstrapAdmin: boolean;
   recheckAdminSession: () => Promise<boolean>;
   refreshPublicData: () => Promise<void>;
@@ -153,10 +173,52 @@ interface ChurchContextValue {
     uid: string;
     email: string;
     displayName?: string;
-    role: 'admin' | 'super_admin';
+    role: AdminRole;
+    financeAccess?: boolean;
   }) => Promise<void>;
+  updateAdminPermissions: (
+    uid: string,
+    updates: { role: AdminRole; financeAccess: boolean }
+  ) => Promise<void>;
   removeAdminUser: (uid: string) => Promise<void>;
   initializeMinistryDefaults: () => Promise<void>;
+  createFinanceTransaction: (payload: {
+    type: FinanceTransactionType;
+    transactionDate: string;
+    category: FinanceCategory;
+    amountMzn: number;
+    paymentMethod: PaymentMethod;
+    description: string;
+    reason?: string;
+    contributorName?: string;
+    recipientSupplier?: string;
+    receiptNumber?: string;
+    attachmentUrl?: string;
+    attachmentStoragePath?: string;
+    attachmentFileName?: string;
+    attachmentContentType?: string;
+  }) => Promise<FinanceTransaction>;
+  updateFinanceTransaction: (
+    txId: string,
+    updates: {
+      transactionDate: string;
+      category: FinanceCategory;
+      amountMzn: number;
+      paymentMethod: PaymentMethod;
+      description: string;
+      reason?: string;
+      contributorName?: string;
+      recipientSupplier?: string;
+      receiptNumber?: string;
+      attachmentUrl?: string;
+      attachmentStoragePath?: string;
+      attachmentFileName?: string;
+      attachmentContentType?: string;
+    }
+  ) => Promise<void>;
+  reverseFinanceTransaction: (txId: string, reason: string) => Promise<void>;
+  fetchTransactionAuditLogs: (txId: string) => Promise<FinanceAuditLog[]>;
+  saveFinanceTransparencySettings: (settings: FinanceTransparencySettings) => Promise<void>;
 }
 
 const ChurchContext = createContext<ChurchContextValue | null>(null);
@@ -290,12 +352,18 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [books, setBooks] = useState<DigitalBook[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
+  const [financeTransactions, setFinanceTransactions] = useState<FinanceTransaction[]>([]);
+  const [publicFinanceSummary, setPublicFinanceSummary] = useState<PublicFinanceSummary | null>(
+    null
+  );
 
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [hasFirestoreSeed, setHasFirestoreSeed] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isListedAdmin, setIsListedAdmin] = useState(false);
+  const [isListedFinanceUser, setIsListedFinanceUser] = useState(false);
+  const [adminRole, setAdminRole] = useState<AdminRole | null>(null);
 
   const isBootstrapAdmin = Boolean(
     currentUser &&
@@ -304,6 +372,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const isAdmin = Boolean(isBootstrapAdmin || isListedAdmin);
+  const hasFinanceAccess = Boolean(isBootstrapAdmin || isListedFinanceUser);
 
   const authCheckSeqRef = React.useRef(0);
 
@@ -314,6 +383,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (authCheckSeqRef.current === seq) {
         setCurrentUser(null);
         setIsListedAdmin(false);
+        setIsListedFinanceUser(false);
+        setAdminRole(null);
         setAuthReady(true);
       }
       return false;
@@ -326,6 +397,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (!activeUser.emailVerified) {
       setIsListedAdmin(false);
+      setIsListedFinanceUser(false);
+      setAdminRole(null);
       setAuthReady(true);
       return false;
     }
@@ -335,6 +408,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     if (isOwner) {
       setIsListedAdmin(true);
+      setIsListedFinanceUser(true);
+      setAdminRole('super_admin');
       setAuthReady(true);
       try {
         const ownerDocRef = doc(db, 'admins', activeUser.uid);
@@ -350,6 +425,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   ? activeUser.displayName.trim().slice(0, 160)
                   : undefined,
                 role: 'super_admin',
+                financeAccess: true,
                 createdAt: serverTimestamp(),
               })
             )
@@ -366,13 +442,30 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         getDoc(doc(db, 'admins', activeUser.uid))
       );
       if (authCheckSeqRef.current !== seq) return false;
-      const listed = adminSnap.exists();
-      setIsListedAdmin(listed);
+      if (!adminSnap.exists()) {
+        setIsListedAdmin(false);
+        setIsListedFinanceUser(false);
+        setAdminRole(null);
+        setAuthReady(true);
+        return false;
+      }
+      const record = adminSnap.data() as Partial<AdminUserRecord>;
+      const role: AdminRole =
+        record.role === 'super_admin' || record.role === 'treasurer' ? record.role : 'admin';
+      const contentAdmin = role === 'admin' || role === 'super_admin';
+      const financeAdmin =
+        role === 'super_admin' || role === 'treasurer' || Boolean(record.financeAccess);
+
+      setIsListedAdmin(contentAdmin);
+      setIsListedFinanceUser(financeAdmin);
+      setAdminRole(role);
       setAuthReady(true);
-      return listed;
+      return contentAdmin || financeAdmin;
     } catch {
       if (authCheckSeqRef.current === seq) {
         setIsListedAdmin(false);
+        setIsListedFinanceUser(false);
+        setAdminRole(null);
         setAuthReady(true);
       }
       return false;
@@ -680,6 +773,90 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     return () => unsubscribe();
   }, [authReady, isAdmin]);
+
+  // Real-time listener for aggregated public financial transparency summary
+  useEffect(() => {
+    if (!authReady) return;
+
+    const summaryRef = doc(db, 'finance_public', 'summary');
+    const unsubscribe = onSnapshot(
+      summaryRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setPublicFinanceSummary(null);
+          return;
+        }
+        const raw = snap.data() as Record<string, unknown>;
+        setPublicFinanceSummary({
+          isPublished: Boolean(raw.isPublished),
+          showIncome: raw.showIncome !== false,
+          showExpenses: raw.showExpenses !== false,
+          showBalance: raw.showBalance !== false,
+          showTithesOfferings: raw.showTithesOfferings !== false,
+          showMonthlyCharts: raw.showMonthlyCharts !== false,
+          transparencyNotePt: asString(raw.transparencyNotePt),
+          transparencyNoteEn: asString(raw.transparencyNoteEn),
+          totalIncomeMzn: Number(raw.totalIncomeMzn) || 0,
+          totalExpensesMzn: Number(raw.totalExpensesMzn) || 0,
+          currentBalanceMzn: Number(raw.currentBalanceMzn) || 0,
+          totalTithesMzn: Number(raw.totalTithesMzn) || 0,
+          totalOfferingsMzn: Number(raw.totalOfferingsMzn) || 0,
+          totalDonationsAndOtherMzn: Number(raw.totalDonationsAndOtherMzn) || 0,
+          monthlySeries: Array.isArray(raw.monthlySeries) ? raw.monthlySeries : [],
+          yearlySeries: Array.isArray(raw.yearlySeries) ? raw.yearlySeries : [],
+          updatedByEmail: asString(raw.updatedByEmail),
+          updatedAt: timestampToIso(raw.updatedAt),
+        });
+      },
+      () => {
+        // When hidden (isPublished == false), non-finance users are denied by Firestore rules
+        setPublicFinanceSummary(null);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authReady, hasFinanceAccess]);
+
+  // Real-time listener for private church financial ledger (strictly gated on finance authorization)
+  useEffect(() => {
+    if (!authReady || !hasFinanceAccess) {
+      setFinanceTransactions([]);
+      return;
+    }
+
+    const txQuery = query(collection(db, 'finance_transactions'), limit(500));
+    const unsubscribe = onSnapshot(
+      txQuery,
+      (snapshot) => {
+        const list: FinanceTransaction[] = snapshot.docs
+          .map((d) => {
+            const raw = d.data() as Record<string, unknown>;
+            return {
+              ...(raw as unknown as FinanceTransaction),
+              id: asString(raw.id, d.id),
+              amountMzn: Number(raw.amountMzn) || 0,
+              status: raw.status === 'reversed' ? ('reversed' as const) : ('confirmed' as const),
+              createdAt: timestampToIso(raw.createdAt),
+              updatedAt: timestampToIso(raw.updatedAt),
+              reversedAt: timestampToIso(raw.reversedAt),
+            };
+          })
+          .sort((a, b) => {
+            const dateCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
+            if (dateCmp !== 0) return dateCmp;
+            return (b.createdAt || '').localeCompare(a.createdAt || '');
+          });
+        setFinanceTransactions(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'finance_transactions', {
+          rethrow: false,
+        });
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authReady, hasFinanceAccess]);
 
   const syncMediaAssetPublishedForUrl = async (url: string | undefined, publish: boolean) => {
     const assetId = extractFirestoreMediaAssetId(url);
@@ -1526,11 +1703,16 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     uid: string;
     email: string;
     displayName?: string;
-    role: 'admin' | 'super_admin';
+    role: AdminRole;
+    financeAccess?: boolean;
   }) => {
     const cleanUid = payload.uid.trim();
     try {
       const adminRef = doc(db, 'admins', cleanUid);
+      const grantedFinance =
+        payload.role === 'super_admin' ||
+        payload.role === 'treasurer' ||
+        Boolean(payload.financeAccess);
       await runWithFreshAuthRetry(async () => {
         const existingSnap = await getDoc(adminRef).catch(() => null);
         const existingCreatedAt = existingSnap?.exists()
@@ -1545,6 +1727,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ? payload.displayName.trim().slice(0, 160)
               : undefined,
             role: payload.role,
+            financeAccess: grantedFinance,
             createdAt: existingCreatedAt || serverTimestamp(),
           })
         );
@@ -1555,12 +1738,374 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const updateAdminPermissions = async (
+    uid: string,
+    updates: { role: AdminRole; financeAccess: boolean }
+  ) => {
+    try {
+      const target = adminUsers.find((a) => a.uid === uid);
+      if (!target) return;
+      const grantedFinance =
+        updates.role === 'super_admin' ||
+        updates.role === 'treasurer' ||
+        Boolean(updates.financeAccess);
+      await runWithFreshAuthRetry(() =>
+        updateDoc(doc(db, 'admins', uid), {
+          role: updates.role,
+          financeAccess: grantedFinance,
+        })
+      );
+      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `admins/${uid}`);
+    }
+  };
+
   const removeAdminUser = async (uid: string) => {
     try {
       await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'admins', uid)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
+    }
+  };
+
+  const syncPublicFinanceSummary = async (
+    nextTransactions: FinanceTransaction[],
+    nextSettings?: FinanceTransparencySettings
+  ) => {
+    const activeSettings: FinanceTransparencySettings = nextSettings ?? {
+      isPublished: publicFinanceSummary?.isPublished ?? DEFAULT_TRANSPARENCY_SETTINGS.isPublished,
+      showIncome: publicFinanceSummary?.showIncome ?? DEFAULT_TRANSPARENCY_SETTINGS.showIncome,
+      showExpenses: publicFinanceSummary?.showExpenses ?? DEFAULT_TRANSPARENCY_SETTINGS.showExpenses,
+      showBalance: publicFinanceSummary?.showBalance ?? DEFAULT_TRANSPARENCY_SETTINGS.showBalance,
+      showTithesOfferings:
+        publicFinanceSummary?.showTithesOfferings ??
+        DEFAULT_TRANSPARENCY_SETTINGS.showTithesOfferings,
+      showMonthlyCharts:
+        publicFinanceSummary?.showMonthlyCharts ?? DEFAULT_TRANSPARENCY_SETTINGS.showMonthlyCharts,
+      transparencyNotePt: publicFinanceSummary?.transparencyNotePt ?? '',
+      transparencyNoteEn: publicFinanceSummary?.transparencyNoteEn ?? '',
+    };
+
+    const actorEmail = currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+    const summaryPayload = buildPublicFinanceSummaryPayload(
+      nextTransactions,
+      activeSettings,
+      actorEmail,
+      publicFinanceSummary || undefined
+    );
+
+    await runWithFreshAuthRetry(() =>
+      setDoc(
+        doc(db, 'finance_public', 'summary'),
+        stripUndefined({
+          ...summaryPayload,
+          updatedAt: serverTimestamp(),
+        })
+      )
+    );
+  };
+
+  const createFinanceTransaction: ChurchContextValue['createFinanceTransaction'] = async (
+    payload
+  ) => {
+    const txId = makeId('fin');
+    const logId = makeId('flog');
+    try {
+      const activeUser = await ensureFreshAdminToken(false);
+      const actorUid = activeUser?.uid || currentUser?.uid || '';
+      const actorEmail = activeUser?.email || currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+      const actorName = activeUser?.displayName?.trim() || currentUser?.displayName?.trim();
+      const amountMzn = roundMzn(payload.amountMzn);
+      if (amountMzn <= 0) {
+        throw new Error('finance/invalid-amount');
+      }
+      const referenceCode = generateReferenceCode(
+        payload.type,
+        financeTransactions,
+        payload.transactionDate
+      );
+
+      const txDocData = stripUndefined({
+        id: txId,
+        referenceCode,
+        type: payload.type,
+        transactionDate: payload.transactionDate,
+        category: payload.category,
+        amountMzn,
+        paymentMethod: payload.paymentMethod,
+        description: payload.description.trim().slice(0, 500),
+        reason: payload.reason?.trim() ? payload.reason.trim().slice(0, 1000) : undefined,
+        contributorName:
+          payload.type === 'income' && payload.contributorName?.trim()
+            ? payload.contributorName.trim().slice(0, 160)
+            : undefined,
+        recipientSupplier:
+          payload.type === 'expense' && payload.recipientSupplier?.trim()
+            ? payload.recipientSupplier.trim().slice(0, 160)
+            : undefined,
+        receiptNumber: payload.receiptNumber?.trim()
+          ? payload.receiptNumber.trim().slice(0, 100)
+          : undefined,
+        attachmentUrl: payload.attachmentUrl?.trim()
+          ? payload.attachmentUrl.trim().slice(0, 2000)
+          : undefined,
+        attachmentStoragePath: payload.attachmentStoragePath?.trim()
+          ? payload.attachmentStoragePath.trim().slice(0, 400)
+          : undefined,
+        attachmentFileName: payload.attachmentFileName?.trim()
+          ? payload.attachmentFileName.trim().slice(0, 240)
+          : undefined,
+        attachmentContentType: payload.attachmentContentType?.trim()
+          ? payload.attachmentContentType.trim().slice(0, 80)
+          : undefined,
+        status: 'confirmed',
+        createdByUid: actorUid,
+        createdByEmail: actorEmail.slice(0, 180),
+        createdByName: actorName ? actorName.slice(0, 160) : undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const auditSummary = `Registo inicial (${getFinanceCategoryLabel(payload.category, 'pt')}) · ${formatMzn(amountMzn, 'pt')}`;
+      const logDocData = {
+        id: logId,
+        transactionId: txId,
+        referenceCode,
+        action: 'created',
+        actorUid,
+        actorEmail: actorEmail.slice(0, 180),
+        summary: auditSummary.slice(0, 1000),
+        snapshotAmountMzn: amountMzn,
+        snapshotStatus: 'confirmed',
+        createdAt: serverTimestamp(),
+      };
+
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'finance_transactions', txId), txDocData);
+        batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
+        await batch.commit();
+      });
+
+      const createdRecord: FinanceTransaction = {
+        ...(txDocData as unknown as FinanceTransaction),
+        id: txId,
+        referenceCode,
+        amountMzn,
+        status: 'confirmed',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const nextList = [createdRecord, ...financeTransactions.filter((t) => t.id !== txId)];
+      await syncPublicFinanceSummary(nextList).catch(() => undefined);
+      return createdRecord;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `finance_transactions/${txId}`);
+      throw error;
+    }
+  };
+
+  const updateFinanceTransaction: ChurchContextValue['updateFinanceTransaction'] = async (
+    txId,
+    updates
+  ) => {
+    const existingTx = financeTransactions.find((t) => t.id === txId);
+    if (!existingTx || existingTx.status !== 'confirmed') {
+      throw new Error('finance/cannot-edit-reversed');
+    }
+    const logId = makeId('flog');
+    try {
+      const activeUser = await ensureFreshAdminToken(false);
+      const actorUid = activeUser?.uid || currentUser?.uid || '';
+      const actorEmail = activeUser?.email || currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+      const amountMzn = roundMzn(updates.amountMzn);
+      if (amountMzn <= 0) {
+        throw new Error('finance/invalid-amount');
+      }
+
+      const nextPayload = stripUndefined({
+        id: existingTx.id,
+        referenceCode: existingTx.referenceCode,
+        type: existingTx.type,
+        transactionDate: updates.transactionDate,
+        category: updates.category,
+        amountMzn,
+        paymentMethod: updates.paymentMethod,
+        description: updates.description.trim().slice(0, 500),
+        reason: updates.reason?.trim() ? updates.reason.trim().slice(0, 1000) : '',
+        contributorName:
+          existingTx.type === 'income' ? (updates.contributorName?.trim() || '').slice(0, 160) : '',
+        recipientSupplier:
+          existingTx.type === 'expense'
+            ? (updates.recipientSupplier?.trim() || '').slice(0, 160)
+            : '',
+        receiptNumber: (updates.receiptNumber?.trim() || '').slice(0, 100),
+        attachmentUrl: (updates.attachmentUrl?.trim() || '').slice(0, 2000),
+        attachmentStoragePath: (updates.attachmentStoragePath?.trim() || '').slice(0, 400),
+        attachmentFileName: (updates.attachmentFileName?.trim() || '').slice(0, 240),
+        attachmentContentType: (updates.attachmentContentType?.trim() || '').slice(0, 80),
+        status: 'confirmed',
+        updatedByUid: actorUid,
+        updatedByEmail: actorEmail.slice(0, 180),
+        updatedAt: serverTimestamp(),
+      });
+
+      const changes: string[] = [];
+      if (existingTx.amountMzn !== amountMzn) {
+        changes.push(`Valor: ${formatMzn(existingTx.amountMzn, 'pt')} -> ${formatMzn(amountMzn, 'pt')}`);
+      }
+      if (existingTx.category !== updates.category) {
+        changes.push(
+          `Categoria: ${getFinanceCategoryLabel(existingTx.category, 'pt')} -> ${getFinanceCategoryLabel(updates.category, 'pt')}`
+        );
+      }
+      if (existingTx.transactionDate !== updates.transactionDate) {
+        changes.push(`Data: ${existingTx.transactionDate} -> ${updates.transactionDate}`);
+      }
+      if (existingTx.description !== updates.description.trim()) {
+        changes.push('Descrição actualizada');
+      }
+      const auditSummary =
+        changes.length > 0 ? `Edição: ${changes.join(' | ')}` : 'Registo actualizado';
+
+      const logDocData = {
+        id: logId,
+        transactionId: txId,
+        referenceCode: existingTx.referenceCode,
+        action: 'updated',
+        actorUid,
+        actorEmail: actorEmail.slice(0, 180),
+        summary: auditSummary.slice(0, 1000),
+        snapshotAmountMzn: amountMzn,
+        snapshotStatus: 'confirmed',
+        createdAt: serverTimestamp(),
+      };
+
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'finance_transactions', txId), nextPayload);
+        batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
+        await batch.commit();
+      });
+
+      const updatedList = financeTransactions.map((t) =>
+        t.id === txId
+          ? {
+              ...t,
+              ...updates,
+              amountMzn,
+              updatedByUid: actorUid,
+              updatedByEmail: actorEmail,
+              updatedAt: new Date().toISOString(),
+            }
+          : t
+      );
+      await syncPublicFinanceSummary(updatedList).catch(() => undefined);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `finance_transactions/${txId}`);
+    }
+  };
+
+  const reverseFinanceTransaction: ChurchContextValue['reverseFinanceTransaction'] = async (
+    txId,
+    reason
+  ) => {
+    const existingTx = financeTransactions.find((t) => t.id === txId);
+    if (!existingTx || existingTx.status === 'reversed') return;
+    const cleanReason = reason.trim().slice(0, 500);
+    if (cleanReason.length < 3) {
+      throw new Error('finance/reversal-reason-required');
+    }
+    const logId = makeId('flog');
+    try {
+      const activeUser = await ensureFreshAdminToken(false);
+      const actorUid = activeUser?.uid || currentUser?.uid || '';
+      const actorEmail = activeUser?.email || currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+
+      const reversalUpdates = {
+        status: 'reversed',
+        reversalReason: cleanReason,
+        reversedByUid: actorUid,
+        reversedByEmail: actorEmail.slice(0, 180),
+        reversedAt: serverTimestamp(),
+        updatedByUid: actorUid,
+        updatedByEmail: actorEmail.slice(0, 180),
+        updatedAt: serverTimestamp(),
+      };
+
+      const logDocData = {
+        id: logId,
+        transactionId: txId,
+        referenceCode: existingTx.referenceCode,
+        action: 'reversed',
+        actorUid,
+        actorEmail: actorEmail.slice(0, 180),
+        summary: `Transacção anulada/estornada (${formatMzn(existingTx.amountMzn, 'pt')}). Motivo: ${cleanReason}`.slice(
+          0,
+          1000
+        ),
+        snapshotAmountMzn: existingTx.amountMzn,
+        snapshotStatus: 'reversed',
+        createdAt: serverTimestamp(),
+      };
+
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'finance_transactions', txId), reversalUpdates);
+        batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
+        await batch.commit();
+      });
+
+      const updatedList = financeTransactions.map((t) =>
+        t.id === txId
+          ? {
+              ...t,
+              status: 'reversed' as const,
+              reversalReason: cleanReason,
+              reversedByUid: actorUid,
+              reversedByEmail: actorEmail,
+              reversedAt: new Date().toISOString(),
+            }
+          : t
+      );
+      await syncPublicFinanceSummary(updatedList).catch(() => undefined);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `finance_transactions/${txId}`);
+    }
+  };
+
+  const fetchTransactionAuditLogs = async (txId: string): Promise<FinanceAuditLog[]> => {
+    try {
+      const snap = await runWithFreshAuthRetry(() =>
+        getDocs(query(collection(db, 'finance_transactions', txId, 'audit_logs'), limit(50)))
+      );
+      return snap.docs
+        .map((d) => {
+          const raw = d.data() as Record<string, unknown>;
+          return {
+            ...(raw as unknown as FinanceAuditLog),
+            id: asString(raw.id, d.id),
+            snapshotAmountMzn: Number(raw.snapshotAmountMzn) || 0,
+            createdAt: timestampToIso(raw.createdAt),
+          };
+        })
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, `finance_transactions/${txId}/audit_logs`, {
+        rethrow: false,
+      });
+      return [];
+    }
+  };
+
+  const saveFinanceTransparencySettings = async (settings: FinanceTransparencySettings) => {
+    try {
+      await syncPublicFinanceSummary(financeTransactions, settings);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'finance_public/summary');
     }
   };
 
@@ -1638,11 +2183,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       adminUsers,
       books,
       mediaAssets,
+      financeTransactions,
+      publicFinanceSummary,
       loadingPublic,
       hasFirestoreSeed,
       authReady,
       currentUser,
       isAdmin,
+      hasFinanceAccess,
+      adminRole,
       isBootstrapAdmin,
       recheckAdminSession,
       refreshPublicData,
@@ -1673,8 +2222,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updateTestimony,
       deleteTestimony,
       addAdminUser,
+      updateAdminPermissions,
       removeAdminUser,
       initializeMinistryDefaults,
+      createFinanceTransaction,
+      updateFinanceTransaction,
+      reverseFinanceTransaction,
+      fetchTransactionAuditLogs,
+      saveFinanceTransparencySettings,
     }),
     [
       siteContent,
@@ -1689,11 +2244,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       adminUsers,
       books,
       mediaAssets,
+      financeTransactions,
+      publicFinanceSummary,
       loadingPublic,
       hasFirestoreSeed,
       authReady,
       currentUser,
       isAdmin,
+      hasFinanceAccess,
+      adminRole,
       isBootstrapAdmin,
       recheckAdminSession,
       refreshPublicData,

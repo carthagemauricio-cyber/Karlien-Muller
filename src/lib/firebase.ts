@@ -66,6 +66,11 @@ export const MAX_FIRESTORE_PDF_BYTES = 15 * 1024 * 1024;
 const RAW_CHUNK_BYTES = 337500; // Multiple of 3 -> 450,000 base64 chars per chunk
 const FIRESTORE_PDF_PREFIX = 'firestore://book_files/';
 
+const MAX_FIRESTORE_FINANCE_FILE_BYTES = 12 * 1024 * 1024;
+const FIRESTORE_FINANCE_PREFIX = 'firestore://finance_files/';
+const resolvedFinanceFileCache = new Map<string, string>();
+const inFlightFinanceFileLoads = new Map<string, Promise<string>>();
+
 let storageBucketUnavailableUntil = 0;
 let lastStorageErrorCode: string | null = null;
 const STORAGE_COOLDOWN_MS = 2 * 60 * 1000;
@@ -337,7 +342,7 @@ function isPermanentBucketUnavailable(code: string): boolean {
 }
 
 export async function uploadFileToStorage(
-  folder: 'library/pdfs' | 'library/covers' | 'media/images',
+  folder: 'library/pdfs' | 'library/covers' | 'media/images' | 'finance/receipts',
   file: Blob,
   originalName: string,
   contentType: string,
@@ -1021,6 +1026,234 @@ export async function verifyImageLoadable(
       ok: false,
       error: err instanceof Error ? err.message : 'Falha ao carregar imagem',
     };
+  }
+}
+
+export type FinanceAttachmentContentType =
+  | 'application/pdf'
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp';
+
+function validateFinanceAttachmentFile(file: File): FinanceAttachmentContentType {
+  if (!file || file.size <= 0) {
+    const err = new Error('finance_file/empty');
+    (err as Error & { code?: string }).code = 'finance_file/empty';
+    throw err;
+  }
+  if (file.size > MAX_FIRESTORE_FINANCE_FILE_BYTES) {
+    const err = new Error('finance_file/too-large');
+    (err as Error & { code?: string }).code = 'finance_file/too-large';
+    throw err;
+  }
+  const mime = (file.type || '').toLowerCase();
+  const ext = file.name.toLowerCase().split('.').pop() || '';
+  if (mime === 'application/pdf' || ext === 'pdf') return 'application/pdf';
+  if (mime === 'image/jpeg' || mime === 'image/jpg' || ext === 'jpg' || ext === 'jpeg') {
+    return 'image/jpeg';
+  }
+  if (mime === 'image/png' || ext === 'png') return 'image/png';
+  if (mime === 'image/webp' || ext === 'webp') return 'image/webp';
+
+  const err = new Error('finance_file/invalid-type');
+  (err as Error & { code?: string }).code = 'finance_file/invalid-type';
+  throw err;
+}
+
+export function extractFirestoreFinanceFileId(
+  url?: string,
+  storagePath?: string
+): string | null {
+  const urlMatch = url?.trim().match(/^firestore:\/\/finance_files\/([a-zA-Z0-9_-]+)$/);
+  if (urlMatch?.[1]) return urlMatch[1];
+  const pathMatch = storagePath?.trim().match(/^finance_files\/([a-zA-Z0-9_-]+)$/);
+  if (pathMatch?.[1]) return pathMatch[1];
+  return null;
+}
+
+export async function deleteFirestoreFinanceFile(fileId: string): Promise<void> {
+  if (!fileId) return;
+  const cacheKey = `${FIRESTORE_FINANCE_PREFIX}${fileId}`;
+  const prevUrl = resolvedFinanceFileCache.get(cacheKey);
+  if (prevUrl) {
+    try {
+      URL.revokeObjectURL(prevUrl);
+    } catch {
+      // Ignore
+    }
+    resolvedFinanceFileCache.delete(cacheKey);
+  }
+  try {
+    const chunksSnap = await getDocs(
+      query(collection(db, 'finance_files', fileId, 'chunks'), limit(80))
+    );
+    const docs = chunksSnap.docs;
+    for (let i = 0; i < docs.length; i += 25) {
+      const batch = writeBatch(db);
+      for (const d of docs.slice(i, i + 25)) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+    await deleteDoc(doc(db, 'finance_files', fileId));
+  } catch {
+    // Ignore missing docs
+  }
+}
+
+export async function uploadFinanceReceiptFile(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<{
+  url: string;
+  storagePath: string;
+  fileName: string;
+  contentType: FinanceAttachmentContentType;
+}> {
+  const contentType = validateFinanceAttachmentFile(file);
+  const cleanName = (file.name.trim() || 'comprovativo').slice(0, 240);
+
+  if (!isStorageCooldownActive()) {
+    try {
+      const res = await uploadFileToStorage(
+        'finance/receipts',
+        file,
+        cleanName,
+        contentType,
+        onProgress
+      );
+      return {
+        url: res.url,
+        storagePath: res.storagePath,
+        fileName: cleanName,
+        contentType,
+      };
+    } catch (err) {
+      const code = getStorageErrorCode(err);
+      if (!isStorageUnavailableError(code)) {
+        throw err;
+      }
+    }
+  }
+
+  onProgress?.(10);
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += RAW_CHUNK_BYTES) {
+    const slice = bytes.subarray(offset, Math.min(offset + RAW_CHUNK_BYTES, bytes.length));
+    chunks.push(uint8ArrayToBase64(slice));
+  }
+
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const fileId = `finf_${randomPart}`;
+  const activeUser = await ensureFreshAdminToken(false);
+  const uploadedByUid = activeUser?.uid || auth.currentUser?.uid || 'admin';
+
+  await runWithFreshAuthRetry(() =>
+    setDoc(doc(db, 'finance_files', fileId), {
+      id: fileId,
+      fileName: cleanName,
+      contentType,
+      fileSizeBytes: file.size,
+      chunkCount: chunks.length,
+      uploadedByUid,
+      createdAt: serverTimestamp(),
+    })
+  );
+
+  onProgress?.(25);
+  try {
+    const BATCH_LIMIT = 8;
+    for (let start = 0; start < chunks.length; start += BATCH_LIMIT) {
+      const end = Math.min(start + BATCH_LIMIT, chunks.length);
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        for (let i = start; i < end; i++) {
+          const chunkId = `c_${String(i).padStart(4, '0')}`;
+          batch.set(doc(db, 'finance_files', fileId, 'chunks', chunkId), {
+            index: i,
+            data: chunks[i],
+          });
+        }
+        await batch.commit();
+      });
+      onProgress?.(25 + Math.round((end / chunks.length) * 75));
+    }
+  } catch (err) {
+    await deleteFirestoreFinanceFile(fileId).catch(() => undefined);
+    throw err;
+  }
+
+  const url = `${FIRESTORE_FINANCE_PREFIX}${fileId}`;
+  const blobUrl = URL.createObjectURL(new Blob([bytes], { type: contentType }));
+  resolvedFinanceFileCache.set(url, blobUrl);
+
+  return {
+    url,
+    storagePath: `finance_files/${fileId}`,
+    fileName: cleanName,
+    contentType,
+  };
+}
+
+export async function resolveFinanceAttachmentUrl(
+  attachmentUrl: string,
+  contentTypeHint?: string
+): Promise<string> {
+  const trimmed = attachmentUrl.trim();
+  if (!trimmed.startsWith(FIRESTORE_FINANCE_PREFIX)) {
+    return trimmed;
+  }
+  const cached = resolvedFinanceFileCache.get(trimmed);
+  if (cached) return cached;
+
+  const existing = inFlightFinanceFileLoads.get(trimmed);
+  if (existing) return existing;
+
+  const fileId = extractFirestoreFinanceFileId(trimmed);
+  if (!fileId) return trimmed;
+
+  const loadPromise = (async () => {
+    const [metaSnap, chunksSnap] = await Promise.all([
+      getDoc(doc(db, 'finance_files', fileId)).catch(() => null),
+      getDocs(query(collection(db, 'finance_files', fileId, 'chunks'), limit(80))),
+    ]);
+    const metaType = metaSnap?.exists()
+      ? (metaSnap.data()?.contentType as string | undefined)
+      : undefined;
+    const contentType = metaType || contentTypeHint || 'application/pdf';
+    const sorted = chunksSnap.docs
+      .map((d) => d.data() as { index: number; data: string })
+      .sort((a, b) => a.index - b.index);
+    if (sorted.length === 0) {
+      throw new Error('finance_file/not-found');
+    }
+    const byteParts = sorted.map((c) => base64ToUint8Array(c.data));
+    const blobUrl = URL.createObjectURL(new Blob(byteParts, { type: contentType }));
+    resolvedFinanceFileCache.set(trimmed, blobUrl);
+    return blobUrl;
+  })();
+
+  inFlightFinanceFileLoads.set(trimmed, loadPromise);
+  try {
+    return await loadPromise;
+  } finally {
+    inFlightFinanceFileLoads.delete(trimmed);
+  }
+}
+
+export async function deleteFinanceAttachment(url?: string, storagePath?: string): Promise<void> {
+  const firestoreId = extractFirestoreFinanceFileId(url, storagePath);
+  if (firestoreId) {
+    await deleteFirestoreFinanceFile(firestoreId);
+    return;
+  }
+  if (storagePath && !storagePath.startsWith('finance_files/')) {
+    await deleteStorageFile(storagePath);
   }
 }
 
