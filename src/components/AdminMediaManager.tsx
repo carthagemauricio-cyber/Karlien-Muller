@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Archive,
   CheckCircle2,
   Edit3,
   Eye,
@@ -22,6 +23,7 @@ import {
   DigitalBook,
   MediaAsset,
   MediaAssetSection,
+  MediaAssetStatus,
   Ministry,
 } from '../types';
 import { useChurchStore } from '../store';
@@ -38,7 +40,14 @@ import { SmartImage } from './SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from './ImagePreviewModal';
 import { cn } from '../lib/utils';
 
-type MediaFilter = 'all' | 'published' | 'gallery' | 'sections' | 'broken';
+type MediaFilter =
+  | 'all'
+  | 'published'
+  | 'draft'
+  | 'archived'
+  | 'gallery'
+  | 'sections'
+  | 'broken';
 
 interface HealthStatus {
   checking: boolean;
@@ -67,6 +76,21 @@ const SECTION_LABELS: Record<MediaAssetSection, string> = {
   institutional: 'Institucional / Logo / Liderança',
 };
 
+function formatMediaDate(iso: string | undefined, lang: 'pt' | 'en'): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'pt-MZ', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
 export const AdminMediaManager: React.FC = () => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
@@ -82,7 +106,7 @@ export const AdminMediaManager: React.FC = () => {
     saveBook,
     uploadMediaAsset,
     updateMediaAssetMeta,
-    toggleMediaAssetPublished,
+    setMediaAssetStatus,
     deleteMediaAsset,
   } = useChurchStore();
 
@@ -100,7 +124,7 @@ export const AdminMediaManager: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newSection, setNewSection] = useState<MediaAssetSection>('gallery');
-  const [newPublished, setNewPublished] = useState(true);
+  const [newStatus, setNewStatus] = useState<MediaAssetStatus>('published');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
@@ -110,13 +134,14 @@ export const AdminMediaManager: React.FC = () => {
     titlePt: string;
     descriptionPt: string;
     section: MediaAssetSection;
-    isPublished: boolean;
+    status: MediaAssetStatus;
   } | null>(null);
   const [savingMeta, setSavingMeta] = useState(false);
 
   // Replacement & deletion tracking
   const [replacingId, setReplacingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
   // Image health check map
   const [healthMap, setHealthMap] = useState<Record<string, HealthStatus>>({});
@@ -233,7 +258,7 @@ export const AdminMediaManager: React.FC = () => {
     setNewTitle('');
     setNewDesc('');
     setNewSection('gallery');
-    setNewPublished(true);
+    setNewStatus('published');
     setUploadProgress(0);
   };
 
@@ -289,7 +314,8 @@ export const AdminMediaManager: React.FC = () => {
         section: newSection,
         titlePt: newTitle.trim(),
         descriptionPt: newDesc.trim(),
-        isPublished: newPublished,
+        status: newStatus,
+        isPublished: newStatus === 'published',
         onProgress: setUploadProgress,
       });
       toast.success(t('admin.savedSuccess'));
@@ -297,11 +323,13 @@ export const AdminMediaManager: React.FC = () => {
       setShowUploader(false);
     } catch (err) {
       const code = getStorageErrorCode(err);
-      toast.error(
-        code
-          ? `Falha ao carregar imagem (${code}).`
-          : 'Não foi possível guardar a imagem.'
-      );
+      if (code === 'image/invalid-type') {
+        toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+      } else if (code === 'image/too-large') {
+        toast.error('A imagem excede o limite de 15 MB.');
+      } else if (code === 'image/empty' || code === 'image/decode-failed') {
+        toast.error('Não foi possível ler a imagem seleccionada.');
+      }
     } finally {
       setUploading(false);
     }
@@ -315,6 +343,7 @@ export const AdminMediaManager: React.FC = () => {
         section: asset.section,
         titlePt: asset.titlePt,
         descriptionPt: asset.descriptionPt,
+        status: asset.status,
         isPublished: asset.isPublished,
         existingAssetId: asset.id,
       });
@@ -330,8 +359,8 @@ export const AdminMediaManager: React.FC = () => {
         toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
       } else if (code === 'image/too-large') {
         toast.error('A imagem excede o limite de 15 MB.');
-      } else {
-        toast.error('Falha ao substituir a imagem.');
+      } else if (code === 'image/empty' || code === 'image/decode-failed') {
+        toast.error('Não foi possível ler a imagem seleccionada.');
       }
     } finally {
       setReplacingId(null);
@@ -364,8 +393,8 @@ export const AdminMediaManager: React.FC = () => {
         toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
       } else if (code === 'image/too-large') {
         toast.error('A imagem excede o limite de 15 MB.');
-      } else {
-        toast.error('Falha ao actualizar a imagem da secção.');
+      } else if (code === 'image/empty' || code === 'image/decode-failed') {
+        toast.error('Não foi possível ler a imagem seleccionada.');
       }
     } finally {
       setReplacingId(null);
@@ -412,10 +441,16 @@ export const AdminMediaManager: React.FC = () => {
   ).length;
   const missingSlotCount = sectionSlots.filter((s) => !s.url.trim()).length;
 
+  const publishedAssetCount = mediaAssets.filter((a) => a.status === 'published').length;
+  const draftAssetCount = mediaAssets.filter((a) => a.status === 'draft').length;
+  const archivedAssetCount = mediaAssets.filter((a) => a.status === 'archived').length;
+
   const filteredAssets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return mediaAssets.filter((a) => {
-      if (filter === 'published' && !a.isPublished) return false;
+      if (filter === 'published' && a.status !== 'published') return false;
+      if (filter === 'draft' && a.status !== 'draft') return false;
+      if (filter === 'archived' && a.status !== 'archived') return false;
       if (filter === 'gallery' && a.section !== 'gallery') return false;
       if (filter === 'broken') {
         const status = healthMap[`asset_${a.id}`];
@@ -436,6 +471,7 @@ export const AdminMediaManager: React.FC = () => {
     const q = searchQuery.trim().toLowerCase();
     return sectionSlots.filter((s) => {
       if (filter === 'published' && (!s.isPublished || !s.url.trim())) return false;
+      if (filter === 'draft' || filter === 'archived') return false;
       if (filter === 'broken') {
         const status = healthMap[s.key];
         const isBrokenOrMissing =
@@ -508,27 +544,27 @@ export const AdminMediaManager: React.FC = () => {
         </div>
         <div className="sacred-surface rounded-2xl p-4 space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-espresso-500">
-            Publicadas
+            {t('common.published')}
           </p>
           <p className="font-display text-3xl font-bold text-emerald-700 font-mono-tabular">
-            {mediaAssets.filter((a) => a.isPublished).length}
+            {publishedAssetCount}
           </p>
         </div>
         <div className="sacred-surface rounded-2xl p-4 space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-espresso-500">
-            Espaços nas Secções
+            {t('common.draft')} / {t('admin.statusArchived')}
           </p>
           <p className="font-display text-3xl font-bold text-espresso-900 font-mono-tabular">
-            {sectionSlots.length}
+            {draftAssetCount} / {archivedAssetCount}
           </p>
         </div>
         <div className="sacred-surface rounded-2xl p-4 space-y-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-espresso-500">
-            Indisponíveis / Sem Imagem
+            Espaços nas Secções ({sectionSlots.length})
           </p>
           <p
             className={cn(
-              'font-display text-3xl font-bold font-mono-tabular',
+              'font-display text-2xl font-bold font-mono-tabular',
               brokenAssetCount + brokenSlotCount > 0 ? 'text-red-700' : 'text-champagne-700'
             )}
           >
@@ -678,14 +714,18 @@ export const AdminMediaManager: React.FC = () => {
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-espresso-800">
-                <input
-                  type="checkbox"
-                  checked={newPublished}
-                  onChange={(e) => setNewPublished(e.target.checked)}
-                />
-                <span>Publicar imediatamente após o carregamento</span>
-              </label>
+              <div>
+                <label className={labelClass}>{t('admin.mediaStatusLabel')}</label>
+                <select
+                  value={newStatus}
+                  onChange={(e) => setNewStatus(e.target.value as MediaAssetStatus)}
+                  className={inputClass}
+                >
+                  <option value="published">{t('admin.mediaStatusPublishedHint')}</option>
+                  <option value="draft">{t('admin.mediaStatusDraftHint')}</option>
+                  <option value="archived">{t('admin.mediaStatusArchivedHint')}</option>
+                </select>
+              </div>
 
               {uploading && (
                 <div className="w-full h-2 rounded-full bg-ivory-200 overflow-hidden">
@@ -712,7 +752,13 @@ export const AdminMediaManager: React.FC = () => {
                   disabled={uploading || !pendingFile}
                   className="px-6 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
                 >
-                  {uploading ? `A guardar (${uploadProgress}%)...` : 'Guardar e Publicar Imagem'}
+                  {uploading
+                    ? `A guardar (${uploadProgress}%)...`
+                    : newStatus === 'published'
+                      ? 'Guardar e Publicar Imagem'
+                      : newStatus === 'draft'
+                        ? 'Guardar como Rascunho'
+                        : 'Guardar no Arquivo'}
                 </button>
               </div>
             </div>
@@ -725,8 +771,10 @@ export const AdminMediaManager: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'all', label: 'Todas as Imagens' },
-              { id: 'published', label: 'Publicadas' },
+              { id: 'all', label: `Todas (${mediaAssets.length})` },
+              { id: 'published', label: `Publicadas (${publishedAssetCount})` },
+              { id: 'draft', label: `Rascunhos (${draftAssetCount})` },
+              { id: 'archived', label: `Arquivadas (${archivedAssetCount})` },
               { id: 'gallery', label: 'Galeria do Ministério' },
               { id: 'sections', label: 'Secções do Site' },
               { id: 'broken', label: 'Quebradas / Indisponíveis' },
@@ -840,16 +888,23 @@ export const AdminMediaManager: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm text-espresso-800">
-              <input
-                type="checkbox"
-                checked={editingAsset.isPublished}
+            <div className="min-w-[240px]">
+              <label className={labelClass}>{t('admin.mediaStatusLabel')}</label>
+              <select
+                value={editingAsset.status}
                 onChange={(e) =>
-                  setEditingAsset({ ...editingAsset, isPublished: e.target.checked })
+                  setEditingAsset({
+                    ...editingAsset,
+                    status: e.target.value as MediaAssetStatus,
+                  })
                 }
-              />
-              <span>{t('common.published')}</span>
-            </label>
+                className={inputClass}
+              >
+                <option value="published">{t('common.published')}</option>
+                <option value="draft">{t('common.draft')}</option>
+                <option value="archived">{t('admin.statusArchived')}</option>
+              </select>
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -887,6 +942,10 @@ export const AdminMediaManager: React.FC = () => {
                 const health = healthMap[`asset_${asset.id}`];
                 const isReplacing = replacingId === asset.id;
                 const ratioLabel = formatAspectRatio(asset.width, asset.height);
+                const publishedDateLabel = formatMediaDate(
+                  asset.publishedAt || asset.createdAt,
+                  lang
+                );
                 return (
                   <article
                     key={asset.id}
@@ -897,6 +956,7 @@ export const AdminMediaManager: React.FC = () => {
                         src={asset.url}
                         alt={asset.titlePt}
                         disableFallback
+                        cacheVersion={asset.updatedAt}
                         imgClassName="max-h-[340px]"
                         onOpenFull={() =>
                           setPreviewPayload({
@@ -924,12 +984,18 @@ export const AdminMediaManager: React.FC = () => {
                           <span
                             className={cn(
                               'px-2 py-0.5 rounded-md',
-                              asset.isPublished
+                              asset.status === 'published'
                                 ? 'bg-emerald-50 text-emerald-700'
-                                : 'bg-ivory-200 text-espresso-700'
+                                : asset.status === 'archived'
+                                  ? 'bg-stone-200 text-stone-700'
+                                  : 'bg-amber-50 text-amber-800'
                             )}
                           >
-                            {asset.isPublished ? t('common.published') : t('common.draft')}
+                            {asset.status === 'published'
+                              ? t('common.published')
+                              : asset.status === 'archived'
+                                ? t('admin.statusArchived')
+                                : t('common.draft')}
                           </span>
                           {health && !health.checking && (
                             <span
@@ -972,6 +1038,12 @@ export const AdminMediaManager: React.FC = () => {
                             {asset.width} × {asset.height} px ({ratioLabel}) ·{' '}
                             {formatBytes(asset.fileSizeBytes)}
                           </p>
+                          {publishedDateLabel && (
+                            <p className="font-sans">
+                              {asset.status === 'published' ? 'Publicada em: ' : 'Registada em: '}
+                              <span className="text-espresso-700">{publishedDateLabel}</span>
+                            </p>
+                          )}
                           <p className="font-sans truncate">
                             Carregada por: <span className="text-espresso-700">{asset.uploadedByEmail}</span>
                           </p>
@@ -1011,7 +1083,7 @@ export const AdminMediaManager: React.FC = () => {
                                 titlePt: asset.titlePt,
                                 descriptionPt: asset.descriptionPt || '',
                                 section: asset.section,
-                                isPublished: asset.isPublished,
+                                status: asset.status,
                               })
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold text-espresso-900"
@@ -1036,21 +1108,88 @@ export const AdminMediaManager: React.FC = () => {
                             />
                           </label>
 
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await toggleMediaAssetPublished(asset.id, !asset.isPublished);
-                                toast.success(t('admin.savedSuccess'));
-                              } catch {
-                                // Handled via handleFirestoreError
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold text-espresso-900"
-                          >
-                            {asset.isPublished ? <EyeOff size={13} /> : <Eye size={13} />}
-                            <span>{asset.isPublished ? 'Despublicar' : 'Publicar'}</span>
-                          </button>
+                          {asset.status !== 'published' ? (
+                            <button
+                              type="button"
+                              disabled={busyActionId === `status_${asset.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`status_${asset.id}`);
+                                try {
+                                  await setMediaAssetStatus(asset.id, 'published');
+                                  toast.success(t('admin.savedSuccess'));
+                                } catch {
+                                  // Handled via handleFirestoreError
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-800 disabled:opacity-60"
+                            >
+                              <Eye size={13} />
+                              <span>Publicar</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyActionId === `status_${asset.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`status_${asset.id}`);
+                                try {
+                                  await setMediaAssetStatus(asset.id, 'draft');
+                                  toast.success(t('admin.savedSuccess'));
+                                } catch {
+                                  // Handled via handleFirestoreError
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold text-espresso-900 disabled:opacity-60"
+                            >
+                              <EyeOff size={13} />
+                              <span>Despublicar</span>
+                            </button>
+                          )}
+
+                          {asset.status !== 'archived' ? (
+                            <button
+                              type="button"
+                              disabled={busyActionId === `archive_${asset.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`archive_${asset.id}`);
+                                try {
+                                  await setMediaAssetStatus(asset.id, 'archived');
+                                  toast.success(t('admin.savedSuccess'));
+                                } catch {
+                                  // Handled via handleFirestoreError
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ivory-100 hover:bg-stone-200 text-xs font-semibold text-espresso-800 disabled:opacity-60"
+                            >
+                              <Archive size={13} />
+                              <span>{t('admin.archive')}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyActionId === `draft_${asset.id}`}
+                              onClick={async () => {
+                                setBusyActionId(`draft_${asset.id}`);
+                                try {
+                                  await setMediaAssetStatus(asset.id, 'draft');
+                                  toast.success(t('admin.savedSuccess'));
+                                } catch {
+                                  // Handled via handleFirestoreError
+                                } finally {
+                                  setBusyActionId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-900 disabled:opacity-60"
+                            >
+                              <span>Mover para Rascunho</span>
+                            </button>
+                          )}
                         </div>
 
                         {confirmDeleteId === asset.id ? (
@@ -1066,16 +1205,20 @@ export const AdminMediaManager: React.FC = () => {
                               </button>
                               <button
                                 type="button"
+                                disabled={busyActionId === `del_${asset.id}`}
                                 onClick={async () => {
+                                  setBusyActionId(`del_${asset.id}`);
                                   try {
                                     await deleteMediaAsset(asset);
                                     setConfirmDeleteId(null);
                                     toast.success(t('admin.deletedSuccess'));
                                   } catch {
                                     // Handled via handleFirestoreError
+                                  } finally {
+                                    setBusyActionId(null);
                                   }
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-red-700 text-white font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-red-700 text-white font-semibold disabled:opacity-60"
                               >
                                 Confirmar
                               </button>
@@ -1218,15 +1361,19 @@ export const AdminMediaManager: React.FC = () => {
                       {slot.onClearUrl && hasUrl && (
                         <button
                           type="button"
+                          disabled={busyActionId === `clear_${slot.key}`}
                           onClick={async () => {
+                            setBusyActionId(`clear_${slot.key}`);
                             try {
                               await slot.onClearUrl?.();
                               toast.success('Imagem removida desta secção.');
                             } catch {
                               // Handled via handleFirestoreError
+                            } finally {
+                              setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold disabled:opacity-60"
                         >
                           <Trash2 size={13} />
                           <span>Limpar</span>

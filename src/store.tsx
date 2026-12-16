@@ -13,6 +13,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -20,7 +21,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onIdTokenChanged, User } from 'firebase/auth';
 import {
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
@@ -28,9 +29,13 @@ import {
   deleteFirestoreBookFile,
   deleteFirestoreMediaAsset,
   deleteStorageFile,
+  ensureFreshAdminToken,
   extractFirestoreBookFileId,
+  getStorageErrorCode,
   handleFirestoreError,
+  invalidateMediaAssetCache,
   OperationType,
+  runWithFreshAuthRetry,
   syncFirestoreBookFilePublished,
   uploadOriginalImageAsset,
 } from './lib/firebase';
@@ -44,6 +49,7 @@ import {
   DigitalBook,
   MediaAsset,
   MediaAssetSection,
+  MediaAssetStatus,
   Ministry,
   PrayerRequest,
   PrayerRequestStatus,
@@ -80,6 +86,7 @@ interface ChurchContextValue {
   currentUser: User | null;
   isAdmin: boolean;
   isBootstrapAdmin: boolean;
+  recheckAdminSession: () => Promise<boolean>;
   refreshPublicData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
   saveSiteContent: (content: SiteContent) => Promise<void>;
@@ -101,6 +108,7 @@ interface ChurchContextValue {
     section: MediaAssetSection;
     titlePt?: string;
     descriptionPt?: string;
+    status?: MediaAssetStatus;
     isPublished?: boolean;
     existingAssetId?: string;
     onProgress?: (percent: number) => void;
@@ -111,9 +119,11 @@ interface ChurchContextValue {
       titlePt: string;
       descriptionPt?: string;
       section: MediaAssetSection;
-      isPublished: boolean;
+      status?: MediaAssetStatus;
+      isPublished?: boolean;
     }
   ) => Promise<void>;
+  setMediaAssetStatus: (assetId: string, status: MediaAssetStatus) => Promise<void>;
   toggleMediaAssetPublished: (assetId: string, isPublished: boolean) => Promise<void>;
   deleteMediaAsset: (asset: MediaAsset) => Promise<void>;
   submitPrayerRequest: (payload: {
@@ -243,6 +253,29 @@ function pickSiteContent(raw: Record<string, unknown>, updatedAt?: string): Site
   };
 }
 
+function normalizeMediaAsset(raw: Record<string, unknown>, docId: string): MediaAsset {
+  const rawStatus = raw.status;
+  const legacyPublished = Boolean(raw.isPublished);
+  const status: MediaAssetStatus =
+    rawStatus === 'published' || rawStatus === 'archived' || rawStatus === 'draft'
+      ? rawStatus
+      : legacyPublished
+        ? 'published'
+        : 'draft';
+  const isPublished = status === 'published';
+
+  return {
+    ...(raw as unknown as MediaAsset),
+    id: asString(raw.id, docId),
+    titlePt: asString(raw.titlePt, 'Imagem do Ministério'),
+    status,
+    isPublished,
+    publishedAt: timestampToIso(raw.publishedAt),
+    createdAt: timestampToIso(raw.createdAt),
+    updatedAt: timestampToIso(raw.updatedAt),
+  };
+}
+
 export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [ministries, setMinistries] = useState<Ministry[]>(DEFAULT_MINISTRIES);
@@ -272,27 +305,91 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const isAdmin = Boolean(isBootstrapAdmin || isListedAdmin);
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setCurrentUser(user);
-      if (user && user.emailVerified) {
-        if (user.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) {
-          setIsListedAdmin(true);
-        } else {
-          try {
-            const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-            setIsListedAdmin(adminSnap.exists());
-          } catch {
-            setIsListedAdmin(false);
-          }
-        }
-      } else {
+  const authCheckSeqRef = React.useRef(0);
+
+  const evaluateUserAdminState = useCallback(async (user: User | null, forceRefresh = false) => {
+    const seq = ++authCheckSeqRef.current;
+
+    if (!user) {
+      if (authCheckSeqRef.current === seq) {
+        setCurrentUser(null);
         setIsListedAdmin(false);
+        setAuthReady(true);
       }
+      return false;
+    }
+
+    const activeUser = (await ensureFreshAdminToken(forceRefresh)) || user;
+    if (authCheckSeqRef.current !== seq) return false;
+
+    setCurrentUser(activeUser);
+
+    if (!activeUser.emailVerified) {
+      setIsListedAdmin(false);
       setAuthReady(true);
+      return false;
+    }
+
+    const isOwner =
+      activeUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+
+    if (isOwner) {
+      setIsListedAdmin(true);
+      setAuthReady(true);
+      try {
+        const ownerDocRef = doc(db, 'admins', activeUser.uid);
+        const ownerSnap = await runWithFreshAuthRetry(() => getDoc(ownerDocRef));
+        if (!ownerSnap.exists() && activeUser.email) {
+          await runWithFreshAuthRetry(() =>
+            setDoc(
+              ownerDocRef,
+              stripUndefined({
+                uid: activeUser.uid,
+                email: activeUser.email.slice(0, 180),
+                displayName: activeUser.displayName?.trim()
+                  ? activeUser.displayName.trim().slice(0, 160)
+                  : undefined,
+                role: 'super_admin',
+                createdAt: serverTimestamp(),
+              })
+            )
+          );
+        }
+      } catch {
+        // Bootstrap rule still grants access via verified token email
+      }
+      return true;
+    }
+
+    try {
+      const adminSnap = await runWithFreshAuthRetry(() =>
+        getDoc(doc(db, 'admins', activeUser.uid))
+      );
+      if (authCheckSeqRef.current !== seq) return false;
+      const listed = adminSnap.exists();
+      setIsListedAdmin(listed);
+      setAuthReady(true);
+      return listed;
+    } catch {
+      if (authCheckSeqRef.current === seq) {
+        setIsListedAdmin(false);
+        setAuthReady(true);
+      }
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsub = onIdTokenChanged(auth, (user) => {
+      void evaluateUserAdminState(user, false);
     });
     return () => unsub();
-  }, []);
+  }, [evaluateUserAdminState]);
+
+  const recheckAdminSession = useCallback(async () => {
+    setAuthReady(false);
+    return evaluateUserAdminState(auth.currentUser, true);
+  }, [evaluateUserAdminState]);
 
   const refreshPublicData = useCallback(async () => {
     setLoadingPublic(true);
@@ -306,7 +403,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         eventSnap,
         testSnap,
         bookSnap,
-        mediaSnap,
       ] = await Promise.all([
         getDoc(doc(db, 'site_content', 'main')).catch(() => null),
         getDocs(query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25))).catch(
@@ -328,9 +424,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           () => null
         ),
         getDocs(query(collection(db, 'books'), where('isPublished', '==', true), limit(100))).catch(
-          () => null
-        ),
-        getDocs(query(collection(db, 'media_assets'), where('isPublished', '==', true), limit(120))).catch(
           () => null
         ),
       ]);
@@ -407,20 +500,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
         setBooks(list);
       }
-
-      if (mediaSnap) {
-        const list = mediaSnap.docs
-          .map((d) => {
-            const raw = d.data() as MediaAsset;
-            return {
-              ...raw,
-              createdAt: timestampToIso(raw.createdAt),
-              updatedAt: timestampToIso(raw.updatedAt),
-            };
-          })
-          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setMediaAssets(list);
-      }
     } finally {
       setLoadingPublic(false);
     }
@@ -439,23 +518,23 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         prayerSnap,
         testSnap,
         bookSnap,
-        mediaSnap,
         adminsSnap,
-      ] = await Promise.all([
-        getDoc(doc(db, 'site_content', 'main')),
-        getDocs(query(collection(db, 'ministries'), limit(50))),
-        getDocs(query(collection(db, 'church_schedules'), limit(100))),
-        getDocs(query(collection(db, 'announcements'), limit(100))),
-        getDocs(query(collection(db, 'sermons'), limit(100))),
-        getDocs(query(collection(db, 'events'), limit(100))),
-        getDocs(query(collection(db, 'prayer_requests'), limit(150))),
-        getDocs(query(collection(db, 'testimonies'), limit(150))),
-        getDocs(query(collection(db, 'books'), limit(150))),
-        getDocs(query(collection(db, 'media_assets'), limit(200))),
-        isBootstrapAdmin
-          ? getDocs(query(collection(db, 'admins'), limit(50)))
-          : Promise.resolve(null),
-      ]);
+      ] = await runWithFreshAuthRetry(() =>
+        Promise.all([
+          getDoc(doc(db, 'site_content', 'main')),
+          getDocs(query(collection(db, 'ministries'), limit(50))),
+          getDocs(query(collection(db, 'church_schedules'), limit(100))),
+          getDocs(query(collection(db, 'announcements'), limit(100))),
+          getDocs(query(collection(db, 'sermons'), limit(100))),
+          getDocs(query(collection(db, 'events'), limit(100))),
+          getDocs(query(collection(db, 'prayer_requests'), limit(150))),
+          getDocs(query(collection(db, 'testimonies'), limit(150))),
+          getDocs(query(collection(db, 'books'), limit(150))),
+          isBootstrapAdmin
+            ? getDocs(query(collection(db, 'admins'), limit(50)))
+            : Promise.resolve(null),
+        ])
+      );
 
       const isSeeded = siteSnap.exists();
       if (isSeeded) {
@@ -517,18 +596,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       setBooks(bookList);
 
-      const assetList = mediaSnap.docs
-        .map((d) => {
-          const raw = d.data() as MediaAsset;
-          return {
-            ...raw,
-            createdAt: timestampToIso(raw.createdAt),
-            updatedAt: timestampToIso(raw.updatedAt),
-          };
-        })
-        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-      setMediaAssets(assetList);
-
       if (adminsSnap) {
         setAdminUsers(
           adminsSnap.docs.map((d) => {
@@ -554,18 +621,79 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAllTestimonies([]);
       setAdminUsers([]);
       setBooks((prev) => prev.filter((b) => b.isPublished));
-      setMediaAssets((prev) => prev.filter((m) => m.isPublished));
     }
   }, [authReady, isAdmin, refreshAdminData]);
+
+  // Real-time Firestore listener for MediaAssets across Admin Dashboard and Member/Public Views
+  useEffect(() => {
+    if (!authReady) return;
+
+    const mediaQuery = isAdmin
+      ? query(collection(db, 'media_assets'), limit(200))
+      : query(collection(db, 'media_assets'), where('isPublished', '==', true), limit(200));
+
+    const prevUpdatedMap = new Map<string, string>();
+    let initialized = false;
+
+    const unsubscribe = onSnapshot(
+      mediaQuery,
+      (snapshot) => {
+        if (initialized) {
+          snapshot.docChanges().forEach((change) => {
+            const d = change.doc.data() as Record<string, unknown>;
+            const updatedIso = timestampToIso(d.updatedAt) || '';
+            const prevIso = prevUpdatedMap.get(change.doc.id) || '';
+            if (
+              change.type === 'removed' ||
+              (change.type === 'modified' && updatedIso && updatedIso !== prevIso)
+            ) {
+              invalidateMediaAssetCache(change.doc.id);
+            }
+          });
+        }
+        initialized = true;
+        prevUpdatedMap.clear();
+
+        const list = snapshot.docs
+          .map((d) => {
+            const normalized = normalizeMediaAsset(d.data() as Record<string, unknown>, d.id);
+            if (normalized.updatedAt) {
+              prevUpdatedMap.set(normalized.id, normalized.updatedAt);
+            }
+            return normalized;
+          })
+          .sort((a, b) => {
+            const aDate = a.publishedAt || a.createdAt || '';
+            const bDate = b.publishedAt || b.createdAt || '';
+            return bDate.localeCompare(aDate);
+          });
+
+        setMediaAssets(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'media_assets', {
+          silentToast: !isAdmin,
+          rethrow: false,
+        });
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authReady, isAdmin]);
 
   const syncMediaAssetPublishedForUrl = async (url: string | undefined, publish: boolean) => {
     const assetId = extractFirestoreMediaAssetId(url);
     if (!assetId) return;
     try {
-      await updateDoc(doc(db, 'media_assets', assetId), {
+      const updates: Record<string, unknown> = {
+        status: publish ? 'published' : 'draft',
         isPublished: Boolean(publish),
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (publish) {
+        updates.publishedAt = serverTimestamp();
+      }
+      await updateDoc(doc(db, 'media_assets', assetId), updates);
     } catch {
       // Ignore if external URL or asset doc does not exist
     }
@@ -704,7 +832,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ...resolvedContent,
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'site_content', 'main'), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'site_content', 'main'), payload));
       await Promise.all([
         syncMediaAssetPublishedForUrl(resolvedContent.logoImageUrl, true),
         syncMediaAssetPublishedForUrl(resolvedContent.heroImageUrl, true),
@@ -770,7 +898,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPublished: Boolean(ministry.isPublished),
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'ministries', id), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'ministries', id), payload));
       if (ministry.isPublished) {
         await syncMediaAssetPublishedForUrl(ministry.imageUrl, true);
       }
@@ -782,7 +910,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteMinistry = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'ministries', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'ministries', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `ministries/${id}`);
@@ -834,7 +962,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             : 1,
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'church_schedules', id), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'church_schedules', id), payload));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `church_schedules/${id}`);
@@ -843,7 +971,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteSchedule = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'church_schedules', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'church_schedules', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `church_schedules/${id}`);
@@ -876,7 +1004,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isActive: Boolean(announcement.isActive),
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'announcements', id), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'announcements', id), payload));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `announcements/${id}`);
@@ -885,7 +1013,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteAnnouncement = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'announcements', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'announcements', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `announcements/${id}`);
@@ -923,7 +1051,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPublished: Boolean(sermon.isPublished),
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'sermons', id), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'sermons', id), payload));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `sermons/${id}`);
@@ -932,7 +1060,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteSermon = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'sermons', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'sermons', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `sermons/${id}`);
@@ -975,7 +1103,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPublished: Boolean(eventItem.isPublished),
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(db, 'events', id), payload);
+      await runWithFreshAuthRetry(() => setDoc(doc(db, 'events', id), payload));
       if (eventItem.isPublished) {
         await syncMediaAssetPublishedForUrl(eventItem.imageUrl, true);
       }
@@ -987,7 +1115,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteEvent = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'events', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'events', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `events/${id}`);
@@ -1042,24 +1170,49 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isPublished: Boolean(book.isPublished),
       };
 
-      if (isNew) {
-        await setDoc(
-          doc(db, 'books', id),
-          stripUndefined({
-            ...baseFields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          })
-        );
-      } else {
-        await updateDoc(
-          doc(db, 'books', id),
-          stripUndefined({
-            ...baseFields,
-            updatedAt: serverTimestamp(),
-          })
-        );
-      }
+      const bookRef = doc(db, 'books', id);
+      await runWithFreshAuthRetry(async () => {
+        if (isNew) {
+          await setDoc(
+            bookRef,
+            stripUndefined({
+              ...baseFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+          return;
+        }
+        const existingSnap = await getDoc(bookRef).catch(() => null);
+        if (!existingSnap?.exists()) {
+          await setDoc(
+            bookRef,
+            stripUndefined({
+              ...baseFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+        } else if (!existingSnap.data()?.createdAt) {
+          await updateDoc(
+            bookRef,
+            stripUndefined({
+              ...baseFields,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+        } else {
+          await updateDoc(
+            bookRef,
+            stripUndefined({
+              ...baseFields,
+              updatedAt: serverTimestamp(),
+            })
+          );
+        }
+      });
+
       const bookFileId = extractFirestoreBookFileId(normalizedPdfUrl, baseFields.pdfStoragePath);
       if (bookFileId) {
         await syncFirestoreBookFilePublished(bookFileId, Boolean(book.isPublished));
@@ -1075,10 +1228,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const toggleBookPublished = async (id: string, isPublished: boolean) => {
     try {
-      await updateDoc(doc(db, 'books', id), {
-        isPublished: Boolean(isPublished),
-        updatedAt: serverTimestamp(),
-      });
+      await runWithFreshAuthRetry(() =>
+        updateDoc(doc(db, 'books', id), {
+          isPublished: Boolean(isPublished),
+          updatedAt: serverTimestamp(),
+        })
+      );
       const targetBook = books.find((b) => b.id === id);
       const bookFileId = extractFirestoreBookFileId(
         targetBook?.pdfUrl,
@@ -1098,7 +1253,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteBook = async (book: DigitalBook) => {
     try {
-      await deleteDoc(doc(db, 'books', book.id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'books', book.id)));
       const bookFileId = extractFirestoreBookFileId(book.pdfUrl, book.pdfStoragePath);
       await Promise.all([
         bookFileId ? deleteFirestoreBookFile(bookFileId) : deleteStorageFile(book.pdfStoragePath),
@@ -1115,21 +1270,38 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     section: MediaAssetSection;
     titlePt?: string;
     descriptionPt?: string;
+    status?: MediaAssetStatus;
     isPublished?: boolean;
     existingAssetId?: string;
     onProgress?: (percent: number) => void;
   }): Promise<MediaAsset> => {
-    const uploaded = await uploadOriginalImageAsset({
-      file: options.file,
-      section: options.section,
-      titlePt: options.titlePt,
-      descriptionPt: options.descriptionPt,
-      isPublished: options.isPublished ?? true,
-      existingAssetId: options.existingAssetId,
-      onProgress: options.onProgress,
-    });
-    await refreshAdminData();
-    return uploaded;
+    try {
+      const resolvedStatus: MediaAssetStatus =
+        options.status ?? (options.isPublished === false ? 'draft' : 'published');
+      const uploaded = await uploadOriginalImageAsset({
+        file: options.file,
+        section: options.section,
+        titlePt: options.titlePt,
+        descriptionPt: options.descriptionPt,
+        status: resolvedStatus,
+        isPublished: resolvedStatus === 'published',
+        existingAssetId: options.existingAssetId,
+        onProgress: options.onProgress,
+      });
+      return uploaded;
+    } catch (error) {
+      const code = getStorageErrorCode(error);
+      if (
+        code === 'image/invalid-type' ||
+        code === 'image/too-large' ||
+        code === 'image/empty' ||
+        code === 'image/decode-failed'
+      ) {
+        throw error;
+      }
+      handleFirestoreError(error, OperationType.WRITE, 'media_assets');
+      throw error;
+    }
   };
 
   const updateMediaAssetMeta = async (
@@ -1138,7 +1310,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       titlePt: string;
       descriptionPt?: string;
       section: MediaAssetSection;
-      isPublished: boolean;
+      status?: MediaAssetStatus;
+      isPublished?: boolean;
     }
   ) => {
     const prev = mediaAssets.find((m) => m.id === assetId);
@@ -1152,44 +1325,67 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             2000
           )
         : '';
-      await updateDoc(doc(db, 'media_assets', assetId), {
+      const nextStatus: MediaAssetStatus =
+        updates.status ??
+        (updates.isPublished !== undefined
+          ? updates.isPublished
+            ? 'published'
+            : 'draft'
+          : prev?.status || 'draft');
+      const nextPublished = nextStatus === 'published';
+
+      const payload: Record<string, unknown> = {
         titlePt,
         titleEn,
         descriptionPt,
         descriptionEn,
         section: updates.section,
-        isPublished: Boolean(updates.isPublished),
+        status: nextStatus,
+        isPublished: nextPublished,
         updatedAt: serverTimestamp(),
-      });
-      await refreshAdminData();
+      };
+      if (nextPublished && (!prev?.isPublished || !prev?.publishedAt)) {
+        payload.publishedAt = serverTimestamp();
+      }
+
+      await runWithFreshAuthRetry(() => updateDoc(doc(db, 'media_assets', assetId), payload));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`);
+    }
+  };
+
+  const setMediaAssetStatus = async (assetId: string, status: MediaAssetStatus) => {
+    try {
+      const isPublished = status === 'published';
+      const payload: Record<string, unknown> = {
+        status,
+        isPublished,
+        updatedAt: serverTimestamp(),
+      };
+      if (isPublished) {
+        payload.publishedAt = serverTimestamp();
+      }
+      await runWithFreshAuthRetry(() => updateDoc(doc(db, 'media_assets', assetId), payload));
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`);
     }
   };
 
   const toggleMediaAssetPublished = async (assetId: string, isPublished: boolean) => {
-    try {
-      await updateDoc(doc(db, 'media_assets', assetId), {
-        isPublished: Boolean(isPublished),
-        updatedAt: serverTimestamp(),
-      });
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`);
-    }
+    await setMediaAssetStatus(assetId, isPublished ? 'published' : 'draft');
   };
 
   const deleteMediaAsset = async (asset: MediaAsset) => {
     try {
+      invalidateMediaAssetCache(asset.id);
       if (asset.chunkCount > 0 || extractFirestoreMediaAssetId(asset.url, asset.storagePath)) {
-        await deleteFirestoreMediaAsset(asset.id);
+        await runWithFreshAuthRetry(() => deleteFirestoreMediaAsset(asset.id));
       } else {
-        await deleteDoc(doc(db, 'media_assets', asset.id));
-        if (asset.storagePath) {
-          await deleteStorageFile(asset.storagePath);
-        }
+        await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'media_assets', asset.id)));
       }
-      await refreshAdminData();
+      if (asset.storagePath && !asset.storagePath.startsWith('media_assets/')) {
+        await deleteStorageFile(asset.storagePath);
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `media_assets/${asset.id}`);
     }
@@ -1234,7 +1430,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (adminNotes !== undefined) {
         updates.adminNotes = adminNotes.slice(0, 1000);
       }
-      await updateDoc(doc(db, 'prayer_requests', id), updates);
+      await runWithFreshAuthRetry(() => updateDoc(doc(db, 'prayer_requests', id), updates));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`);
@@ -1243,7 +1439,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deletePrayerRequest = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'prayer_requests', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'prayer_requests', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `prayer_requests/${id}`);
@@ -1310,7 +1506,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         location: updates.location !== undefined ? updates.location.trim().slice(0, 160) : undefined,
         updatedAt: serverTimestamp(),
       });
-      await updateDoc(doc(db, 'testimonies', id), cleanUpdates);
+      await runWithFreshAuthRetry(() => updateDoc(doc(db, 'testimonies', id), cleanUpdates));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `testimonies/${id}`);
@@ -1319,7 +1515,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const deleteTestimony = async (id: string) => {
     try {
-      await deleteDoc(doc(db, 'testimonies', id));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'testimonies', id)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `testimonies/${id}`);
@@ -1334,18 +1530,25 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }) => {
     const cleanUid = payload.uid.trim();
     try {
-      await setDoc(
-        doc(db, 'admins', cleanUid),
-        stripUndefined({
-          uid: cleanUid,
-          email: payload.email.trim().slice(0, 180),
-          displayName: payload.displayName?.trim()
-            ? payload.displayName.trim().slice(0, 160)
-            : undefined,
-          role: payload.role,
-          createdAt: serverTimestamp(),
-        })
-      );
+      const adminRef = doc(db, 'admins', cleanUid);
+      await runWithFreshAuthRetry(async () => {
+        const existingSnap = await getDoc(adminRef).catch(() => null);
+        const existingCreatedAt = existingSnap?.exists()
+          ? existingSnap.data()?.createdAt
+          : undefined;
+        await setDoc(
+          adminRef,
+          stripUndefined({
+            uid: cleanUid,
+            email: payload.email.trim().slice(0, 180),
+            displayName: payload.displayName?.trim()
+              ? payload.displayName.trim().slice(0, 160)
+              : undefined,
+            role: payload.role,
+            createdAt: existingCreatedAt || serverTimestamp(),
+          })
+        );
+      });
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `admins/${cleanUid}`);
@@ -1354,7 +1557,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const removeAdminUser = async (uid: string) => {
     try {
-      await deleteDoc(doc(db, 'admins', uid));
+      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'admins', uid)));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `admins/${uid}`);
@@ -1364,53 +1567,55 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Explicit admin action to initialize institutional base docs (<= 10 docs per batch)
   const initializeMinistryDefaults = async () => {
     try {
-      // Batch 1: site_content + 7 ministries (8 docs)
-      const batch1 = writeBatch(db);
-      batch1.set(
-        doc(db, 'site_content', 'main'),
-        stripUndefined({
-          ...DEFAULT_SITE_CONTENT,
-          updatedAt: serverTimestamp(),
-        })
-      );
-      for (const m of DEFAULT_MINISTRIES) {
+      await runWithFreshAuthRetry(async () => {
+        // Batch 1: site_content + 7 ministries (8 docs)
+        const batch1 = writeBatch(db);
         batch1.set(
-          doc(db, 'ministries', m.id),
+          doc(db, 'site_content', 'main'),
           stripUndefined({
-            ...m,
+            ...DEFAULT_SITE_CONTENT,
             updatedAt: serverTimestamp(),
           })
         );
-      }
-      await batch1.commit();
+        for (const m of DEFAULT_MINISTRIES) {
+          batch1.set(
+            doc(db, 'ministries', m.id),
+            stripUndefined({
+              ...m,
+              updatedAt: serverTimestamp(),
+            })
+          );
+        }
+        await batch1.commit();
 
-      // Batch 2: schedules + announcements + sermons + events (7 docs)
-      const batch2 = writeBatch(db);
-      for (const s of DEFAULT_SCHEDULES) {
-        batch2.set(
-          doc(db, 'church_schedules', s.id),
-          stripUndefined({ ...s, updatedAt: serverTimestamp() })
-        );
-      }
-      for (const a of DEFAULT_ANNOUNCEMENTS) {
-        batch2.set(
-          doc(db, 'announcements', a.id),
-          stripUndefined({ ...a, updatedAt: serverTimestamp() })
-        );
-      }
-      for (const sr of DEFAULT_SERMONS) {
-        batch2.set(
-          doc(db, 'sermons', sr.id),
-          stripUndefined({ ...sr, updatedAt: serverTimestamp() })
-        );
-      }
-      for (const ev of DEFAULT_EVENTS) {
-        batch2.set(
-          doc(db, 'events', ev.id),
-          stripUndefined({ ...ev, updatedAt: serverTimestamp() })
-        );
-      }
-      await batch2.commit();
+        // Batch 2: schedules + announcements + sermons + events (7 docs)
+        const batch2 = writeBatch(db);
+        for (const s of DEFAULT_SCHEDULES) {
+          batch2.set(
+            doc(db, 'church_schedules', s.id),
+            stripUndefined({ ...s, updatedAt: serverTimestamp() })
+          );
+        }
+        for (const a of DEFAULT_ANNOUNCEMENTS) {
+          batch2.set(
+            doc(db, 'announcements', a.id),
+            stripUndefined({ ...a, updatedAt: serverTimestamp() })
+          );
+        }
+        for (const sr of DEFAULT_SERMONS) {
+          batch2.set(
+            doc(db, 'sermons', sr.id),
+            stripUndefined({ ...sr, updatedAt: serverTimestamp() })
+          );
+        }
+        for (const ev of DEFAULT_EVENTS) {
+          batch2.set(
+            doc(db, 'events', ev.id),
+            stripUndefined({ ...ev, updatedAt: serverTimestamp() })
+          );
+        }
+        await batch2.commit();
+      });
 
       setHasFirestoreSeed(true);
       await refreshAdminData();
@@ -1439,6 +1644,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       currentUser,
       isAdmin,
       isBootstrapAdmin,
+      recheckAdminSession,
       refreshPublicData,
       refreshAdminData,
       saveSiteContent,
@@ -1457,6 +1663,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       deleteBook,
       uploadMediaAsset,
       updateMediaAssetMeta,
+      setMediaAssetStatus,
       toggleMediaAssetPublished,
       deleteMediaAsset,
       submitPrayerRequest,
@@ -1488,6 +1695,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       currentUser,
       isAdmin,
       isBootstrapAdmin,
+      recheckAdminSession,
       refreshPublicData,
       refreshAdminData,
     ]

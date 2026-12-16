@@ -184,6 +184,7 @@
     "subtitle": "Stay informed about upcoming conferences, special services, prayer campaigns, and church news.",
     "upcomingEvents": "Upcoming Events",
     "galleryTitle": "Ministry Gallery",
+    "noGalleryImages": "No images have been published to the gallery yet.",
     "announcementsTitle": "Announcements & News",
     "noEvents": "New church events will be posted here soon by administration.",
     "noAnnouncements": "No active announcements at this time."
@@ -253,6 +254,10 @@
     "tabMedia": "Manage Images",
     "mediaSubtitle": "Manage all uploaded and published full-resolution images across every website section without cropping.",
     "mediaUploadBtn": "Upload New Image",
+    "mediaStatusLabel": "Publication Status",
+    "mediaStatusPublishedHint": "Published (Immediately visible to members and visitors)",
+    "mediaStatusDraftHint": "Draft (Visible only to administrators)",
+    "mediaStatusArchivedHint": "Archived (Hidden from members, kept for administrators)",
     "librarySubtitle": "Upload PDF books and covers for the congregation's Digital Library.",
     "libraryAddBook": "Add Book",
     "libraryEditBook": "Edit Book",

@@ -19,6 +19,7 @@ interface SmartImageProps {
   imgClassName?: string;
   style?: React.CSSProperties;
   disableFallback?: boolean;
+  cacheVersion?: string;
   onImageLoaded?: (info: SmartImageInfo) => void;
   onImageError?: () => void;
   onOpenFull?: (info: SmartImageInfo) => void;
@@ -34,6 +35,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   imgClassName = '',
   style,
   disableFallback = false,
+  cacheVersion,
   onImageLoaded,
   onImageError,
   onOpenFull,
@@ -48,6 +50,22 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [dims, setDims] = useState<{ width: number; height: number } | null>(null);
   const [usedFallback, setUsedFallback] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const onMediaUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ url?: string; assetId?: string }>).detail;
+      if (!detail) return;
+      if (
+        (detail.url && effectiveRawSrc === detail.url) ||
+        (detail.assetId && effectiveRawSrc.includes(detail.assetId))
+      ) {
+        setRefreshTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('church-media-updated', onMediaUpdated);
+    return () => window.removeEventListener('church-media-updated', onMediaUpdated);
+  }, [effectiveRawSrc]);
 
   useEffect(() => {
     let active = true;
@@ -89,7 +107,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
     return () => {
       active = false;
     };
-  }, [effectiveRawSrc, fallbackSrc, disableFallback]);
+  }, [effectiveRawSrc, fallbackSrc, disableFallback, cacheVersion, refreshTick]);
 
   const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;

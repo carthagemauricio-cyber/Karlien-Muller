@@ -216,6 +216,8 @@ export type MediaAssetSection =
   | 'library'
   | 'gallery';
 
+export type MediaAssetStatus = 'draft' | 'published' | 'archived';
+
 export interface MediaAsset {
   id: string;
   titlePt: string;
@@ -233,8 +235,9 @@ export interface MediaAsset {
   storagePath?: string;
   uploadedByUid: string;
   uploadedByEmail: string;
+  status: MediaAssetStatus;
   isPublished: boolean;
+  publishedAt?: string;
   createdAt?: string;
   updatedAt?: string;
 }
-

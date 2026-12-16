@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getFirestore as getFirestoreWithDb,
   limit,
   query,
   serverTimestamp,
@@ -14,10 +15,13 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
+  setPersistence,
   signInWithPopup,
   signOut,
+  User,
 } from 'firebase/auth';
 import {
   getStorage,
@@ -29,7 +33,7 @@ import {
 import toast from 'react-hot-toast';
 import i18n from '../i18n/config';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { MediaAsset, MediaAssetSection } from '../types';
+import { MediaAsset, MediaAssetSection, MediaAssetStatus } from '../types';
 import { resolveEnglishFromPortuguese } from './autoTranslate';
 import {
   extractFirestoreMediaAssetId,
@@ -41,16 +45,12 @@ import {
 } from './imageUtils';
 
 const app = initializeApp(firebaseConfig);
-const firestoreDb = getFirestoreInstance();
-
-function getFirestoreInstance() {
-  return getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
-}
-
-import { getFirestore as getFirestoreWithDb } from 'firebase/firestore';
+const firestoreDb = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
 
 export const db = firestoreDb;
 export const auth = getAuth(app);
+void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+
 export const storage = getStorage(app);
 storage.maxUploadRetryTime = 8000;
 storage.maxOperationRetryTime = 8000;
@@ -66,16 +66,123 @@ export const MAX_FIRESTORE_PDF_BYTES = 15 * 1024 * 1024;
 const RAW_CHUNK_BYTES = 337500; // Multiple of 3 -> 450,000 base64 chars per chunk
 const FIRESTORE_PDF_PREFIX = 'firestore://book_files/';
 
-let storageBucketUnavailable = false;
+let storageBucketUnavailableUntil = 0;
+let lastStorageErrorCode: string | null = null;
+const STORAGE_COOLDOWN_MS = 2 * 60 * 1000;
 const resolvedPdfUrlCache = new Map<string, string>();
 const inFlightPdfLoads = new Map<string, Promise<string>>();
 const resolvedMediaUrlCache = new Map<string, string>();
 const inFlightMediaLoads = new Map<string, Promise<string>>();
 const mediaMetaCache = new Map<string, { contentType: string; width: number; height: number }>();
 
+function isStorageCooldownActive(): boolean {
+  return Date.now() < storageBucketUnavailableUntil;
+}
+
+export function getMediaStorageDiagnostic(): {
+  bucketName: string;
+  storageReady: boolean;
+  lastErrorCode: string | null;
+} {
+  return {
+    bucketName: firebaseConfig.storageBucket || '',
+    storageReady: !isStorageCooldownActive(),
+    lastErrorCode: lastStorageErrorCode,
+  };
+}
+
+export function notifyMediaAssetUpdated(assetIdOrUrl: string): void {
+  if (typeof window === 'undefined' || !assetIdOrUrl) return;
+  const assetId = extractFirestoreMediaAssetId(assetIdOrUrl) || assetIdOrUrl;
+  const url = assetIdOrUrl.startsWith(FIRESTORE_MEDIA_PREFIX)
+    ? assetIdOrUrl
+    : `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
+  window.dispatchEvent(new CustomEvent('church-media-updated', { detail: { assetId, url } }));
+}
+
+export function invalidateMediaAssetCache(assetIdOrUrl: string): void {
+  if (!assetIdOrUrl) return;
+  const assetId = extractFirestoreMediaAssetId(assetIdOrUrl) || assetIdOrUrl;
+  const cacheKey = assetIdOrUrl.startsWith(FIRESTORE_MEDIA_PREFIX)
+    ? assetIdOrUrl
+    : `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
+  const prevUrl = resolvedMediaUrlCache.get(cacheKey);
+  if (prevUrl) {
+    try {
+      URL.revokeObjectURL(prevUrl);
+    } catch {
+      // Ignore revoke errors
+    }
+    resolvedMediaUrlCache.delete(cacheKey);
+  }
+  inFlightMediaLoads.delete(cacheKey);
+  mediaMetaCache.delete(cacheKey);
+  notifyMediaAssetUpdated(cacheKey);
+}
+
+export function isPermissionDeniedError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return (
+    code === 'permission-denied' ||
+    code === 'firestore/permission-denied' ||
+    msg.includes('Missing or insufficient permissions') ||
+    msg.includes('PERMISSION_DENIED')
+  );
+}
+
+export async function ensureFreshAdminToken(forceRefresh = false): Promise<User | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+
+  try {
+    if (!user.emailVerified || forceRefresh) {
+      await user.reload().catch(() => undefined);
+    }
+    const activeUser = auth.currentUser || user;
+    const tokenResult = await activeUser.getIdTokenResult(forceRefresh);
+    const expiresAtMs = Date.parse(tokenResult.expirationTime);
+    const needsRefresh =
+      forceRefresh || !Number.isFinite(expiresAtMs) || expiresAtMs - Date.now() < 5 * 60 * 1000;
+    if (needsRefresh) {
+      await activeUser.getIdToken(true);
+    }
+    return auth.currentUser || activeUser;
+  } catch {
+    try {
+      await user.getIdToken(true);
+    } catch {
+      // Ignore refresh failure; downstream call will surface accurate auth/permission error
+    }
+    return auth.currentUser || user;
+  }
+}
+
+export async function runWithFreshAuthRetry<T>(fn: () => Promise<T>): Promise<T> {
+  await ensureFreshAdminToken(false);
+  try {
+    return await fn();
+  } catch (err) {
+    if (isPermissionDeniedError(err) && auth.currentUser) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await ensureFreshAdminToken(true);
+      return await fn();
+    }
+    throw err;
+  }
+}
+
 export async function signInAdminWithGoogle() {
   try {
-    return await signInWithPopup(auth, googleProvider);
+    const cred = await signInWithPopup(auth, googleProvider);
+    if (cred?.user) {
+      await cred.user.reload().catch(() => undefined);
+      await cred.user.getIdToken(true).catch(() => undefined);
+    }
+    return cred;
   } catch (err: unknown) {
     const code =
       typeof err === 'object' && err !== null && 'code' in err
@@ -159,14 +266,16 @@ export function handleFirestoreError(
   console.error('Firestore Error:', JSON.stringify(errInfo));
 
   if (!options?.silentToast) {
-    if (errorMessage.includes('Missing or insufficient permissions')) {
-      toast.error(
-        i18n.t(
-          'common.permission_error',
-          'Permissão insuficiente. Inicie sessão como administrador autorizado.'
-        ),
-        { duration: 5000 }
+    if (isPermissionDeniedError(error) || errorMessage.includes('Missing or insufficient permissions')) {
+      const user = auth.currentUser;
+      const baseMsg = i18n.t(
+        'common.permission_error',
+        'Permissão insuficiente. Inicie sessão como administrador autorizado.'
       );
+      const diagnosticSuffix = !user
+        ? ''
+        : ` (${user.email || user.uid}${path ? ` · ${path}` : ''})`;
+      toast.error(`${baseMsg}${diagnosticSuffix}`, { duration: 6000 });
     } else if (errorMessage.includes('Quota exceeded')) {
       toast.error(
         i18n.t(
@@ -213,7 +322,17 @@ function isStorageUnavailableError(code: string): boolean {
     code === 'storage/project-not-found' ||
     code === 'storage/retry-limit-exceeded' ||
     code === 'storage/unauthorized' ||
-    code === 'storage/unauthenticated'
+    code === 'storage/unauthenticated' ||
+    code === 'storage/canceled'
+  );
+}
+
+function isPermanentBucketUnavailable(code: string): boolean {
+  return (
+    code === 'storage/unknown' ||
+    code === 'storage/bucket-not-found' ||
+    code === 'storage/project-not-found' ||
+    code === 'storage/retry-limit-exceeded'
   );
 }
 
@@ -224,11 +343,14 @@ export async function uploadFileToStorage(
   contentType: string,
   onProgress?: (percent: number) => void
 ): Promise<{ url: string; storagePath: string }> {
-  if (storageBucketUnavailable) {
-    const unavailableErr = new Error('storage/bucket-not-found');
-    (unavailableErr as Error & { code?: string }).code = 'storage/bucket-not-found';
+  if (isStorageCooldownActive()) {
+    const unavailableErr = new Error(lastStorageErrorCode || 'storage/bucket-not-found');
+    (unavailableErr as Error & { code?: string }).code =
+      lastStorageErrorCode || 'storage/bucket-not-found';
     throw unavailableErr;
   }
+
+  await ensureFreshAdminToken(false);
 
   const safeName = originalName
     .normalize('NFD')
@@ -250,11 +372,12 @@ export async function uploadFileToStorage(
       } catch {
         // Ignore cancel failure
       }
-      storageBucketUnavailable = true;
+      lastStorageErrorCode = 'storage/retry-limit-exceeded';
+      storageBucketUnavailableUntil = Date.now() + STORAGE_COOLDOWN_MS;
       const timeoutErr = new Error('storage/retry-limit-exceeded');
       (timeoutErr as Error & { code?: string }).code = 'storage/retry-limit-exceeded';
       reject(timeoutErr);
-    }, 12000);
+    }, 10000);
 
     task.on(
       'state_changed',
@@ -266,8 +389,9 @@ export async function uploadFileToStorage(
       (err) => {
         clearTimeout(timeoutId);
         const code = getStorageErrorCode(err);
-        if (isStorageUnavailableError(code)) {
-          storageBucketUnavailable = true;
+        if (isPermanentBucketUnavailable(code)) {
+          lastStorageErrorCode = code;
+          storageBucketUnavailableUntil = Date.now() + STORAGE_COOLDOWN_MS;
         }
         reject(err);
       },
@@ -275,6 +399,8 @@ export async function uploadFileToStorage(
         clearTimeout(timeoutId);
         try {
           const url = await getDownloadURL(task.snapshot.ref);
+          lastStorageErrorCode = null;
+          storageBucketUnavailableUntil = 0;
           resolve({ url, storagePath });
         } catch (err) {
           reject(err);
@@ -350,32 +476,36 @@ export async function uploadPdfToFirestoreChunks(
   const fileId = makeBookFileId();
   const fileDocRef = doc(db, 'book_files', fileId);
 
-  await setDoc(fileDocRef, {
-    id: fileId,
-    fileName: (file.name.trim() || 'livro.pdf').slice(0, 240),
-    contentType: 'application/pdf',
-    fileSizeBytes: file.size,
-    chunkCount: chunks.length,
-    isPublished: Boolean(isPublished),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  await runWithFreshAuthRetry(() =>
+    setDoc(fileDocRef, {
+      id: fileId,
+      fileName: (file.name.trim() || 'livro.pdf').slice(0, 240),
+      contentType: 'application/pdf',
+      fileSizeBytes: file.size,
+      chunkCount: chunks.length,
+      isPublished: Boolean(isPublished),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
 
   onProgress?.(15);
 
   try {
     const BATCH_LIMIT = 8;
     for (let start = 0; start < chunks.length; start += BATCH_LIMIT) {
-      const batch = writeBatch(db);
       const end = Math.min(start + BATCH_LIMIT, chunks.length);
-      for (let i = start; i < end; i++) {
-        const chunkId = `c_${String(i).padStart(4, '0')}`;
-        batch.set(doc(db, 'book_files', fileId, 'chunks', chunkId), {
-          index: i,
-          data: chunks[i],
-        });
-      }
-      await batch.commit();
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        for (let i = start; i < end; i++) {
+          const chunkId = `c_${String(i).padStart(4, '0')}`;
+          batch.set(doc(db, 'book_files', fileId, 'chunks', chunkId), {
+            index: i,
+            data: chunks[i],
+          });
+        }
+        await batch.commit();
+      });
       onProgress?.(15 + Math.round((end / chunks.length) * 85));
     }
   } catch (err) {
@@ -398,7 +528,7 @@ export async function uploadPdfBookFile(
   isPublished: boolean,
   onProgress?: (percent: number) => void
 ): Promise<{ url: string; storagePath: string }> {
-  if (!storageBucketUnavailable) {
+  if (!isStorageCooldownActive()) {
     try {
       return await uploadFileToStorage(
         'library/pdfs',
@@ -535,17 +665,7 @@ async function deleteMediaChunksOnly(assetId: string): Promise<void> {
 
 export async function deleteFirestoreMediaAsset(assetId: string): Promise<void> {
   if (!assetId) return;
-  const cacheKey = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
-  const prevUrl = resolvedMediaUrlCache.get(cacheKey);
-  if (prevUrl) {
-    try {
-      URL.revokeObjectURL(prevUrl);
-    } catch {
-      // Ignore revoke error
-    }
-    resolvedMediaUrlCache.delete(cacheKey);
-  }
-  mediaMetaCache.delete(cacheKey);
+  invalidateMediaAssetCache(assetId);
   try {
     await deleteMediaChunksOnly(assetId);
     await deleteDoc(doc(db, 'media_assets', assetId));
@@ -559,11 +679,16 @@ export async function uploadOriginalImageAsset(options: {
   section: MediaAssetSection;
   titlePt?: string;
   descriptionPt?: string;
-  isPublished: boolean;
+  status?: MediaAssetStatus;
+  isPublished?: boolean;
   existingAssetId?: string;
   onProgress?: (percent: number) => void;
 }): Promise<MediaAsset> {
-  const { file, section, isPublished, existingAssetId, onProgress } = options;
+  const { file, section, existingAssetId, onProgress } = options;
+  const resolvedStatus: MediaAssetStatus =
+    options.status ?? (options.isPublished === false ? 'draft' : 'published');
+  const publishedBool = resolvedStatus === 'published';
+
   const contentType = validateImageFile(file);
   const { width, height } = await readImageDimensions(file);
   onProgress?.(10);
@@ -579,12 +704,60 @@ export async function uploadOriginalImageAsset(options: {
     ? resolveEnglishFromPortuguese(descriptionPt).slice(0, 2000)
     : '';
 
-  const uploadedByUid = auth.currentUser?.uid || 'admin';
-  const uploadedByEmail = auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
+  const activeUser = await ensureFreshAdminToken(false);
+  const uploadedByUid = activeUser?.uid || auth.currentUser?.uid || 'admin';
+  const uploadedByEmail = activeUser?.email || auth.currentUser?.email || BOOTSTRAP_ADMIN_EMAIL;
   const cleanFileName = (file.name.trim() || 'imagem.jpg').slice(0, 240);
   const assetId = existingAssetId || makeMediaAssetId();
 
-  if (!storageBucketUnavailable) {
+  const upsertMediaMetadata = async (
+    metaPayload: Record<string, unknown>,
+    newStoragePath?: string
+  ) => {
+    const assetRef = doc(db, 'media_assets', assetId);
+    let previousStoragePath: string | undefined;
+    await runWithFreshAuthRetry(async () => {
+      if (existingAssetId) {
+        await deleteMediaChunksOnly(assetId).catch(() => undefined);
+        const existingSnap = await getDoc(assetRef).catch(() => null);
+        const existingData = existingSnap?.exists() ? existingSnap.data() : undefined;
+        const existingCreatedAt = existingData?.createdAt;
+        const existingPublishedAt = existingData?.publishedAt;
+        if (typeof existingData?.storagePath === 'string') {
+          previousStoragePath = existingData.storagePath;
+        }
+        const finalPayload: Record<string, unknown> = {
+          ...metaPayload,
+          createdAt: existingCreatedAt || serverTimestamp(),
+        };
+        if (publishedBool) {
+          finalPayload.publishedAt = existingPublishedAt || serverTimestamp();
+        } else if (existingPublishedAt) {
+          finalPayload.publishedAt = existingPublishedAt;
+        }
+        await setDoc(assetRef, finalPayload);
+      } else {
+        const finalPayload: Record<string, unknown> = {
+          ...metaPayload,
+          createdAt: serverTimestamp(),
+        };
+        if (publishedBool) {
+          finalPayload.publishedAt = serverTimestamp();
+        }
+        await setDoc(assetRef, finalPayload);
+      }
+    });
+
+    if (
+      previousStoragePath &&
+      previousStoragePath !== newStoragePath &&
+      !previousStoragePath.startsWith('media_assets/')
+    ) {
+      await deleteStorageFile(previousStoragePath).catch(() => undefined);
+    }
+  };
+
+  if (!isStorageCooldownActive()) {
     try {
       const storageRes = await uploadFileToStorage(
         'media/images',
@@ -593,7 +766,6 @@ export async function uploadOriginalImageAsset(options: {
         contentType,
         (pct) => onProgress?.(10 + Math.round(pct * 0.85))
       );
-      const assetRef = doc(db, 'media_assets', assetId);
       const metaPayload = {
         id: assetId,
         titlePt: safeTitle,
@@ -611,15 +783,12 @@ export async function uploadOriginalImageAsset(options: {
         storagePath: storageRes.storagePath,
         uploadedByUid,
         uploadedByEmail,
-        isPublished: Boolean(isPublished),
+        status: resolvedStatus,
+        isPublished: publishedBool,
         updatedAt: serverTimestamp(),
       };
-      if (existingAssetId) {
-        await deleteMediaChunksOnly(assetId).catch(() => undefined);
-        await updateDoc(assetRef, metaPayload);
-      } else {
-        await setDoc(assetRef, { ...metaPayload, createdAt: serverTimestamp() });
-      }
+      await upsertMediaMetadata(metaPayload, storageRes.storagePath);
+      notifyMediaAssetUpdated(assetId);
       onProgress?.(100);
       return {
         id: assetId,
@@ -638,7 +807,9 @@ export async function uploadOriginalImageAsset(options: {
         storagePath: storageRes.storagePath,
         uploadedByUid,
         uploadedByEmail,
-        isPublished: Boolean(isPublished),
+        status: resolvedStatus,
+        isPublished: publishedBool,
+        publishedAt: publishedBool ? new Date().toISOString() : undefined,
         updatedAt: new Date().toISOString(),
       };
     } catch (err) {
@@ -649,7 +820,7 @@ export async function uploadOriginalImageAsset(options: {
     }
   }
 
-  // Fallback to lossless original-byte Firestore chunks
+  // Fallback to lossless original-byte Firestore chunks subcollection
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const chunks: string[] = [];
@@ -661,7 +832,6 @@ export async function uploadOriginalImageAsset(options: {
 
   const url = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
   const storagePath = `media_assets/${assetId}`;
-  const assetRef = doc(db, 'media_assets', assetId);
 
   const metaPayload = {
     id: assetId,
@@ -680,30 +850,28 @@ export async function uploadOriginalImageAsset(options: {
     storagePath,
     uploadedByUid,
     uploadedByEmail,
-    isPublished: Boolean(isPublished),
+    status: resolvedStatus,
+    isPublished: publishedBool,
     updatedAt: serverTimestamp(),
   };
 
-  if (existingAssetId) {
-    await deleteMediaChunksOnly(assetId).catch(() => undefined);
-    await updateDoc(assetRef, metaPayload);
-  } else {
-    await setDoc(assetRef, { ...metaPayload, createdAt: serverTimestamp() });
-  }
+  await upsertMediaMetadata(metaPayload, storagePath);
 
   try {
     const BATCH_LIMIT = 8;
     for (let start = 0; start < chunks.length; start += BATCH_LIMIT) {
-      const batch = writeBatch(db);
       const end = Math.min(start + BATCH_LIMIT, chunks.length);
-      for (let i = start; i < end; i++) {
-        const chunkId = `c_${String(i).padStart(4, '0')}`;
-        batch.set(doc(db, 'media_assets', assetId, 'chunks', chunkId), {
-          index: i,
-          data: chunks[i],
-        });
-      }
-      await batch.commit();
+      await runWithFreshAuthRetry(async () => {
+        const batch = writeBatch(db);
+        for (let i = start; i < end; i++) {
+          const chunkId = `c_${String(i).padStart(4, '0')}`;
+          batch.set(doc(db, 'media_assets', assetId, 'chunks', chunkId), {
+            index: i,
+            data: chunks[i],
+          });
+        }
+        await batch.commit();
+      });
       onProgress?.(20 + Math.round((end / chunks.length) * 80));
     }
   } catch (err) {
@@ -724,6 +892,7 @@ export async function uploadOriginalImageAsset(options: {
   const freshBlobUrl = URL.createObjectURL(new Blob([bytes], { type: contentType }));
   resolvedMediaUrlCache.set(url, freshBlobUrl);
   mediaMetaCache.set(url, { contentType, width, height });
+  notifyMediaAssetUpdated(url);
 
   return {
     id: assetId,
@@ -742,7 +911,9 @@ export async function uploadOriginalImageAsset(options: {
     storagePath,
     uploadedByUid,
     uploadedByEmail,
-    isPublished: Boolean(isPublished),
+    status: resolvedStatus,
+    isPublished: publishedBool,
+    publishedAt: publishedBool ? new Date().toISOString() : undefined,
     updatedAt: new Date().toISOString(),
   };
 }

@@ -55,6 +55,10 @@ service cloud.firestore {
       return !(key in data) || (data[key] is int || data[key] is float);
     }
 
+    function isOptionalTimestamp(data, key) {
+      return !(key in data) || (data[key] is timestamp);
+    }
+
     // --- Validation Blueprints ---
     function isValidSiteContent(data) {
       return data.keys().hasAll(['sloganPt', 'sloganEn', 'heroTitlePt', 'heroTitleEn', 'updatedAt'])
@@ -283,8 +287,12 @@ service cloud.firestore {
         && isOptionalString(data, 'descriptionEn', 3000)
         && isOptionalString(data, 'coverImageUrl', 250000)
         && isOptionalString(data, 'coverStoragePath', 400)
-        && data.pdfUrl is string && data.pdfUrl.size() >= 8 && data.pdfUrl.size() <= 2000
-        && (data.pdfUrl.matches('^https?://.*') || data.pdfUrl.matches('^firestore://book_files/[a-zA-Z0-9_\\-]+$'))
+        && data.pdfUrl is string && data.pdfUrl.size() >= 2 && data.pdfUrl.size() <= 2000
+        && (
+          data.pdfUrl.matches('^https?://.*') ||
+          data.pdfUrl.matches('^/.*') ||
+          data.pdfUrl.matches('^firestore://book_files/[a-zA-Z0-9_\\-]+$')
+        )
         && isOptionalString(data, 'pdfStoragePath', 400)
         && isOptionalString(data, 'fileName', 240)
         && isOptionalNumber(data, 'fileSizeBytes')
@@ -325,7 +333,7 @@ service cloud.firestore {
           'id', 'titlePt', 'titleEn', 'descriptionPt', 'descriptionEn',
           'section', 'fileName', 'contentType', 'fileSizeBytes', 'width', 'height',
           'chunkCount', 'url', 'storagePath', 'uploadedByUid', 'uploadedByEmail',
-          'isPublished', 'createdAt', 'updatedAt'
+          'status', 'isPublished', 'publishedAt', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
@@ -335,7 +343,7 @@ service cloud.firestore {
         && data.section in ['institutional', 'ministry', 'event', 'library', 'gallery']
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
         && data.contentType in ['image/jpeg', 'image/png', 'image/webp']
-        && (data.fileSizeBytes is int || data.fileSizeBytes is float) && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 15000000
+        && (data.fileSizeBytes is int || data.fileSizeBytes is float) && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 16000000
         && (data.width is int || data.width is float) && data.width >= 1 && data.width <= 20000
         && (data.height is int || data.height is float) && data.height >= 1 && data.height <= 20000
         && (data.chunkCount is int || data.chunkCount is float) && data.chunkCount >= 0 && data.chunkCount <= 100
@@ -349,6 +357,13 @@ service cloud.firestore {
         && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
         && data.uploadedByEmail is string && data.uploadedByEmail.size() >= 3 && data.uploadedByEmail.size() <= 180
         && data.isPublished is bool
+        && (
+          !('status' in data) || (
+            data.status in ['draft', 'published', 'archived']
+            && ((data.status == 'published' && data.isPublished == true) || (data.status != 'published' && data.isPublished == false))
+          )
+        )
+        && isOptionalTimestamp(data, 'publishedAt')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -382,7 +397,7 @@ service cloud.firestore {
       allow get: if isValidId(ministryId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(ministryId);
     }
 
@@ -391,7 +406,7 @@ service cloud.firestore {
       allow get: if isValidId(scheduleId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(scheduleId);
     }
 
@@ -400,7 +415,7 @@ service cloud.firestore {
       allow get: if isValidId(announcementId) && (existing().isActive == true || isAdmin());
       allow list: if existing().isActive == true || isAdmin();
       allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(announcementId);
     }
 
@@ -409,7 +424,7 @@ service cloud.firestore {
       allow get: if isValidId(sermonId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(sermonId);
     }
 
@@ -418,7 +433,7 @@ service cloud.firestore {
       allow get: if isValidId(eventId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(eventId);
     }
 
@@ -477,7 +492,7 @@ service cloud.firestore {
       allow get: if isValidId(bookId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && (!('id' in existing()) || incoming().id == existing().id) && ((!('createdAt' in existing()) && incoming().createdAt == request.time) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(bookId);
     }
 
@@ -505,12 +520,29 @@ service cloud.firestore {
       }
     }
 
-    // Original-Resolution Media Assets & Gallery (Public reads published only; any authorized admin manages all)
+    // Original-Resolution Media Assets & Gallery (Public/Members read published only; any authorized admin manages all statuses)
     match /media_assets/{assetId} {
       allow get: if isValidId(assetId) && (existing().isPublished == true || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == assetId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(assetId) && isValidMediaAsset(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow create: if isAdmin()
+        && isValidId(assetId)
+        && isValidMediaAsset(incoming())
+        && incoming().id == assetId
+        && (!('publishedAt' in incoming()) || incoming().publishedAt == request.time)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(assetId)
+        && isValidMediaAsset(incoming())
+        && incoming().id == assetId
+        && (!('id' in existing()) || incoming().id == existing().id)
+        && ((!('createdAt' in existing()) && incoming().createdAt == request.time) || incoming().createdAt == existing().createdAt)
+        && (
+          !('publishedAt' in incoming()) ||
+          ('publishedAt' in existing() && incoming().publishedAt == existing().publishedAt) ||
+          incoming().publishedAt == request.time
+        )
+        && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(assetId);
 
       match /chunks/{chunkId} {

@@ -285,7 +285,9 @@
         "storagePath": { "type": "string", "maxLength": 400 },
         "uploadedByUid": { "type": "string", "maxLength": 128 },
         "uploadedByEmail": { "type": "string", "maxLength": 180 },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
         "isPublished": { "type": "boolean" },
+        "publishedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

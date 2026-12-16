@@ -1,0 +1,62 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email == 'carthagemauricio@gmail.com' ||
+          request.auth.token.email.lower() == 'carthagemauricio@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Uploaded church images & library covers
+    match /media/images/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && (
+          request.resource == null || (
+            request.resource.size <= 16 * 1024 * 1024 &&
+            request.resource.contentType.matches('image/(jpeg|png|webp)')
+          )
+        );
+    }
+
+    match /library/covers/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && (
+          request.resource == null || (
+            request.resource.size <= 16 * 1024 * 1024 &&
+            request.resource.contentType.matches('image/(jpeg|png|webp)')
+          )
+        );
+    }
+
+    match /library/pdfs/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && (
+          request.resource == null || (
+            request.resource.size <= 20 * 1024 * 1024 &&
+            request.resource.contentType == 'application/pdf'
+          )
+        );
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

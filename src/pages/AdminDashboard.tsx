@@ -17,6 +17,7 @@ import {
   Megaphone,
   MessageSquareQuote,
   Plus,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -29,6 +30,7 @@ import { useChurchStore } from '../store';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   getStorageErrorCode,
+  isPermissionDeniedError,
   signInAdminWithGoogle,
   signOutAdmin,
   uploadPdfBookFile,
@@ -109,6 +111,7 @@ export const AdminDashboard: React.FC = () => {
     currentUser,
     isAdmin,
     isBootstrapAdmin,
+    recheckAdminSession,
     saveSiteContent,
     saveMinistry,
     deleteMinistry,
@@ -136,6 +139,8 @@ export const AdminDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [contentDraft, setContentDraft] = useState<SiteContent>(siteContent);
   const [saving, setSaving] = useState(false);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [recheckingAuth, setRecheckingAuth] = useState(false);
 
   // Ministry editing
   const [editingMinistry, setEditingMinistry] = useState<Ministry | null>(null);
@@ -218,14 +223,45 @@ export const AdminDashboard: React.FC = () => {
               bootstrapEmail: BOOTSTRAP_ADMIN_EMAIL,
             })}
           </p>
-          <button
-            type="button"
-            onClick={() => signOutAdmin()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100"
-          >
-            <LogOut size={16} />
-            <span>{t('admin.signOutBtn')}</span>
-          </button>
+          <div className="rounded-xl bg-ivory-100 border border-ivory-200 px-4 py-3 text-left text-xs text-espresso-700 space-y-1">
+            <p>
+              <span className="font-semibold">Email:</span> {currentUser.email || '—'}
+            </p>
+            <p className="font-mono-tabular break-all">
+              <span className="font-semibold font-sans">UID:</span> {currentUser.uid}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              disabled={recheckingAuth}
+              onClick={async () => {
+                setRecheckingAuth(true);
+                try {
+                  const ok = await recheckAdminSession();
+                  if (ok) {
+                    toast.success(t('admin.savedSuccess'));
+                  } else {
+                    toast.error(t('common.permission_error'));
+                  }
+                } finally {
+                  setRecheckingAuth(false);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
+            >
+              <RefreshCw size={16} className={recheckingAuth ? 'animate-spin' : ''} />
+              <span>{recheckingAuth ? t('common.loading') : 'Verificar Permissões'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => signOutAdmin()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100"
+            >
+              <LogOut size={16} />
+              <span>{t('admin.signOutBtn')}</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -883,15 +919,19 @@ export const AdminDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={busyActionId === `del_min_${m.id}`}
                     onClick={async () => {
+                      setBusyActionId(`del_min_${m.id}`);
                       try {
                         await deleteMinistry(m.id);
                         toast.success(t('admin.deletedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
+                      } finally {
+                        setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
                     <Trash2 size={15} />
@@ -1123,15 +1163,19 @@ export const AdminDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={busyActionId === `del_sched_${s.id}`}
                     onClick={async () => {
+                      setBusyActionId(`del_sched_${s.id}`);
                       try {
                         await deleteSchedule(s.id);
                         toast.success(t('admin.deletedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
+                      } finally {
+                        setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -1374,15 +1418,19 @@ export const AdminDashboard: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={busyActionId === `del_sermon_${sr.id}`}
                     onClick={async () => {
+                      setBusyActionId(`del_sermon_${sr.id}`);
                       try {
                         await deleteSermon(sr.id);
                         toast.success(t('admin.deletedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
+                      } finally {
+                        setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -1589,15 +1637,19 @@ export const AdminDashboard: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={busyActionId === `del_ev_${ev.id}`}
                       onClick={async () => {
+                        setBusyActionId(`del_ev_${ev.id}`);
                         try {
                           await deleteEvent(ev.id);
                           toast.success(t('admin.deletedSuccess'));
                         } catch {
                           // Handled via handleFirestoreError
+                        } finally {
+                          setBusyActionId(null);
                         }
                       }}
-                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -1773,15 +1825,19 @@ export const AdminDashboard: React.FC = () => {
                     </button>
                     <button
                       type="button"
+                      disabled={busyActionId === `del_ann_${ann.id}`}
                       onClick={async () => {
+                        setBusyActionId(`del_ann_${ann.id}`);
                         try {
                           await deleteAnnouncement(ann.id);
                           toast.success(t('admin.deletedSuccess'));
                         } catch {
                           // Handled via handleFirestoreError
+                        } finally {
+                          setBusyActionId(null);
                         }
                       }}
-                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -2011,6 +2067,8 @@ export const AdminDashboard: React.FC = () => {
                             const code = getStorageErrorCode(err);
                             if (code === 'pdf/too-large') {
                               toast.error(t('admin.libraryPdfTooLarge'), { duration: 6000 });
+                            } else if (isPermissionDeniedError(err)) {
+                              toast.error(t('common.permission_error'), { duration: 6000 });
                             } else {
                               toast.error(
                                 code
@@ -2137,8 +2195,8 @@ export const AdminDashboard: React.FC = () => {
                               toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
                             } else if (code === 'image/too-large') {
                               toast.error('A imagem excede o limite de 15 MB.');
-                            } else {
-                              toast.error(t('admin.libraryStorageError'));
+                            } else if (code === 'image/empty' || code === 'image/decode-failed') {
+                              toast.error('Não foi possível ler a imagem seleccionada.');
                             }
                           } finally {
                             setUploadingCover(false);
@@ -2333,15 +2391,19 @@ export const AdminDashboard: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        disabled={busyActionId === `pub_book_${book.id}`}
                         onClick={async () => {
+                          setBusyActionId(`pub_book_${book.id}`);
                           try {
                             await toggleBookPublished(book.id, !book.isPublished);
                             toast.success(t('admin.savedSuccess'));
                           } catch {
                             // Handled via handleFirestoreError
+                          } finally {
+                            setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold disabled:opacity-60"
                       >
                         {book.isPublished ? <EyeOff size={14} /> : <Eye size={14} />}
                         <span>
@@ -2363,15 +2425,19 @@ export const AdminDashboard: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        disabled={busyActionId === `del_book_${book.id}`}
                         onClick={async () => {
+                          setBusyActionId(`del_book_${book.id}`);
                           try {
                             await deleteBook(book);
                             toast.success(t('admin.deletedSuccess'));
                           } catch {
                             // Handled via handleFirestoreError
+                          } finally {
+                            setBusyActionId(null);
                           }
                         }}
-                        className="p-2 rounded-lg text-red-700 hover:bg-red-50"
+                        className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
                         <Trash2 size={15} />
@@ -2445,15 +2511,19 @@ export const AdminDashboard: React.FC = () => {
                     {req.status !== 'prayed' && (
                       <button
                         type="button"
+                        disabled={busyActionId === `prayed_${req.id}`}
                         onClick={async () => {
+                          setBusyActionId(`prayed_${req.id}`);
                           try {
                             await updatePrayerRequestStatus(req.id, 'prayed');
                             toast.success(t('admin.savedSuccess'));
                           } catch {
                             // Handled via handleFirestoreError
+                          } finally {
+                            setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
                       >
                         <Check size={14} />
                         <span>{t('admin.markPrayed')}</span>
@@ -2462,30 +2532,38 @@ export const AdminDashboard: React.FC = () => {
                     {req.status !== 'archived' && (
                       <button
                         type="button"
+                        disabled={busyActionId === `arch_${req.id}`}
                         onClick={async () => {
+                          setBusyActionId(`arch_${req.id}`);
                           try {
                             await updatePrayerRequestStatus(req.id, 'archived');
                             toast.success(t('admin.savedSuccess'));
                           } catch {
                             // Handled via handleFirestoreError
+                          } finally {
+                            setBusyActionId(null);
                           }
                         }}
-                        className="px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold"
+                        className="px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
                       >
                         {t('admin.archive')}
                       </button>
                     )}
                     <button
                       type="button"
+                      disabled={busyActionId === `del_prayer_${req.id}`}
                       onClick={async () => {
+                        setBusyActionId(`del_prayer_${req.id}`);
                         try {
                           await deletePrayerRequest(req.id);
                           toast.success(t('admin.deletedSuccess'));
                         } catch {
                           // Handled via handleFirestoreError
+                        } finally {
+                          setBusyActionId(null);
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
                     >
                       <Trash2 size={14} />
                       <span>{t('common.delete')}</span>
@@ -2602,15 +2680,19 @@ export const AdminDashboard: React.FC = () => {
                 {item.status !== 'approved' && (
                   <button
                     type="button"
+                    disabled={busyActionId === `app_test_${item.id}`}
                     onClick={async () => {
+                      setBusyActionId(`app_test_${item.id}`);
                       try {
                         await updateTestimony(item.id, { status: 'approved' });
                         toast.success(t('admin.savedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
+                      } finally {
+                        setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
                   >
                     <Check size={14} />
                     <span>{t('admin.approve')}</span>
@@ -2619,15 +2701,19 @@ export const AdminDashboard: React.FC = () => {
                 {item.status !== 'rejected' && (
                   <button
                     type="button"
+                    disabled={busyActionId === `rej_test_${item.id}`}
                     onClick={async () => {
+                      setBusyActionId(`rej_test_${item.id}`);
                       try {
                         await updateTestimony(item.id, { status: 'rejected' });
                         toast.success(t('admin.savedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
+                      } finally {
+                        setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
                   >
                     <X size={14} />
                     <span>{t('admin.reject')}</span>
@@ -2642,15 +2728,19 @@ export const AdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={busyActionId === `del_test_${item.id}`}
                   onClick={async () => {
+                    setBusyActionId(`del_test_${item.id}`);
                     try {
                       await deleteTestimony(item.id);
                       toast.success(t('admin.deletedSuccess'));
                     } catch {
                       // Handled via handleFirestoreError
+                    } finally {
+                      setBusyActionId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
                 >
                   <Trash2 size={14} />
                   <span>{t('common.delete')}</span>
@@ -2743,15 +2833,19 @@ export const AdminDashboard: React.FC = () => {
                 </div>
                 <button
                   type="button"
+                  disabled={busyActionId === `del_adm_${adm.uid}`}
                   onClick={async () => {
+                    setBusyActionId(`del_adm_${adm.uid}`);
                     try {
                       await removeAdminUser(adm.uid);
                       toast.success(t('admin.deletedSuccess'));
                     } catch {
                       // Handled via handleFirestoreError
+                    } finally {
+                      setBusyActionId(null);
                     }
                   }}
-                  className="p-2 rounded-lg text-red-700 hover:bg-red-50"
+                  className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
                   <Trash2 size={16} />
                 </button>

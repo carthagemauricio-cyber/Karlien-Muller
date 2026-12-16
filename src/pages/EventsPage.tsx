@@ -8,6 +8,21 @@ import { getLocalizedField } from '../lib/autoTranslate';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 
+function formatGalleryDate(iso: string | undefined, lang: 'pt' | 'en'): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'pt-MZ', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(d);
+  } catch {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
 export const EventsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { events, announcements, mediaAssets } = useChurchStore();
@@ -17,7 +32,7 @@ export const EventsPage: React.FC = () => {
   const activeAnnouncements = announcements.filter((a) => a.isActive);
   const publishedEvents = events.filter((e) => e.isPublished);
   const publishedGallery = mediaAssets.filter(
-    (m) => m.isPublished && m.section === 'gallery'
+    (m) => m.status === 'published' && m.isPublished && m.section === 'gallery'
   );
 
   return (
@@ -110,15 +125,19 @@ export const EventsPage: React.FC = () => {
         )}
       </section>
 
-      {publishedGallery.length > 0 && (
-        <section className="space-y-6">
-          <div className="flex items-center gap-2.5">
-            <ImageIcon size={22} className="text-champagne-700" />
-            <h2 className="font-display text-3xl font-bold text-espresso-900">
-              {t('events.galleryTitle')}
-            </h2>
-          </div>
+      <section className="space-y-6">
+        <div className="flex items-center gap-2.5">
+          <ImageIcon size={22} className="text-champagne-700" />
+          <h2 className="font-display text-3xl font-bold text-espresso-900">
+            {t('events.galleryTitle')}
+          </h2>
+        </div>
 
+        {publishedGallery.length === 0 ? (
+          <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-espresso-600">
+            {t('events.noGalleryImages')}
+          </div>
+        ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 items-start">
             {publishedGallery.map((item) => {
               const title = getLocalizedField(lang, item.titlePt, item.titleEn);
@@ -126,6 +145,10 @@ export const EventsPage: React.FC = () => {
                 lang,
                 item.descriptionPt || '',
                 item.descriptionEn
+              );
+              const publishedDateLabel = formatGalleryDate(
+                item.publishedAt || item.createdAt,
+                lang
               );
               return (
                 <article
@@ -137,6 +160,7 @@ export const EventsPage: React.FC = () => {
                       src={item.url}
                       alt={title}
                       disableFallback
+                      cacheVersion={item.updatedAt}
                       imgClassName="max-h-[520px]"
                       onOpenFull={() =>
                         setPreviewImage({
@@ -154,6 +178,11 @@ export const EventsPage: React.FC = () => {
                     />
                   </div>
                   <div className="p-5 space-y-1.5">
+                    {publishedDateLabel && (
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-champagne-700">
+                        {publishedDateLabel}
+                      </p>
+                    )}
                     <h3 className="font-display text-xl font-bold text-espresso-900">
                       {title}
                     </h3>
@@ -167,8 +196,8 @@ export const EventsPage: React.FC = () => {
               );
             })}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       <section className="space-y-6">
         <h2 className="font-display text-3xl font-bold text-espresso-900">

@@ -56,8 +56,8 @@ export const ImageField: React.FC<ImageFieldProps> = ({
         toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
       } else if (code === 'image/too-large') {
         toast.error('A imagem excede o limite de 15 MB. Comprima ligeiramente ou forneça um link HTTPS.');
-      } else {
-        toast.error('Falha ao carregar a imagem original. Tente novamente.');
+      } else if (code === 'image/empty' || code === 'image/decode-failed') {
+        toast.error('Não foi possível ler o ficheiro de imagem seleccionado.');
       }
     } finally {
       setUploading(false);
@@ -93,6 +93,7 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               src={value}
               alt={label}
               disableFallback
+              cacheVersion={matchedAsset?.updatedAt}
               imgClassName="max-h-44"
               errorLabel="Imagem indisponível"
             />
