@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BookMarked,
@@ -12,16 +12,19 @@ import {
   FileText,
   HeartHandshake,
   Image as ImageIcon,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Megaphone,
   MessageSquareQuote,
   Plus,
-  RefreshCw,
-  ShieldAlert,
+  Power,
+  Search,
   ShieldCheck,
   Trash2,
   Upload,
+  UserCheck,
+  UserPlus,
   Users,
   Wallet,
   X,
@@ -32,19 +35,25 @@ import {
   BOOTSTRAP_ADMIN_EMAIL,
   getStorageErrorCode,
   isPermissionDeniedError,
-  signInAdminWithGoogle,
+  mapAdminAuthErrorMessage,
+  sendAdminPasswordReset,
   signOutAdmin,
   uploadPdfBookFile,
 } from '../lib/firebase';
 import {
   AdminRole,
+  AdminSectionPermission,
+  AdminStatus,
+  ALL_ADMIN_SECTION_PERMISSIONS,
   Announcement,
   BookCategory,
   ChurchEvent,
   ChurchSchedule,
   DigitalBook,
+  MemberProfile,
   Ministry,
   PrayerRequestStatus,
+  PublicSection,
   Sermon,
   SiteContent,
   Testimony,
@@ -54,6 +63,7 @@ import { AdminMediaManager } from '../components/AdminMediaManager';
 import { AdminFinanceManager } from '../components/AdminFinanceManager';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
+import { AdminLoginPage } from './AdminLoginPage';
 import {
   isFirestoreMediaUrl,
   isSafePdfUrl,
@@ -92,10 +102,15 @@ type AdminTab =
   | 'events'
   | 'prayers'
   | 'testimonies'
+  | 'members'
   | 'finance'
   | 'admins';
 
-export const AdminDashboard: React.FC = () => {
+interface AdminDashboardProps {
+  onNavigate?: (section: PublicSection) => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
   const {
@@ -108,15 +123,17 @@ export const AdminDashboard: React.FC = () => {
     allTestimonies,
     prayerRequests,
     adminUsers,
+    members,
     books,
     mediaAssets,
     hasFirestoreSeed,
     authReady,
     currentUser,
     isAdmin,
+    isSuperAdmin,
     hasFinanceAccess,
-    isBootstrapAdmin,
-    recheckAdminSession,
+    adminRole,
+    hasSectionAccess,
     saveSiteContent,
     saveMinistry,
     deleteMinistry,
@@ -138,8 +155,11 @@ export const AdminDashboard: React.FC = () => {
     updateTestimony,
     deleteTestimony,
     addAdminUser,
+    createAdminAccountWithPassword,
     updateAdminPermissions,
     removeAdminUser,
+    saveMemberProfile,
+    deleteMemberProfile,
     initializeMinistryDefaults,
   } = useChurchStore();
 
@@ -147,7 +167,6 @@ export const AdminDashboard: React.FC = () => {
   const [contentDraft, setContentDraft] = useState<SiteContent>(siteContent);
   const [saving, setSaving] = useState(false);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
-  const [recheckingAuth, setRecheckingAuth] = useState(false);
 
   // Ministry editing
   const [editingMinistry, setEditingMinistry] = useState<Ministry | null>(null);
@@ -171,22 +190,121 @@ export const AdminDashboard: React.FC = () => {
   // Prayer filter & pastoral replies
   const [prayerFilter, setPrayerFilter] = useState<'all' | PrayerRequestStatus>('all');
   const [prayerReplyDrafts, setPrayerReplyDrafts] = useState<Record<string, string>>({});
-  // Add admin / treasurer form
+  // Members management
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberStatusFilter, setMemberStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [editingMember, setEditingMember] = useState<MemberProfile | null>(null);
+  // Add admin / editor / treasurer form
+  const [adminCreationMode, setAdminCreationMode] = useState<'email_password' | 'existing_uid'>(
+    'email_password'
+  );
   const [newAdminUid, setNewAdminUid] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminShowPassword, setNewAdminShowPassword] = useState(false);
   const [newAdminName, setNewAdminName] = useState('');
-  const [newAdminRole, setNewAdminRole] = useState<AdminRole>('admin');
+  const [newAdminRole, setNewAdminRole] = useState<AdminRole>('editor');
+  const [newAdminStatus, setNewAdminStatus] = useState<AdminStatus>('active');
+  const [newAdminPermissions, setNewAdminPermissions] = useState<AdminSectionPermission[]>([
+    'content',
+    'media',
+    'events',
+  ]);
   const [newAdminFinanceAccess, setNewAdminFinanceAccess] = useState(false);
+  const [expandedAdminPermissionsUid, setExpandedAdminPermissionsUid] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     setContentDraft(siteContent);
   }, [siteContent]);
 
-  useEffect(() => {
-    if (!isAdmin && hasFinanceAccess) {
-      setActiveTab('finance');
+  const pendingPrayersCount = prayerRequests.filter((p) => p.status === 'pending').length;
+  const pendingTestimoniesCount = allTestimonies.filter((item) => item.status === 'pending').length;
+
+  const tabs = useMemo(() => {
+    const list: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [];
+    if (isAdmin) {
+      list.push({
+        id: 'overview',
+        label: t('admin.tabOverview'),
+        icon: <LayoutDashboard size={16} />,
+      });
     }
-  }, [isAdmin, hasFinanceAccess]);
+    if (hasSectionAccess('content')) {
+      list.push({ id: 'content', label: t('admin.tabContent'), icon: <FileEdit size={16} /> });
+    }
+    if (
+      hasSectionAccess('media') ||
+      hasSectionAccess('content') ||
+      hasSectionAccess('ministries') ||
+      hasSectionAccess('events') ||
+      hasSectionAccess('library')
+    ) {
+      list.push({ id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> });
+    }
+    if (hasSectionAccess('ministries')) {
+      list.push({ id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> });
+    }
+    if (hasSectionAccess('schedules')) {
+      list.push({ id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> });
+    }
+    if (hasSectionAccess('sermons')) {
+      list.push({ id: 'sermons', label: t('admin.tabSermons'), icon: <BookOpen size={16} /> });
+    }
+    if (hasSectionAccess('library')) {
+      list.push({ id: 'library', label: t('admin.tabLibrary'), icon: <BookMarked size={16} /> });
+    }
+    if (hasSectionAccess('events')) {
+      list.push({ id: 'events', label: t('admin.tabEvents'), icon: <Megaphone size={16} /> });
+    }
+    if (hasSectionAccess('prayers')) {
+      list.push({
+        id: 'prayers',
+        label: t('admin.tabPrayers'),
+        icon: <HeartHandshake size={16} />,
+        badge: pendingPrayersCount,
+      });
+    }
+    if (hasSectionAccess('testimonies')) {
+      list.push({
+        id: 'testimonies',
+        label: t('admin.tabTestimonies'),
+        icon: <MessageSquareQuote size={16} />,
+        badge: pendingTestimoniesCount,
+      });
+    }
+    if (hasSectionAccess('members')) {
+      list.push({
+        id: 'members',
+        label: t('admin.tabMembers'),
+        icon: <UserCheck size={16} />,
+        badge: members.length,
+      });
+    }
+    if (hasFinanceAccess) {
+      list.push({ id: 'finance', label: t('admin.tabFinance'), icon: <Wallet size={16} /> });
+    }
+    if (isSuperAdmin) {
+      list.push({ id: 'admins', label: t('admin.tabAdmins'), icon: <ShieldCheck size={16} /> });
+    }
+    return list;
+  }, [
+    isAdmin,
+    isSuperAdmin,
+    hasFinanceAccess,
+    hasSectionAccess,
+    pendingPrayersCount,
+    pendingTestimoniesCount,
+    members.length,
+    t,
+  ]);
+
+  useEffect(() => {
+    if (tabs.length > 0 && !tabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab(tabs[0].id);
+    }
+  }, [tabs, activeTab]);
 
   if (!authReady) {
     return (
@@ -196,126 +314,32 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  if (!currentUser) {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-20">
-        <div className="sacred-surface rounded-3xl p-8 sm:p-10 text-center space-y-6">
-          <div className="w-14 h-14 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center mx-auto">
-            <ShieldCheck size={28} />
-          </div>
-          <div className="space-y-2">
-            <h1 className="font-display text-3xl font-bold text-espresso-900">
-              {t('admin.signInTitle')}
-            </h1>
-            <p className="text-sm text-espresso-600 leading-relaxed">
-              {t('admin.signInDesc')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => signInAdminWithGoogle().catch((e) => console.error(e))}
-            className="w-full py-3.5 px-6 rounded-xl bg-espresso-900 text-ivory-50 font-semibold text-sm hover:bg-espresso-800 transition-colors shadow-sm"
-          >
-            {t('admin.signInBtn')}
-          </button>
-        </div>
-      </div>
-    );
+  if (!currentUser || !currentUser.emailVerified || (!isAdmin && !hasFinanceAccess)) {
+    return <AdminLoginPage onNavigate={onNavigate} />;
   }
 
-  if (!isAdmin && !hasFinanceAccess) {
-    return (
-      <div className="max-w-lg mx-auto px-4 py-20">
-        <div className="sacred-surface rounded-3xl p-8 sm:p-10 text-center space-y-5">
-          <div className="w-14 h-14 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mx-auto">
-            <ShieldAlert size={28} />
-          </div>
-          <h1 className="font-display text-3xl font-bold text-espresso-900">
-            {t('admin.unauthorizedTitle')}
-          </h1>
-          <p className="text-sm text-espresso-600 leading-relaxed">
-            {t('admin.unauthorizedDesc', {
-              email: currentUser.email || '',
-              bootstrapEmail: BOOTSTRAP_ADMIN_EMAIL,
-            })}
-          </p>
-          <div className="rounded-xl bg-ivory-100 border border-ivory-200 px-4 py-3 text-left text-xs text-espresso-700 space-y-1">
-            <p>
-              <span className="font-semibold">Email:</span> {currentUser.email || '—'}
-            </p>
-            <p className="font-mono-tabular break-all">
-              <span className="font-semibold font-sans">UID:</span> {currentUser.uid}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={recheckingAuth}
-              onClick={async () => {
-                setRecheckingAuth(true);
-                try {
-                  const ok = await recheckAdminSession();
-                  if (ok) {
-                    toast.success(t('admin.savedSuccess'));
-                  } else {
-                    toast.error(t('common.permission_error'));
-                  }
-                } finally {
-                  setRecheckingAuth(false);
-                }
-              }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
-            >
-              <RefreshCw size={16} className={recheckingAuth ? 'animate-spin' : ''} />
-              <span>{recheckingAuth ? t('common.loading') : 'Verificar Permissões'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => signOutAdmin()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100"
-            >
-              <LogOut size={16} />
-              <span>{t('admin.signOutBtn')}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const sectionPermissionLabels: Record<AdminSectionPermission, string> = {
+    content: t('admin.tabContent'),
+    media: t('admin.tabMedia'),
+    ministries: t('admin.tabMinistries'),
+    schedules: t('admin.tabSchedules'),
+    sermons: t('admin.tabSermons'),
+    library: t('admin.tabLibrary'),
+    events: t('admin.tabEvents'),
+    prayers: t('admin.tabPrayers'),
+    testimonies: t('admin.tabTestimonies'),
+    members: t('admin.tabMembers'),
+    finance: t('admin.tabFinance'),
+  };
 
-  const pendingPrayersCount = prayerRequests.filter((p) => p.status === 'pending').length;
-  const pendingTestimoniesCount = allTestimonies.filter((item) => item.status === 'pending').length;
-
-  const tabs: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = isAdmin
-    ? [
-        { id: 'overview', label: t('admin.tabOverview'), icon: <LayoutDashboard size={16} /> },
-        { id: 'content', label: t('admin.tabContent'), icon: <FileEdit size={16} /> },
-        { id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> },
-        { id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> },
-        { id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> },
-        { id: 'sermons', label: t('admin.tabSermons'), icon: <BookOpen size={16} /> },
-        { id: 'library', label: t('admin.tabLibrary'), icon: <BookMarked size={16} /> },
-        { id: 'events', label: t('admin.tabEvents'), icon: <Megaphone size={16} /> },
-        {
-          id: 'prayers',
-          label: t('admin.tabPrayers'),
-          icon: <HeartHandshake size={16} />,
-          badge: pendingPrayersCount,
-        },
-        {
-          id: 'testimonies',
-          label: t('admin.tabTestimonies'),
-          icon: <MessageSquareQuote size={16} />,
-          badge: pendingTestimoniesCount,
-        },
-      ]
-    : [];
-  if (hasFinanceAccess) {
-    tabs.push({ id: 'finance', label: t('admin.tabFinance'), icon: <Wallet size={16} /> });
-  }
-  if (isBootstrapAdmin) {
-    tabs.push({ id: 'admins', label: t('admin.tabAdmins'), icon: <ShieldCheck size={16} /> });
-  }
+  const currentRoleLabel =
+    adminRole === 'super_admin'
+      ? t('admin.roleSuperAdmin')
+      : adminRole === 'editor'
+        ? t('admin.roleEditor')
+        : adminRole === 'treasurer'
+          ? t('admin.roleTreasurer')
+          : t('admin.roleAdmin');
 
   const handleSaveSiteContent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -354,117 +378,271 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500 min-h-[44px]';
-  const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-espresso-700 mb-1';
+    'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8] min-h-[44px]';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1';
+
+  const overviewStats = [
+    ...(hasSectionAccess('media') || hasSectionAccess('content')
+      ? [{ label: t('admin.tabMedia'), count: mediaAssets.length, tab: 'media' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('ministries')
+      ? [{ label: t('admin.tabMinistries'), count: ministries.length, tab: 'ministries' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('schedules')
+      ? [{ label: t('admin.tabSchedules'), count: schedules.length, tab: 'schedules' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('sermons')
+      ? [{ label: t('admin.tabSermons'), count: sermons.length, tab: 'sermons' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('library')
+      ? [{ label: t('admin.tabLibrary'), count: books.length, tab: 'library' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('events')
+      ? [
+          {
+            label: t('admin.tabEvents'),
+            count: events.length + announcements.length,
+            tab: 'events' as AdminTab,
+          },
+        ]
+      : []),
+    ...(hasSectionAccess('prayers')
+      ? [{ label: t('admin.tabPrayers'), count: prayerRequests.length, tab: 'prayers' as AdminTab }]
+      : []),
+    ...(hasSectionAccess('testimonies')
+      ? [
+          {
+            label: t('admin.tabTestimonies'),
+            count: allTestimonies.length,
+            tab: 'testimonies' as AdminTab,
+          },
+        ]
+      : []),
+    ...(hasSectionAccess('members')
+      ? [{ label: t('admin.tabMembers'), count: members.length, tab: 'members' as AdminTab }]
+      : []),
+  ];
+
+  const filteredMembers = members.filter((m) => {
+    const matchesStatus = memberStatusFilter === 'all' || m.status === memberStatusFilter;
+    const q = memberSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      (m.fullName || '').toLowerCase().includes(q) ||
+      (m.email || '').toLowerCase().includes(q) ||
+      (m.city || '').toLowerCase().includes(q) ||
+      (m.phone || '').toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
+  const activeTabObj = tabs.find((tab) => tab.id === activeTab);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Admin Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-ivory-200">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-700 truncate">
-            {currentUser.email}
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-espresso-900 mt-1">
-            {t('admin.title')}
-          </h1>
-          <p className="text-sm text-espresso-600 mt-1">{t('admin.subtitle')}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => signOutAdmin()}
-          className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100 self-start sm:self-auto"
-        >
-          <LogOut size={16} />
-          <span>{t('admin.signOutBtn')}</span>
-        </button>
-      </div>
-
-      {/* Init Firestore Banner */}
-      {isAdmin && !hasFirestoreSeed && (
-        <div className="rounded-2xl bg-champagne-100 border border-champagne-400 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-display text-xl font-bold text-espresso-900 flex items-center gap-2">
-              <Database size={18} className="text-champagne-700" />
-              <span>{t('admin.initBannerTitle')}</span>
-            </h2>
-            <p className="text-sm text-espresso-700">{t('admin.initBannerDesc')}</p>
-          </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleInitDefaults}
-            className="px-5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 shrink-0 disabled:opacity-60"
-          >
-            {saving ? t('common.saving') : t('admin.initBtn')}
-          </button>
-        </div>
-      )}
-
-      {/* Navigation Tabs */}
-      <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-colors',
-              activeTab === tab.id
-                ? 'bg-espresso-900 text-ivory-50'
-                : 'bg-white border border-ivory-200 text-espresso-700 hover:border-champagne-400'
-            )}
-          >
-            {tab.icon}
-            <span>{tab.label}</span>
-            {typeof tab.badge === 'number' && tab.badge > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-md bg-flame-500 text-white text-[11px] font-bold">
-                {tab.badge}
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        {/* Desktop SaaS Sidebar Navigation */}
+        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#102A43] text-white rounded-3xl p-4 shadow-xl sticky top-24 max-h-[calc(100dvh-7rem)] border border-white/10">
+          <div className="px-2.5 pt-1 pb-4 border-b border-white/10 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
+                {currentRoleLabel}
               </span>
-            )}
-          </button>
-        ))}
-      </div>
+              <span className="w-2 h-2 rounded-full bg-[#13B981]" aria-hidden="true" />
+            </div>
+            <p className="text-xs font-medium text-slate-300 truncate">{currentUser.email}</p>
+            <h2 className="font-display text-lg font-bold text-white leading-tight">
+              {t('admin.title')}
+            </h2>
+          </div>
 
-      {/* OVERVIEW */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[
-            { label: t('admin.tabMedia'), count: mediaAssets.length, tab: 'media' as AdminTab },
-            { label: t('admin.tabMinistries'), count: ministries.length, tab: 'ministries' as AdminTab },
-            { label: t('admin.tabSchedules'), count: schedules.length, tab: 'schedules' as AdminTab },
-            { label: t('admin.tabSermons'), count: sermons.length, tab: 'sermons' as AdminTab },
-            { label: t('admin.tabLibrary'), count: books.length, tab: 'library' as AdminTab },
-            { label: t('admin.tabEvents'), count: events.length + announcements.length, tab: 'events' as AdminTab },
-            { label: t('admin.tabPrayers'), count: prayerRequests.length, tab: 'prayers' as AdminTab },
-            { label: t('admin.tabTestimonies'), count: allTestimonies.length, tab: 'testimonies' as AdminTab },
-          ].map((stat) => (
+          <nav
+            aria-label={t('admin.title')}
+            className="flex-1 overflow-y-auto custom-scrollbar space-y-1 my-4 pr-1"
+          >
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all text-left',
+                  activeTab === tab.id
+                    ? 'brand-gradient-primary text-white shadow-md'
+                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                )}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="shrink-0">{tab.icon}</span>
+                  <span className="truncate">{tab.label}</span>
+                </span>
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span
+                    className={cn(
+                      'px-1.5 py-0.5 rounded-md text-[11px] font-bold shrink-0',
+                      activeTab === tab.id
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#D6A84F] text-[#102A43]'
+                    )}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          <div className="pt-3 border-t border-white/10">
             <button
-              key={stat.tab}
               type="button"
-              onClick={() => setActiveTab(stat.tab)}
-              className="sacred-surface rounded-2xl p-6 text-left hover:border-champagne-400 transition-colors space-y-2"
+              onClick={() => void signOutAdmin()}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-sm font-semibold text-white transition-colors"
             >
-              <p className="text-xs font-semibold uppercase tracking-wider text-espresso-500">
-                {stat.label}
-              </p>
-              <p className="font-display text-4xl font-bold text-espresso-900 font-mono-tabular">
-                {stat.count}
-              </p>
+              <LogOut size={16} />
+              <span>{t('admin.signOutBtn')}</span>
             </button>
-          ))}
-        </div>
-      )}
+          </div>
+        </aside>
+
+        {/* Main Workspace Canvas */}
+        <div className="flex-1 min-w-0 w-full space-y-6">
+          {/* Mobile & Tablet Header + Scrollable Tabs */}
+          <div className="lg:hidden space-y-4">
+            <div className="rounded-3xl bg-[#102A43] text-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
+                    {currentRoleLabel}
+                  </span>
+                  <p className="text-xs font-medium text-slate-300 truncate">
+                    {currentUser.email}
+                  </p>
+                </div>
+                <h1 className="font-display text-2xl font-bold text-white">
+                  {t('admin.title')}
+                </h1>
+                <p className="text-xs text-slate-300">{t('admin.subtitle')}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void signOutAdmin()}
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white self-start sm:self-auto"
+              >
+                <LogOut size={16} />
+                <span>{t('admin.signOutBtn')}</span>
+              </button>
+            </div>
+
+            <div className="flex overflow-x-auto gap-2 pb-1">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-colors',
+                    activeTab === tab.id
+                      ? 'brand-gradient-primary text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-[#102A43] hover:border-[#0756B8]/50'
+                  )}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {typeof tab.badge === 'number' && tab.badge > 0 && (
+                    <span
+                      className={cn(
+                        'ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold',
+                        activeTab === tab.id
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[#D6A84F] text-[#102A43]'
+                      )}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop Workspace Header Bar */}
+          <div className="hidden lg:flex sacred-surface rounded-3xl p-6 items-center justify-between gap-4 border-l-4 border-l-[#087F5B]">
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
+                {activeTabObj?.label || t('admin.title')}
+              </p>
+              <h1 className="font-display text-3xl font-bold text-[#102A43]">
+                {activeTabObj?.label || t('admin.title')}
+              </h1>
+              <p className="text-sm text-[#486581]">{t('admin.subtitle')}</p>
+            </div>
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] shrink-0">
+              <span className="w-2 h-2 rounded-full bg-[#13B981]" />
+              <span>{currentRoleLabel}</span>
+            </div>
+          </div>
+
+          {/* Init Firestore Banner */}
+          {hasSectionAccess('content') && !hasFirestoreSeed && (
+            <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/30 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="font-display text-xl font-bold text-[#102A43] flex items-center gap-2">
+                  <Database size={18} className="text-[#0756B8]" />
+                  <span>{t('admin.initBannerTitle')}</span>
+                </h2>
+                <p className="text-sm text-[#334E68]">{t('admin.initBannerDesc')}</p>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleInitDefaults}
+                className="px-5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 shrink-0 disabled:opacity-60 shadow-sm"
+              >
+                {saving ? t('common.saving') : t('admin.initBtn')}
+              </button>
+            </div>
+          )}
+
+          {/* OVERVIEW */}
+          {activeTab === 'overview' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+              {overviewStats.map((stat, idx) => {
+                const topBorders = [
+                  'border-t-[#087F5B]',
+                  'border-t-[#0756B8]',
+                  'border-t-[#D6A84F]',
+                  'border-t-[#102A43]',
+                ];
+                return (
+                  <button
+                    key={stat.tab}
+                    type="button"
+                    onClick={() => setActiveTab(stat.tab)}
+                    className={cn(
+                      'sacred-surface rounded-2xl p-6 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all space-y-2 min-h-[116px] border-t-4',
+                      topBorders[idx % topBorders.length]
+                    )}
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                      {stat.label}
+                    </p>
+                    <p className="font-display text-4xl font-bold text-[#102A43] font-mono-tabular">
+                      {stat.count}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
       {/* MEDIA & IMAGE MANAGER */}
-      {activeTab === 'media' && <AdminMediaManager />}
+      {activeTab === 'media' && hasSectionAccess('media') && <AdminMediaManager />}
 
       {/* INSTITUTIONAL CONTENT & IMAGES */}
-      {activeTab === 'content' && (
+      {activeTab === 'content' && hasSectionAccess('content') && (
         <form onSubmit={handleSaveSiteContent} className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-8">
           {/* Media */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 border-b border-ivory-200">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 border-b border-slate-200">
             <div className="space-y-2">
               <ImageField
                 label="Logo Oficial"
@@ -479,7 +657,7 @@ export const AdminDashboard: React.FC = () => {
                   onClick={() =>
                     setContentDraft({ ...contentDraft, logoImageUrl: OFFICIAL_LOGO_PATH })
                   }
-                  className="text-xs font-semibold text-champagne-700 hover:text-espresso-900 underline"
+                  className="text-xs font-semibold text-[#0756B8] hover:text-[#102A43] underline"
                 >
                   {t('admin.restoreOfficialLogo')}
                 </button>
@@ -737,7 +915,7 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="px-7 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
+              className="px-7 py-3 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
             >
               {saving ? t('common.saving') : t('common.save')}
             </button>
@@ -746,7 +924,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* MINISTRIES MANAGER */}
-      {activeTab === 'ministries' && (
+      {activeTab === 'ministries' && hasSectionAccess('ministries') && (
         <div className="space-y-6">
           <div className="flex justify-end">
             <button
@@ -770,7 +948,7 @@ export const AdminDashboard: React.FC = () => {
                   isPublished: true,
                 })
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 shadow-sm"
             >
               <Plus size={16} />
               <span>{t('common.add')}</span>
@@ -899,14 +1077,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingMinistry(null)}
-                    className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                    className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                   >
                     {t('common.save')}
                   </button>
@@ -919,22 +1097,22 @@ export const AdminDashboard: React.FC = () => {
             {ministries.map((m) => (
               <div
                 key={m.id}
-                className="sacred-surface rounded-2xl p-5 flex items-start justify-between gap-4"
+                className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
               >
-                <div className="space-y-1">
-                  <h3 className="font-display text-xl font-bold text-espresso-900">
+                <div className="space-y-1 min-w-0">
+                  <h3 className="font-display text-xl font-bold text-[#102A43]">
                     {getLocalizedField(lang, m.namePt, m.nameEn)}
                   </h3>
-                  <p className="text-xs text-espresso-600 line-clamp-2">
+                  <p className="text-xs text-[#486581] line-clamp-2">
                     {!m.isPublished ? `${t('common.draft')} · ` : ''}
                     {getLocalizedField(lang, m.descriptionPt, m.descriptionEn)}
                   </p>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex gap-2 shrink-0 self-end sm:self-start">
                   <button
                     type="button"
                     onClick={() => setEditingMinistry(m)}
-                    className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                   >
                     {t('common.edit')}
                   </button>
@@ -952,10 +1130,10 @@ export const AdminDashboard: React.FC = () => {
                         setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
@@ -965,7 +1143,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* SCHEDULES MANAGER */}
-      {activeTab === 'schedules' && (
+      {activeTab === 'schedules' && hasSectionAccess('schedules') && (
         <div className="space-y-6">
           <div className="flex justify-end">
             <button
@@ -988,7 +1166,7 @@ export const AdminDashboard: React.FC = () => {
                   order: schedules.length + 1,
                 })
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
             >
               <Plus size={16} />
               <span>{t('common.add')}</span>
@@ -1143,14 +1321,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingSchedule(null)}
-                    className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                    className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                   >
                     {t('common.save')}
                   </button>
@@ -1166,19 +1344,19 @@ export const AdminDashboard: React.FC = () => {
                 className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div>
-                  <p className="font-display text-xl font-bold text-espresso-900">
+                  <p className="font-display text-xl font-bold text-[#102A43]">
                     {getLocalizedField(lang, s.titlePt, s.titleEn)}
                   </p>
-                  <p className="text-xs text-espresso-600 mt-1">
+                  <p className="text-xs text-[#486581] mt-1">
                     {!s.isPublished ? `${t('common.draft')} · ` : ''}
                     {getLocalizedField(lang, s.dayPt, s.dayEn)} · {s.timeLabel}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 self-end sm:self-center shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingSchedule(s)}
-                    className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                   >
                     {t('common.edit')}
                   </button>
@@ -1196,9 +1374,10 @@ export const AdminDashboard: React.FC = () => {
                         setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    aria-label={t('common.delete')}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
@@ -1208,7 +1387,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* SERMONS MANAGER */}
-      {activeTab === 'sermons' && (
+      {activeTab === 'sermons' && hasSectionAccess('sermons') && (
         <div className="space-y-6">
           <div className="flex justify-end">
             <button
@@ -1230,7 +1409,7 @@ export const AdminDashboard: React.FC = () => {
                   isPublished: true,
                 })
               }
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
             >
               <Plus size={16} />
               <span>{t('common.add')}</span>
@@ -1398,14 +1577,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingSermon(null)}
-                    className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                    className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                   >
                     {t('common.save')}
                   </button>
@@ -1418,22 +1597,22 @@ export const AdminDashboard: React.FC = () => {
             {sermons.map((sr) => (
               <div
                 key={sr.id}
-                className="sacred-surface rounded-2xl p-5 flex items-center justify-between gap-4"
+                className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
-                <div>
-                  <p className="font-display text-xl font-bold text-espresso-900">
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-bold text-[#102A43]">
                     {getLocalizedField(lang, sr.titlePt, sr.titleEn)}
                   </p>
-                  <p className="text-xs text-espresso-600 mt-1">
+                  <p className="text-xs text-[#486581] mt-1">
                     {!sr.isPublished ? `${t('common.draft')} · ` : ''}
                     {sr.speaker} · {sr.scriptureRef}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 self-end sm:self-center shrink-0">
                   <button
                     type="button"
                     onClick={() => setEditingSermon(sr)}
-                    className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                   >
                     {t('common.edit')}
                   </button>
@@ -1451,9 +1630,10 @@ export const AdminDashboard: React.FC = () => {
                         setBusyActionId(null);
                       }
                     }}
-                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    aria-label={t('common.delete')}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
@@ -1463,12 +1643,12 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* EVENTS & ANNOUNCEMENTS MANAGER */}
-      {activeTab === 'events' && (
+      {activeTab === 'events' && hasSectionAccess('events') && (
         <div className="space-y-10">
           {/* Events */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold text-espresso-900">
+              <h2 className="font-display text-2xl font-bold text-[#102A43]">
                 {t('events.upcomingEvents')}
               </h2>
               <button
@@ -1489,7 +1669,7 @@ export const AdminDashboard: React.FC = () => {
                     isPublished: true,
                   })
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
               >
                 <Plus size={15} />
                 <span>{t('common.add')}</span>
@@ -1617,14 +1797,14 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEditingEvent(null)}
-                      className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                      className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                     >
                       {t('common.cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                      className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                     >
                       {t('common.save')}
                     </button>
@@ -1637,22 +1817,22 @@ export const AdminDashboard: React.FC = () => {
               {events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="sacred-surface rounded-2xl p-5 flex items-center justify-between gap-4"
+                  className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div>
-                    <p className="font-display text-xl font-bold text-espresso-900">
+                  <div className="min-w-0">
+                    <p className="font-display text-xl font-bold text-[#102A43]">
                       {getLocalizedField(lang, ev.titlePt, ev.titleEn)}
                     </p>
-                    <p className="text-xs text-espresso-600 mt-1">
+                    <p className="text-xs text-[#486581] mt-1">
                       {!ev.isPublished ? `${t('common.draft')} · ` : ''}
                       {ev.dateLabel} · {getLocalizedField(lang, ev.locationPt, ev.locationEn)}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 self-end sm:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => setEditingEvent(ev)}
-                      className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                      className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                     >
                       {t('common.edit')}
                     </button>
@@ -1670,9 +1850,10 @@ export const AdminDashboard: React.FC = () => {
                           setBusyActionId(null);
                         }
                       }}
-                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      aria-label={t('common.delete')}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
@@ -1681,9 +1862,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {/* Announcements */}
-          <div className="space-y-4 pt-6 border-t border-ivory-200">
+          <div className="space-y-4 pt-6 border-t border-slate-200">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold text-espresso-900">
+              <h2 className="font-display text-2xl font-bold text-[#102A43]">
                 {t('events.announcementsTitle')}
               </h2>
               <button
@@ -1700,7 +1881,7 @@ export const AdminDashboard: React.FC = () => {
                     isActive: true,
                   })
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
               >
                 <Plus size={15} />
                 <span>{t('common.add')}</span>
@@ -1805,14 +1986,14 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setEditingAnnouncement(null)}
-                      className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                      className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                     >
                       {t('common.cancel')}
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                      className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                     >
                       {t('common.save')}
                     </button>
@@ -1825,22 +2006,22 @@ export const AdminDashboard: React.FC = () => {
               {announcements.map((ann) => (
                 <div
                   key={ann.id}
-                  className="sacred-surface rounded-2xl p-5 flex items-center justify-between gap-4"
+                  className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div>
-                    <p className="font-display text-xl font-bold text-espresso-900">
+                  <div className="min-w-0">
+                    <p className="font-display text-xl font-bold text-[#102A43]">
                       {getLocalizedField(lang, ann.titlePt, ann.titleEn)}
                     </p>
-                    <p className="text-xs text-espresso-600 mt-1">
+                    <p className="text-xs text-[#486581] mt-1">
                       {ann.isActive ? t('common.active') : t('common.inactive')} ·{' '}
                       {ann.publishedDate}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 self-end sm:self-center shrink-0">
                     <button
                       type="button"
                       onClick={() => setEditingAnnouncement(ann)}
-                      className="px-3 py-1.5 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                      className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                     >
                       {t('common.edit')}
                     </button>
@@ -1858,9 +2039,10 @@ export const AdminDashboard: React.FC = () => {
                           setBusyActionId(null);
                         }
                       }}
-                      className="p-1.5 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      aria-label={t('common.delete')}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
@@ -1871,14 +2053,14 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* DIGITAL LIBRARY MANAGER */}
-      {activeTab === 'library' && (
+      {activeTab === 'library' && hasSectionAccess('library') && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-bold text-espresso-900">
+              <h2 className="font-display text-2xl font-bold text-[#102A43]">
                 {t('admin.tabLibrary')}
               </h2>
-              <p className="text-xs text-espresso-600 mt-1">{t('admin.librarySubtitle')}</p>
+              <p className="text-xs text-[#486581] mt-1">{t('admin.librarySubtitle')}</p>
             </div>
             <button
               type="button"
@@ -1904,7 +2086,7 @@ export const AdminDashboard: React.FC = () => {
                   isPublished: true,
                 });
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 self-start sm:self-auto"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 self-start sm:self-auto shadow-sm"
             >
               <Plus size={16} />
               <span>{t('admin.libraryAddBook')}</span>
@@ -2342,14 +2524,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingBook(null)}
-                    className="px-4 py-2.5 rounded-xl border border-ivory-300 text-sm font-semibold"
+                    className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={saving || uploadingPdf || uploadingCover}
-                    className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold disabled:opacity-60"
+                    className="px-5 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
                   >
                     {saving ? t('common.saving') : t('common.save')}
                   </button>
@@ -2359,7 +2541,7 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {books.length === 0 ? (
-            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-espresso-600">
+            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
               {t('admin.libraryNoBooks')}
             </div>
           ) : (
@@ -2372,7 +2554,7 @@ export const AdminDashboard: React.FC = () => {
                     className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="w-20 rounded-xl overflow-hidden border border-ivory-200 bg-espresso-900/5 text-champagne-300 flex items-center justify-center shrink-0">
+                      <div className="w-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 text-[#0756B8] flex items-center justify-center shrink-0">
                         {book.coverImageUrl && isSafeUrl(book.coverImageUrl) ? (
                           <SmartImage
                             src={book.coverImageUrl}
@@ -2388,21 +2570,21 @@ export const AdminDashboard: React.FC = () => {
                             }
                           />
                         ) : (
-                          <div className="h-24 flex items-center justify-center text-champagne-600">
+                          <div className="h-24 flex items-center justify-center text-[#0756B8]">
                             <BookMarked size={20} />
                           </div>
                         )}
                       </div>
                       <div className="space-y-1">
-                        <h3 className="font-display text-xl font-bold text-espresso-900">
+                        <h3 className="font-display text-xl font-bold text-[#102A43]">
                           {getLocalizedField(lang, book.titlePt, book.titleEn)}
                         </h3>
-                        <p className="text-xs text-espresso-600">
+                        <p className="text-xs text-[#486581]">
                           {book.author}
                           {book.publishedYear ? ` · ${book.publishedYear}` : ''}
                           {sizeLabel ? ` · PDF ${sizeLabel}` : ''}
                         </p>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-champagne-700">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#087F5B]">
                           {book.isPublished ? t('common.published') : t('common.draft')}
                           {book.isFeatured ? ` · ${t('common.featured')}` : ''}
                         </p>
@@ -2424,7 +2606,7 @@ export const AdminDashboard: React.FC = () => {
                             setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold disabled:opacity-60"
                       >
                         {book.isPublished ? <EyeOff size={14} /> : <Eye size={14} />}
                         <span>
@@ -2440,7 +2622,7 @@ export const AdminDashboard: React.FC = () => {
                           setCoverProgress(0);
                           setEditingBook(book);
                         }}
-                        className="px-3 py-2 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-xs font-semibold"
+                        className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                       >
                         {t('common.edit')}
                       </button>
@@ -2458,10 +2640,10 @@ export const AdminDashboard: React.FC = () => {
                             setBusyActionId(null);
                           }
                         }}
-                        className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
-                        <Trash2 size={15} />
+                        <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
@@ -2473,7 +2655,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* PRAYER REQUESTS INBOX */}
-      {activeTab === 'prayers' && (
+      {activeTab === 'prayers' && hasSectionAccess('prayers') && (
         <div className="space-y-5">
           <div className="flex flex-wrap gap-2">
             {(
@@ -2489,10 +2671,10 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 onClick={() => setPrayerFilter(f.id)}
                 className={cn(
-                  'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold',
+                  'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                   prayerFilter === f.id
-                    ? 'bg-espresso-900 text-ivory-50'
-                    : 'bg-white border border-ivory-200 text-espresso-700'
+                    ? 'brand-gradient-primary text-white shadow-sm'
+                    : 'bg-white border border-slate-200 text-[#334E68]'
                 )}
               >
                 {f.label}
@@ -2512,16 +2694,16 @@ export const AdminDashboard: React.FC = () => {
                   <div key={req.id} className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-semibold text-base text-espresso-900">
+                        <h3 className="font-semibold text-base text-[#102A43]">
                           {req.fullName}
                         </h3>
-                        <p className="text-xs text-espresso-500 break-all">
+                        <p className="text-xs text-[#486581] break-all">
                           {req.phone ? `${req.phone} · ` : ''}
                           {req.submittedByEmail ? `${req.submittedByEmail} · ` : ''}
                           {req.createdAt?.slice(0, 10)}
                         </p>
                       </div>
-                      <span className="text-xs font-semibold uppercase tracking-wider text-champagne-700 shrink-0">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#0756B8] shrink-0">
                         {req.status === 'pending'
                           ? t('admin.statusPending')
                           : req.status === 'prayed'
@@ -2530,25 +2712,25 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                     </div>
 
-                    <p className="text-sm text-espresso-800 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
                       {req.requestText}
                     </p>
 
                     {req.adminResponse && (
-                      <div className="rounded-xl bg-champagne-100/70 border border-champagne-300 p-3.5 space-y-1">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-champagne-800">
+                      <div className="rounded-xl bg-[#E6F5F0] border border-[#087F5B]/25 p-3.5 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#087F5B]">
                           {t('admin.prayerReplySavedLabel')}
                           {req.respondedByEmail ? ` · ${req.respondedByEmail}` : ''}
                           {req.respondedAt ? ` · ${req.respondedAt.slice(0, 10)}` : ''}
                         </p>
-                        <p className="text-sm text-espresso-900 leading-relaxed whitespace-pre-line">
+                        <p className="text-sm text-[#102A43] leading-relaxed whitespace-pre-line">
                           {req.adminResponse}
                         </p>
                       </div>
                     )}
 
-                    <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5 space-y-2.5">
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-espresso-700">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#334E68]">
                         {t('admin.prayerReplyLabel')}
                       </label>
                       <textarea
@@ -2585,7 +2767,7 @@ export const AdminDashboard: React.FC = () => {
                               setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg bg-champagne-600 text-white text-xs font-semibold hover:bg-champagne-700 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg brand-gradient-primary text-white text-xs font-semibold hover:opacity-95 disabled:opacity-50 shadow-sm"
                         >
                           <Check size={14} />
                           <span>{t('admin.prayerReplySendBtn')}</span>
@@ -2609,7 +2791,7 @@ export const AdminDashboard: React.FC = () => {
                               setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-[#087F5B] text-white text-xs font-semibold disabled:opacity-60"
                         >
                           <Check size={14} />
                           <span>{t('admin.markPrayed')}</span>
@@ -2630,7 +2812,7 @@ export const AdminDashboard: React.FC = () => {
                               setBusyActionId(null);
                             }
                           }}
-                          className="px-3.5 min-h-[44px] rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
+                          className="px-3.5 min-h-[44px] rounded-lg bg-slate-100 hover:bg-slate-200 text-[#102A43] text-xs font-semibold disabled:opacity-60"
                         >
                           {t('admin.archive')}
                         </button>
@@ -2663,7 +2845,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* TESTIMONIES MODERATION */}
-      {activeTab === 'testimonies' && (
+      {activeTab === 'testimonies' && hasSectionAccess('testimonies') && (
         <div className="space-y-5">
           {editingTestimony && (
             <form
@@ -2723,14 +2905,14 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setEditingTestimony(null)}
-                  className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                  className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                  className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                 >
                   {t('common.save')}
                 </button>
@@ -2742,15 +2924,15 @@ export const AdminDashboard: React.FC = () => {
             <div key={item.id} className="sacred-surface rounded-2xl p-6 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-display text-xl font-bold text-espresso-900">
+                  <h3 className="font-display text-xl font-bold text-[#102A43]">
                     {item.titlePt}
                   </h3>
-                  <p className="text-xs text-espresso-500">
+                  <p className="text-xs text-[#486581]">
                     {item.authorName}
                     {item.location ? ` · ${item.location}` : ''}
                   </p>
                 </div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-champagne-700">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0756B8]">
                   {item.status === 'pending'
                     ? t('admin.statusPending')
                     : item.status === 'approved'
@@ -2759,7 +2941,7 @@ export const AdminDashboard: React.FC = () => {
                 </span>
               </div>
 
-              <p className="text-sm text-espresso-800 leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
                 {item.storyPt}
               </p>
 
@@ -2779,7 +2961,7 @@ export const AdminDashboard: React.FC = () => {
                         setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-xs font-semibold disabled:opacity-60"
                   >
                     <Check size={14} />
                     <span>{t('admin.approve')}</span>
@@ -2800,7 +2982,7 @@ export const AdminDashboard: React.FC = () => {
                         setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[#102A43] text-xs font-semibold disabled:opacity-60"
                   >
                     <X size={14} />
                     <span>{t('admin.reject')}</span>
@@ -2809,7 +2991,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setEditingTestimony(item)}
-                  className="px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold"
+                  className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                 >
                   {t('common.edit')}
                 </button>
@@ -2827,9 +3009,9 @@ export const AdminDashboard: React.FC = () => {
                       setBusyActionId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-4 min-h-[44px] rounded-xl text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={15} />
                   <span>{t('common.delete')}</span>
                 </button>
               </div>
@@ -2838,178 +3020,248 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* CHURCH FUNDS – FINANCIAL MANAGEMENT */}
-      {activeTab === 'finance' && hasFinanceAccess && <AdminFinanceManager />}
-
-      {/* ADMIN & TREASURER PERMISSIONS MANAGEMENT (Bootstrap Super Admin Only) */}
-      {activeTab === 'admins' && isBootstrapAdmin && (
+      {/* CHURCH MEMBERS DIRECTORY MANAGEMENT */}
+      {activeTab === 'members' && hasSectionAccess('members') && (
         <div className="space-y-6">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const cleanUid = newAdminUid.trim();
-              const cleanEmail = newAdminEmail.trim();
-              if (!/^[a-zA-Z0-9_-]{1,128}$/.test(cleanUid) || cleanEmail.length < 3) {
-                toast.error(t('admin.addAdminHint'));
-                return;
-              }
-              setSaving(true);
-              try {
-                await addAdminUser({
-                  uid: cleanUid,
-                  email: cleanEmail,
-                  displayName: newAdminName,
-                  role: newAdminRole,
-                  financeAccess:
-                    newAdminRole === 'super_admin' ||
-                    newAdminRole === 'treasurer' ||
-                    newAdminFinanceAccess,
-                });
-                setNewAdminUid('');
-                setNewAdminEmail('');
-                setNewAdminName('');
-                setNewAdminRole('admin');
-                setNewAdminFinanceAccess(false);
-                toast.success(t('admin.savedSuccess'));
-              } catch {
-                // Handled via handleFirestoreError
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="sacred-surface rounded-3xl p-6 space-y-4"
-          >
-            <div>
-              <h2 className="font-display text-2xl font-bold text-espresso-900">
-                {t('admin.addAdminTitle')}
-              </h2>
-              <p className="text-xs text-espresso-600 mt-1">{t('admin.addAdminHint')}</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <input
-                required
-                placeholder="Firebase UID"
-                value={newAdminUid}
-                onChange={(e) => setNewAdminUid(e.target.value)}
-                className={inputClass}
-              />
-              <input
-                required
-                type="email"
-                placeholder="Google Email"
-                value={newAdminEmail}
-                onChange={(e) => setNewAdminEmail(e.target.value)}
-                className={inputClass}
-              />
-              <input
-                placeholder="Nome"
-                value={newAdminName}
-                onChange={(e) => setNewAdminName(e.target.value)}
-                className={inputClass}
-              />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex-1 flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#486581] pointer-events-none"
+                />
+                <input
+                  type="search"
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder={t('admin.membersSearchPlaceholder')}
+                  className={`${inputClass} pl-10`}
+                />
+              </div>
               <select
-                value={newAdminRole}
-                onChange={(e) => {
-                  const nextRole = e.target.value as AdminRole;
-                  setNewAdminRole(nextRole);
-                  if (nextRole === 'super_admin' || nextRole === 'treasurer') {
-                    setNewAdminFinanceAccess(true);
-                  }
-                }}
-                className={inputClass}
+                value={memberStatusFilter}
+                onChange={(e) =>
+                  setMemberStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
+                }
+                className="px-3.5 min-h-[44px] rounded-xl border border-slate-200 bg-white text-sm font-semibold text-[#102A43]"
               >
-                <option value="admin">{t('admin.roleAdmin')}</option>
-                <option value="treasurer">{t('admin.roleTreasurer')}</option>
-                <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+                <option value="all">{t('common.all')}</option>
+                <option value="active">{t('common.active')}</option>
+                <option value="inactive">{t('common.inactive')}</option>
               </select>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                setEditingMember({
+                  uid: '',
+                  email: '',
+                  fullName: '',
+                  phone: '',
+                  city: '',
+                  status: 'active',
+                  pastoralNotes: '',
+                })
+              }
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 shrink-0 shadow-sm"
+            >
+              <UserPlus size={16} />
+              <span>{t('admin.membersAddBtn')}</span>
+            </button>
+          </div>
 
-            {newAdminRole === 'admin' && (
-              <label className="inline-flex items-center gap-2.5 text-sm text-espresso-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={newAdminFinanceAccess}
-                  onChange={(e) => setNewAdminFinanceAccess(e.target.checked)}
-                  className="h-4 w-4 accent-espresso-900"
-                />
-                <span>{t('admin.financeAccessLabel')}</span>
-              </label>
-            )}
-
-            <div>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
-              >
-                {t('common.add')}
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-3">
-            {adminUsers.map((adm) => {
-              const effectiveFinance =
-                adm.role === 'super_admin' ||
-                adm.role === 'treasurer' ||
-                Boolean(adm.financeAccess);
-              return (
-                <div
-                  key={adm.uid}
-                  className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          {editingMember && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!editingMember.fullName.trim()) return;
+                setSaving(true);
+                try {
+                  await saveMemberProfile(editingMember);
+                  setEditingMember(null);
+                  toast.success(t('admin.savedSuccess'));
+                } catch {
+                  // Handled by store
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              className="sacred-surface rounded-3xl p-6 space-y-4 border-2 border-[#0756B8]/35"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-2xl font-bold text-[#102A43]">
+                  {editingMember.uid ? t('admin.membersEditTitle') : t('admin.membersAddBtn')}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
+                  aria-label={t('common.close')}
                 >
-                  <div>
-                    <p className="font-semibold text-sm text-espresso-900">
-                      {adm.email}
-                      {adm.displayName ? ` · ${adm.displayName}` : ''}
-                    </p>
-                    <p className="text-xs text-espresso-500 font-mono-tabular">UID: {adm.uid}</p>
-                  </div>
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className={labelClass}>{t('prayer.fullName')} *</label>
+                  <input
+                    required
+                    maxLength={160}
+                    value={editingMember.fullName}
+                    onChange={(e) =>
+                      setEditingMember({ ...editingMember, fullName: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{t('adminLogin.emailLabel')}</label>
+                  <input
+                    type="email"
+                    maxLength={180}
+                    value={editingMember.email || ''}
+                    onChange={(e) =>
+                      setEditingMember({ ...editingMember, email: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{t('contact.phone')}</label>
+                  <input
+                    type="tel"
+                    maxLength={60}
+                    value={editingMember.phone || ''}
+                    onChange={(e) =>
+                      setEditingMember({ ...editingMember, phone: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>{t('admin.membersCityLabel')}</label>
+                  <input
+                    maxLength={120}
+                    value={editingMember.city || ''}
+                    onChange={(e) =>
+                      setEditingMember({ ...editingMember, city: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className={labelClass}>{t('admin.accountStatusLabel')}</label>
+                  <select
+                    value={editingMember.status}
+                    onChange={(e) =>
+                      setEditingMember({
+                        ...editingMember,
+                        status: e.target.value as 'active' | 'inactive',
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="active">{t('common.active')}</option>
+                    <option value="inactive">{t('common.inactive')}</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>{t('admin.membersNotesLabel')}</label>
+                  <textarea
+                    rows={2}
+                    maxLength={2000}
+                    value={editingMember.pastoralNotes || ''}
+                    onChange={(e) =>
+                      setEditingMember({ ...editingMember, pastoralNotes: e.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
+                >
+                  {saving ? t('common.saving') : t('common.save')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </form>
+          )}
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <select
-                      value={adm.role}
-                      disabled={busyActionId === `perm_adm_${adm.uid}`}
-                      onChange={async (e) => {
-                        const nextRole = e.target.value as AdminRole;
-                        setBusyActionId(`perm_adm_${adm.uid}`);
-                        try {
-                          await updateAdminPermissions(adm.uid, {
-                            role: nextRole,
-                            financeAccess:
-                              nextRole === 'super_admin' ||
-                              nextRole === 'treasurer' ||
-                              Boolean(adm.financeAccess),
-                          });
-                          toast.success(t('admin.savedSuccess'));
-                        } catch {
-                          // Handled by store
-                        } finally {
-                          setBusyActionId(null);
-                        }
-                      }}
-                      className="px-3 py-2 rounded-xl border border-ivory-200 bg-ivory-50 text-xs font-semibold text-espresso-900"
-                    >
-                      <option value="admin">{t('admin.roleAdmin')}</option>
-                      <option value="treasurer">{t('admin.roleTreasurer')}</option>
-                      <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
-                    </select>
-
-                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-espresso-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={effectiveFinance}
-                        disabled={
-                          busyActionId === `perm_adm_${adm.uid}` ||
-                          adm.role === 'super_admin' ||
-                          adm.role === 'treasurer'
-                        }
-                        onChange={async (e) => {
-                          setBusyActionId(`perm_adm_${adm.uid}`);
+          {filteredMembers.length === 0 ? (
+            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
+              {t('admin.membersEmpty')}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredMembers.map((member) => {
+                const linkedPrayers = prayerRequests.filter(
+                  (p) => p.submittedByUid && p.submittedByUid === member.uid
+                ).length;
+                return (
+                  <div
+                    key={member.uid}
+                    className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display text-xl font-bold text-[#102A43]">
+                          {member.fullName}
+                        </h3>
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
+                            member.status === 'active'
+                              ? 'bg-[#E6F5F0] text-[#087F5B]'
+                              : 'bg-slate-200 text-slate-700'
+                          )}
+                        >
+                          {member.status === 'active' ? t('common.active') : t('common.inactive')}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#486581] break-all">
+                        {[member.email, member.phone, member.city].filter(Boolean).join(' · ') ||
+                          `ID: ${member.uid}`}
+                      </p>
+                      {linkedPrayers > 0 && (
+                        <p className="text-xs font-semibold text-[#0756B8]">
+                          {linkedPrayers} {t('admin.tabPrayers').toLowerCase()}
+                        </p>
+                      )}
+                      {member.pastoralNotes && (
+                        <p className="text-xs text-[#334E68] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mt-1">
+                          {member.pastoralNotes}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 self-end sm:self-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditingMember(member)}
+                        className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                      >
+                        {t('common.edit')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyActionId === `toggle_mem_${member.uid}`}
+                        onClick={async () => {
+                          setBusyActionId(`toggle_mem_${member.uid}`);
                           try {
-                            await updateAdminPermissions(adm.uid, {
-                              role: adm.role,
-                              financeAccess: e.target.checked,
+                            await saveMemberProfile({
+                              ...member,
+                              status: member.status === 'active' ? 'inactive' : 'active',
                             });
                             toast.success(t('admin.savedSuccess'));
                           } catch {
@@ -3018,30 +3270,567 @@ export const AdminDashboard: React.FC = () => {
                             setBusyActionId(null);
                           }
                         }}
-                        className="h-4 w-4 accent-espresso-900"
-                      />
-                      <span>{t('admin.financeAccessLabel')}</span>
-                    </label>
+                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#102A43] hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Power size={14} />
+                        <span>
+                          {member.status === 'active'
+                            ? t('admin.deactivateBtn')
+                            : t('admin.activateBtn')}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyActionId === `del_mem_${member.uid}`}
+                        onClick={async () => {
+                          setBusyActionId(`del_mem_${member.uid}`);
+                          try {
+                            await deleteMemberProfile(member.uid);
+                            toast.success(t('admin.deletedSuccess'));
+                          } catch {
+                            // Handled by store
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        aria-label={t('common.delete')}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
+      {/* CHURCH FUNDS – FINANCIAL MANAGEMENT */}
+      {activeTab === 'finance' && hasFinanceAccess && <AdminFinanceManager />}
+
+      {/* ADMINISTRATORS & PERMISSIONS MANAGEMENT (Super Admin Only) */}
+      {activeTab === 'admins' && isSuperAdmin && (
+        <div className="space-y-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const cleanEmail = newAdminEmail.trim().toLowerCase();
+              const cleanUid = newAdminUid.trim();
+              if (!cleanEmail || !cleanEmail.includes('@')) {
+                toast.error(t('adminLogin.enterValidEmail'));
+                return;
+              }
+              if (adminCreationMode === 'email_password') {
+                if (newAdminPassword.length < 6) {
+                  toast.error(t('admin.passwordMinHint'));
+                  return;
+                }
+              } else if (!/^[a-zA-Z0-9_-]{1,128}$/.test(cleanUid)) {
+                toast.error(t('admin.addAdminHint'));
+                return;
+              }
+
+              setSaving(true);
+              try {
+                if (adminCreationMode === 'email_password') {
+                  await createAdminAccountWithPassword({
+                    email: cleanEmail,
+                    password: newAdminPassword,
+                    displayName: newAdminName,
+                    role: newAdminRole,
+                    status: newAdminStatus,
+                    permissions: newAdminPermissions,
+                    financeAccess:
+                      newAdminRole === 'super_admin' ||
+                      newAdminRole === 'treasurer' ||
+                      (newAdminRole === 'editor' && newAdminPermissions.includes('finance')) ||
+                      newAdminFinanceAccess,
+                  });
+                  toast.success(t('admin.adminCreatedVerificationSent'));
+                } else {
+                  await addAdminUser({
+                    uid: cleanUid,
+                    email: cleanEmail,
+                    displayName: newAdminName,
+                    role: newAdminRole,
+                    status: newAdminStatus,
+                    permissions: newAdminPermissions,
+                    financeAccess:
+                      newAdminRole === 'super_admin' ||
+                      newAdminRole === 'treasurer' ||
+                      (newAdminRole === 'editor' && newAdminPermissions.includes('finance')) ||
+                      newAdminFinanceAccess,
+                  });
+                  toast.success(t('admin.savedSuccess'));
+                }
+                setNewAdminUid('');
+                setNewAdminEmail('');
+                setNewAdminPassword('');
+                setNewAdminName('');
+                setNewAdminRole('editor');
+                setNewAdminStatus('active');
+                setNewAdminPermissions(['content', 'media', 'events']);
+                setNewAdminFinanceAccess(false);
+              } catch (err) {
+                if (!isPermissionDeniedError(err) && !(err instanceof Error && err.message.startsWith('{'))) {
+                  toast.error(mapAdminAuthErrorMessage(err, lang));
+                }
+              } finally {
+                setSaving(false);
+              }
+            }}
+            className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-[#102A43]">
+                  {t('admin.addAdminTitle')}
+                </h2>
+                <p className="text-xs text-[#486581] mt-1">{t('admin.addAdminHint')}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminCreationMode('email_password')}
+                  className={cn(
+                    'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
+                    adminCreationMode === 'email_password'
+                      ? 'brand-gradient-primary text-white shadow-sm'
+                      : 'bg-slate-100 text-[#102A43]'
+                  )}
+                >
+                  {t('admin.createModePassword')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminCreationMode('existing_uid')}
+                  className={cn(
+                    'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
+                    adminCreationMode === 'existing_uid'
+                      ? 'brand-gradient-primary text-white shadow-sm'
+                      : 'bg-slate-100 text-[#102A43]'
+                  )}
+                >
+                  {t('admin.createModeUid')}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className={labelClass}>{t('admin.adminNameLabel')}</label>
+                <input
+                  placeholder={t('admin.adminNamePlaceholder')}
+                  value={newAdminName}
+                  onChange={(e) => setNewAdminName(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>{t('adminLogin.emailLabel')} *</label>
+                <input
+                  required
+                  type="email"
+                  placeholder="admin@igreja.org"
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              {adminCreationMode === 'email_password' ? (
+                <div>
+                  <label className={labelClass}>{t('admin.initialPasswordLabel')} *</label>
+                  <div className="relative">
+                    <input
+                      required
+                      minLength={6}
+                      type={newAdminShowPassword ? 'text' : 'password'}
+                      placeholder={t('admin.passwordMinPlaceholder')}
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      className={`${inputClass} pr-11`}
+                    />
                     <button
                       type="button"
-                      disabled={busyActionId === `del_adm_${adm.uid}`}
-                      onClick={async () => {
-                        setBusyActionId(`del_adm_${adm.uid}`);
-                        try {
-                          await removeAdminUser(adm.uid);
-                          toast.success(t('admin.deletedSuccess'));
-                        } catch {
-                          // Handled via handleFirestoreError
-                        } finally {
-                          setBusyActionId(null);
-                        }
-                      }}
-                      className="p-2 rounded-lg text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      onClick={() => setNewAdminShowPassword((prev) => !prev)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                      aria-label={t('adminLogin.showPassword')}
                     >
-                      <Trash2 size={16} />
+                      {newAdminShowPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
                   </div>
+                </div>
+              ) : (
+                <div>
+                  <label className={labelClass}>Firebase UID *</label>
+                  <input
+                    required
+                    placeholder="Firebase Auth UID"
+                    value={newAdminUid}
+                    onChange={(e) => setNewAdminUid(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className={labelClass}>{t('admin.roleLabel')}</label>
+                <select
+                  value={newAdminRole}
+                  onChange={(e) => {
+                    const nextRole = e.target.value as AdminRole;
+                    setNewAdminRole(nextRole);
+                    if (nextRole === 'super_admin' || nextRole === 'treasurer') {
+                      setNewAdminFinanceAccess(true);
+                    }
+                  }}
+                  className={inputClass}
+                >
+                  <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+                  <option value="admin">{t('admin.roleAdmin')}</option>
+                  <option value="editor">{t('admin.roleEditor')}</option>
+                  <option value="treasurer">{t('admin.roleTreasurer')}</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+              <div>
+                <label className={labelClass}>{t('admin.accountStatusLabel')}</label>
+                <select
+                  value={newAdminStatus}
+                  onChange={(e) => setNewAdminStatus(e.target.value as AdminStatus)}
+                  className={inputClass}
+                >
+                  <option value="active">{t('common.active')}</option>
+                  <option value="inactive">{t('common.inactive')}</option>
+                </select>
+              </div>
+
+              {newAdminRole === 'admin' && (
+                <label className="inline-flex items-center gap-2.5 text-sm text-[#102A43] cursor-pointer pt-4">
+                  <input
+                    type="checkbox"
+                    checked={newAdminFinanceAccess}
+                    onChange={(e) => setNewAdminFinanceAccess(e.target.checked)}
+                    className="h-5 w-5 accent-[#0756B8]"
+                  />
+                  <span>{t('admin.financeAccessLabel')}</span>
+                </label>
+              )}
+            </div>
+
+            {newAdminRole === 'editor' && (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#102A43]">
+                  {t('admin.editorPermissionsLabel')}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
+                    const checked = newAdminPermissions.includes(perm);
+                    return (
+                      <label
+                        key={perm}
+                        className="inline-flex items-center gap-2.5 px-3 py-2 min-h-[44px] rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#102A43] cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewAdminPermissions((prev) =>
+                                prev.includes(perm) ? prev : [...prev, perm]
+                              );
+                            } else {
+                              setNewAdminPermissions((prev) => prev.filter((item) => item !== perm));
+                            }
+                          }}
+                          className="h-4 w-4 accent-[#0756B8]"
+                        />
+                        <span>{sectionPermissionLabels[perm]}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+              >
+                {saving ? t('common.saving') : t('admin.createAdminSubmit')}
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-3">
+            {adminUsers.map((adm) => {
+              const isOwnerTarget =
+                adm.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
+              const admStatus: AdminStatus = adm.status === 'inactive' ? 'inactive' : 'active';
+              const admPermissions = adm.permissions || [];
+              const effectiveFinance =
+                adm.role === 'super_admin' ||
+                adm.role === 'treasurer' ||
+                (adm.role === 'editor' && admPermissions.includes('finance')) ||
+                Boolean(adm.financeAccess);
+              const isExpanded = expandedAdminPermissionsUid === adm.uid;
+
+              return (
+                <div key={adm.uid} className="sacred-surface rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-sm text-[#102A43] break-all">
+                          {adm.displayName ? `${adm.displayName} · ` : ''}
+                          {adm.email}
+                        </p>
+                        <span
+                          className={cn(
+                            'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
+                            admStatus === 'active'
+                              ? 'bg-[#E6F5F0] text-[#087F5B]'
+                              : 'bg-red-50 text-red-700'
+                          )}
+                        >
+                          {admStatus === 'active' ? t('common.active') : t('common.inactive')}
+                        </span>
+                        {isOwnerTarget && (
+                          <span className="px-2 py-0.5 rounded-md bg-[#FBF6EA] text-[#93691C] border border-[#D6A84F]/40 text-[11px] font-bold uppercase">
+                            {t('admin.primaryOwnerBadge')}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#486581] font-mono-tabular break-all">
+                        UID: {adm.uid}
+                        {adm.createdAt ? ` · ${adm.createdAt.slice(0, 10)}` : ''}
+                      </p>
+                      {adm.role === 'editor' && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {admPermissions.length === 0 ? (
+                            <span className="text-xs text-[#93691C] font-medium">
+                              {t('admin.noSectionsAssigned')}
+                            </span>
+                          ) : (
+                            admPermissions.map((perm) => (
+                              <span
+                                key={perm}
+                                className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#334E68]"
+                              >
+                                {sectionPermissionLabels[perm]}
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <select
+                        value={adm.role}
+                        disabled={busyActionId === `perm_adm_${adm.uid}` || isOwnerTarget}
+                        onChange={async (e) => {
+                          const nextRole = e.target.value as AdminRole;
+                          setBusyActionId(`perm_adm_${adm.uid}`);
+                          try {
+                            await updateAdminPermissions(adm.uid, {
+                              role: nextRole,
+                              status: admStatus,
+                              permissions:
+                                nextRole === 'editor' && admPermissions.length === 0
+                                  ? ['content', 'media']
+                                  : admPermissions,
+                              financeAccess:
+                                nextRole === 'super_admin' ||
+                                nextRole === 'treasurer' ||
+                                Boolean(adm.financeAccess),
+                            });
+                            if (nextRole === 'editor') {
+                              setExpandedAdminPermissionsUid(adm.uid);
+                            }
+                            toast.success(t('admin.savedSuccess'));
+                          } catch {
+                            // Handled by store
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        className="px-3 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-[#102A43] disabled:opacity-60"
+                      >
+                        <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+                        <option value="admin">{t('admin.roleAdmin')}</option>
+                        <option value="editor">{t('admin.roleEditor')}</option>
+                        <option value="treasurer">{t('admin.roleTreasurer')}</option>
+                      </select>
+
+                      {adm.role === 'editor' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAdminPermissionsUid(isExpanded ? null : adm.uid)
+                          }
+                          className="px-3.5 min-h-[44px] rounded-xl bg-[#EBF3FD] text-[#0756B8] text-xs font-semibold"
+                        >
+                          {t('admin.editSectionsBtn')}
+                        </button>
+                      )}
+
+                      {adm.role === 'admin' && (
+                        <label className="inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={effectiveFinance}
+                            disabled={busyActionId === `perm_adm_${adm.uid}`}
+                            onChange={async (e) => {
+                              setBusyActionId(`perm_adm_${adm.uid}`);
+                              try {
+                                await updateAdminPermissions(adm.uid, {
+                                  role: adm.role,
+                                  status: admStatus,
+                                  financeAccess: e.target.checked,
+                                });
+                                toast.success(t('admin.savedSuccess'));
+                              } catch {
+                                // Handled by store
+                              } finally {
+                                setBusyActionId(null);
+                              }
+                            }}
+                            className="h-4 w-4 accent-[#0756B8]"
+                          />
+                          <span>{t('admin.financeAccessLabel')}</span>
+                        </label>
+                      )}
+
+                      {!isOwnerTarget && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === `status_adm_${adm.uid}`}
+                          onClick={async () => {
+                            const nextStatus: AdminStatus =
+                              admStatus === 'active' ? 'inactive' : 'active';
+                            setBusyActionId(`status_adm_${adm.uid}`);
+                            try {
+                              await updateAdminPermissions(adm.uid, {
+                                role: adm.role,
+                                status: nextStatus,
+                                permissions: admPermissions,
+                                financeAccess: effectiveFinance,
+                              });
+                              toast.success(t('admin.savedSuccess'));
+                            } catch {
+                              // Handled by store
+                            } finally {
+                              setBusyActionId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#102A43] hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          <Power size={14} />
+                          <span>
+                            {admStatus === 'active'
+                              ? t('admin.deactivateBtn')
+                              : t('admin.activateBtn')}
+                          </span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={busyActionId === `reset_adm_${adm.uid}`}
+                        onClick={async () => {
+                          setBusyActionId(`reset_adm_${adm.uid}`);
+                          try {
+                            await sendAdminPasswordReset(adm.email);
+                            toast.success(t('adminLogin.resetSentToast'));
+                          } catch (err) {
+                            toast.error(mapAdminAuthErrorMessage(err, lang));
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        title={t('admin.sendPasswordResetBtn')}
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl bg-slate-100 text-[#102A43] hover:bg-[#EBF3FD] text-xs font-semibold disabled:opacity-50"
+                      >
+                        <KeyRound size={14} />
+                        <span className="hidden sm:inline">{t('admin.sendPasswordResetBtn')}</span>
+                      </button>
+
+                      {!isOwnerTarget && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === `del_adm_${adm.uid}`}
+                          onClick={async () => {
+                            setBusyActionId(`del_adm_${adm.uid}`);
+                            try {
+                              await removeAdminUser(adm.uid);
+                              toast.success(t('admin.deletedSuccess'));
+                            } catch {
+                              // Handled via handleFirestoreError
+                            } finally {
+                              setBusyActionId(null);
+                            }
+                          }}
+                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          aria-label={t('common.delete')}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {adm.role === 'editor' && isExpanded && (
+                    <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#334E68]">
+                        {t('admin.editorPermissionsLabel')}
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
+                          const checked = admPermissions.includes(perm);
+                          return (
+                            <label
+                              key={perm}
+                              className="inline-flex items-center gap-2.5 px-3 py-2 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#102A43] cursor-pointer"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={busyActionId === `perm_adm_${adm.uid}`}
+                                onChange={async (e) => {
+                                  const nextPerms = e.target.checked
+                                    ? [...admPermissions, perm]
+                                    : admPermissions.filter((p) => p !== perm);
+                                  setBusyActionId(`perm_adm_${adm.uid}`);
+                                  try {
+                                    await updateAdminPermissions(adm.uid, {
+                                      role: 'editor',
+                                      status: admStatus,
+                                      permissions: nextPerms,
+                                      financeAccess: nextPerms.includes('finance'),
+                                    });
+                                    toast.success(t('admin.savedSuccess'));
+                                  } catch {
+                                    // Handled by store
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
+                                }}
+                                className="h-4 w-4 accent-[#0756B8]"
+                              />
+                              <span>{sectionPermissionLabels[perm]}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -3053,6 +3842,8 @@ export const AdminDashboard: React.FC = () => {
         image={previewImage}
         onClose={() => setPreviewImage(null)}
       />
+        </div>
+      </div>
     </div>
   );
 };

@@ -380,8 +380,8 @@ export const AdminFinanceManager: React.FC = () => {
   }, [financeTransactions, reportType, reportDate, reportMonth, reportYear, reportQuarter, lang, t]);
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500 min-h-[44px]';
-  const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-espresso-700 mb-1';
+    'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8] min-h-[44px]';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1';
 
   const openNewForm = (type: FinanceTransactionType) => {
     setFormState(makeEmptyForm(type));
@@ -623,10 +623,10 @@ export const AdminFinanceManager: React.FC = () => {
     return (
       <form
         onSubmit={handleSubmitTransaction}
-        className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-5 border-champagne-300"
+        className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-5 border-[#0756B8]/35"
       >
-        <div className="flex items-center justify-between gap-4 pb-3 border-b border-ivory-200">
-          <h3 className="font-display text-2xl font-bold text-espresso-900">
+        <div className="flex items-center justify-between gap-4 pb-3 border-b border-slate-200">
+          <h3 className="font-display text-2xl font-bold text-[#102A43]">
             {formState.id
               ? isIncome
                 ? t('finance.form.editIncomeTitle')
@@ -638,7 +638,7 @@ export const AdminFinanceManager: React.FC = () => {
           <button
             type="button"
             onClick={() => setFormState(null)}
-            className="p-2 rounded-lg hover:bg-ivory-100 text-espresso-600"
+            className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
             aria-label={t('common.cancel')}
           >
             <X size={18} />
@@ -790,11 +790,11 @@ export const AdminFinanceManager: React.FC = () => {
         </div>
 
         {!isIncome && (
-          <div className="rounded-2xl bg-ivory-50 border border-ivory-200 p-4 space-y-3">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
             <label className={labelClass}>{t('finance.form.attachmentLabel')}</label>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-ivory-300 hover:border-champagne-500 text-xs font-semibold text-espresso-900 cursor-pointer">
-                <Upload size={15} className="text-champagne-700" />
+              <label className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-white border border-slate-300 hover:border-[#0756B8] text-xs font-semibold text-[#102A43] cursor-pointer">
+                <Upload size={15} className="text-[#0756B8]" />
                 <span>
                   {uploadingAttachment
                     ? `${t('finance.form.attachmentUploading')} ${attachmentProgress}%`
@@ -814,8 +814,8 @@ export const AdminFinanceManager: React.FC = () => {
               </label>
 
               {formState.attachmentUrl && (
-                <div className="inline-flex items-center gap-2 text-xs text-espresso-700 bg-white px-3 py-1.5 rounded-lg border border-ivory-200">
-                  <Paperclip size={13} className="text-champagne-700" />
+                <div className="inline-flex items-center gap-2 text-xs text-[#334E68] bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+                  <Paperclip size={13} className="text-[#0756B8]" />
                   <span className="truncate max-w-[200px]">
                     {formState.attachmentFileName || 'Comprovativo anexado'}
                   </span>
@@ -845,23 +845,23 @@ export const AdminFinanceManager: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-ivory-200">
-          <p className="text-xs text-espresso-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <p className="text-xs text-[#486581]">
             {t('finance.form.registeredBy')}:{' '}
-            <span className="font-semibold text-espresso-800">{currentUser?.email || '—'}</span>
+            <span className="font-semibold text-[#102A43]">{currentUser?.email || '—'}</span>
           </p>
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setFormState(null)}
-              className="px-4 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-800 hover:bg-ivory-100"
+              className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={savingTx || uploadingAttachment}
-              className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
+              className="px-5 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
             >
               {savingTx
                 ? t('common.saving')
@@ -880,22 +880,22 @@ export const AdminFinanceManager: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="sacred-surface rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="sacred-surface rounded-3xl p-6 sm:p-7 border-t-4 border-t-[#087F5B] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-700">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
             MZN · Metical de Moçambique
           </p>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
             {t('finance.title')}
           </h2>
-          <p className="text-sm text-espresso-600 max-w-3xl">{t('finance.subtitle')}</p>
+          <p className="text-sm text-[#486581] max-w-3xl">{t('finance.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => openNewForm('income')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-xs sm:text-sm font-semibold hover:bg-[#066346] transition-colors shadow-sm"
           >
             <Plus size={15} />
             <span>{t('finance.overview.quickIncome')}</span>
@@ -903,7 +903,7 @@ export const AdminFinanceManager: React.FC = () => {
           <button
             type="button"
             onClick={() => openNewForm('expense')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-xs sm:text-sm font-semibold hover:bg-espresso-800 transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#102A43] text-white text-xs sm:text-sm font-semibold hover:bg-[#0756B8] transition-colors shadow-sm"
           >
             <Plus size={15} />
             <span>{t('finance.overview.quickExpense')}</span>
@@ -921,8 +921,8 @@ export const AdminFinanceManager: React.FC = () => {
             className={cn(
               'inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] shrink-0 rounded-xl text-xs sm:text-sm font-semibold transition-colors',
               subTab === tab.id
-                ? 'bg-champagne-600 text-white'
-                : 'bg-white border border-ivory-200 text-espresso-700 hover:border-champagne-400'
+                ? 'brand-gradient-primary text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-[#334E68] hover:border-[#0756B8]/50'
             )}
           >
             {tab.icon}
@@ -940,53 +940,61 @@ export const AdminFinanceManager: React.FC = () => {
               {
                 label: t('finance.kpi.totalIncome'),
                 value: formatMzn(metrics.totalIncomeMzn, lang),
-                tone: 'text-emerald-700',
-                icon: <TrendingUp size={18} className="text-emerald-700" />,
+                tone: 'text-[#087F5B]',
+                borderTop: 'border-t-[#087F5B]',
+                icon: <TrendingUp size={18} className="text-[#087F5B]" />,
               },
               {
                 label: t('finance.kpi.totalTithes'),
                 value: formatMzn(metrics.totalTithesMzn, lang),
-                tone: 'text-espresso-900',
-                icon: <Landmark size={18} className="text-champagne-700" />,
+                tone: 'text-[#102A43]',
+                borderTop: 'border-t-[#D6A84F]',
+                icon: <Landmark size={18} className="text-[#93691C]" />,
               },
               {
                 label: t('finance.kpi.totalOfferings'),
                 value: formatMzn(metrics.totalOfferingsMzn, lang),
-                tone: 'text-espresso-900',
-                icon: <Wallet size={18} className="text-champagne-700" />,
+                tone: 'text-[#102A43]',
+                borderTop: 'border-t-[#0756B8]',
+                icon: <Wallet size={18} className="text-[#0756B8]" />,
               },
               {
                 label: t('finance.kpi.totalDonations'),
                 value: formatMzn(metrics.totalDonationsMzn, lang),
-                tone: 'text-espresso-900',
-                icon: <CheckCircle2 size={18} className="text-champagne-700" />,
+                tone: 'text-[#102A43]',
+                borderTop: 'border-t-[#13B981]',
+                icon: <CheckCircle2 size={18} className="text-[#087F5B]" />,
               },
               {
                 label: t('finance.kpi.totalExpenses'),
                 value: formatMzn(metrics.totalExpensesMzn, lang),
                 tone: 'text-red-700',
+                borderTop: 'border-t-red-600',
                 icon: <TrendingDown size={18} className="text-red-700" />,
               },
               {
                 label: t('finance.kpi.currentBalance'),
                 value: formatMzn(metrics.currentBalanceMzn, lang),
-                tone: metrics.currentBalanceMzn >= 0 ? 'text-champagne-700' : 'text-red-700',
-                icon: <Wallet size={18} className="text-champagne-700" />,
+                tone: metrics.currentBalanceMzn >= 0 ? 'text-[#0756B8]' : 'text-red-700',
+                borderTop: metrics.currentBalanceMzn >= 0 ? 'border-t-[#0756B8]' : 'border-t-red-600',
+                icon: <Wallet size={18} className="text-[#0756B8]" />,
               },
               {
                 label: t('finance.kpi.incomeThisMonth'),
                 value: formatMzn(metrics.incomeThisMonthMzn, lang),
-                tone: 'text-emerald-700',
+                tone: 'text-[#087F5B]',
+                borderTop: 'border-t-[#087F5B]',
                 sub:
                   metrics.incomeGrowthPct !== null
                     ? `${metrics.incomeGrowthPct >= 0 ? '+' : ''}${metrics.incomeGrowthPct}% ${t('finance.overview.vsPrevMonth')}`
                     : undefined,
-                icon: <ArrowDownLeft size={18} className="text-emerald-700" />,
+                icon: <ArrowDownLeft size={18} className="text-[#087F5B]" />,
               },
               {
                 label: t('finance.kpi.expensesThisMonth'),
                 value: formatMzn(metrics.expensesThisMonthMzn, lang),
                 tone: 'text-red-700',
+                borderTop: 'border-t-red-600',
                 sub:
                   metrics.expenseChangePct !== null
                     ? `${metrics.expenseChangePct >= 0 ? '+' : ''}${metrics.expenseChangePct}% ${t('finance.overview.vsPrevMonth')}`
@@ -994,9 +1002,12 @@ export const AdminFinanceManager: React.FC = () => {
                 icon: <ArrowUpRight size={18} className="text-red-700" />,
               },
             ].map((kpi) => (
-              <div key={kpi.label} className="sacred-surface rounded-2xl p-5 space-y-2">
+              <div
+                key={kpi.label}
+                className={cn('sacred-surface rounded-2xl p-5 space-y-2 border-t-4', kpi.borderTop)}
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-espresso-500">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
                     {kpi.label}
                   </p>
                   {kpi.icon}
@@ -1004,7 +1015,7 @@ export const AdminFinanceManager: React.FC = () => {
                 <p className={cn('font-mono-tabular text-2xl font-bold', kpi.tone)}>
                   {kpi.value}
                 </p>
-                {kpi.sub && <p className="text-xs text-espresso-500">{kpi.sub}</p>}
+                {kpi.sub && <p className="text-xs text-[#486581]">{kpi.sub}</p>}
               </div>
             ))}
           </div>
@@ -1013,51 +1024,51 @@ export const AdminFinanceManager: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="sacred-surface rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-xl font-bold text-espresso-900">
+                <h3 className="font-display text-xl font-bold text-[#102A43]">
                   {t('finance.overview.monthlyTitle')}
                 </h3>
-                <span className="text-xs font-semibold text-champagne-700">
+                <span className="text-xs font-bold text-[#0756B8]">
                   {formatMonthKeyLabel(metrics.currentMonthKey, lang)}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.ledger.typeIncome')}
                   </p>
-                  <p className="font-mono-tabular text-base font-bold text-emerald-700 mt-1">
+                  <p className="font-mono-tabular text-base font-bold text-[#087F5B] mt-1">
                     {formatMzn(metrics.incomeThisMonthMzn, lang)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.ledger.typeExpense')}
                   </p>
                   <p className="font-mono-tabular text-base font-bold text-red-700 mt-1">
                     {formatMzn(metrics.expensesThisMonthMzn, lang)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.overview.netPeriod')}
                   </p>
                   <p
                     className={cn(
                       'font-mono-tabular text-base font-bold mt-1',
-                      metrics.netThisMonthMzn >= 0 ? 'text-espresso-900' : 'text-red-700'
+                      metrics.netThisMonthMzn >= 0 ? 'text-[#102A43]' : 'text-red-700'
                     )}
                   >
                     {formatMzn(metrics.netThisMonthMzn, lang)}
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-espresso-600">
+              <p className="text-xs text-[#486581]">
                 {formatMonthKeyLabel(metrics.previousMonthKey, lang)}:{' '}
-                <span className="font-mono-tabular font-semibold">
+                <span className="font-mono-tabular font-semibold text-[#102A43]">
                   {formatMzn(metrics.incomePrevMonthMzn, lang)}
                 </span>{' '}
                 / {t('finance.ledger.typeExpense').toLowerCase()}{' '}
-                <span className="font-mono-tabular font-semibold">
+                <span className="font-mono-tabular font-semibold text-[#102A43]">
                   {formatMzn(metrics.expensesPrevMonthMzn, lang)}
                 </span>
               </p>
@@ -1065,40 +1076,40 @@ export const AdminFinanceManager: React.FC = () => {
 
             <div className="sacred-surface rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-xl font-bold text-espresso-900">
+                <h3 className="font-display text-xl font-bold text-[#102A43]">
                   {t('finance.overview.yearlyTitle')}
                 </h3>
-                <span className="text-xs font-semibold text-champagne-700">
+                <span className="text-xs font-bold text-[#0756B8]">
                   {metrics.currentYearKey}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.ledger.typeIncome')}
                   </p>
-                  <p className="font-mono-tabular text-base font-bold text-emerald-700 mt-1">
+                  <p className="font-mono-tabular text-base font-bold text-[#087F5B] mt-1">
                     {formatMzn(metrics.incomeThisYearMzn, lang)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.ledger.typeExpense')}
                   </p>
                   <p className="font-mono-tabular text-base font-bold text-red-700 mt-1">
                     {formatMzn(metrics.expensesThisYearMzn, lang)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
-                  <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wider text-[#486581] font-semibold">
                     {t('finance.overview.availableFunds')}
                   </p>
-                  <p className="font-mono-tabular text-base font-bold text-champagne-700 mt-1">
+                  <p className="font-mono-tabular text-base font-bold text-[#0756B8] mt-1">
                     {formatMzn(metrics.currentBalanceMzn, lang)}
                   </p>
                 </div>
               </div>
-              <p className="text-xs text-espresso-600 font-mono-tabular">
+              <p className="text-xs text-[#486581] font-mono-tabular">
                 {t('finance.overview.confirmedEntries')}: {metrics.confirmedCount} ·{' '}
                 {t('finance.overview.reversedEntries')}: {metrics.reversedCount}
               </p>
@@ -1135,10 +1146,10 @@ export const AdminFinanceManager: React.FC = () => {
                   type="button"
                   onClick={() => setIncomeStatusFilter(st)}
                   className={cn(
-                    'px-3.5 py-2 rounded-xl text-xs font-semibold',
+                    'px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                     incomeStatusFilter === st
-                      ? 'bg-espresso-900 text-ivory-50'
-                      : 'bg-white border border-ivory-200 text-espresso-700'
+                      ? 'brand-gradient-primary text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-[#334E68]'
                   )}
                 >
                   {st === 'all'
@@ -1153,7 +1164,7 @@ export const AdminFinanceManager: React.FC = () => {
             <button
               type="button"
               onClick={() => openNewForm('income')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-sm font-semibold hover:bg-[#066346] shadow-sm"
             >
               <Plus size={16} />
               <span>{t('finance.form.addIncomeTitle')}</span>
@@ -1164,7 +1175,7 @@ export const AdminFinanceManager: React.FC = () => {
 
           <div className="space-y-3">
             {incomeTransactions.length === 0 ? (
-              <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-espresso-600">
+              <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
                 {t('finance.ledger.empty')}
               </div>
             ) : (
@@ -1177,12 +1188,12 @@ export const AdminFinanceManager: React.FC = () => {
                   )}
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-espresso-500 font-mono-tabular">
-                      <span className="font-bold text-espresso-900">{tx.referenceCode}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#486581] font-mono-tabular">
+                      <span className="font-bold text-[#102A43]">{tx.referenceCode}</span>
                       <span>·</span>
                       <span>{formatYmdDisplay(tx.transactionDate, lang)}</span>
                       <span>·</span>
-                      <span className="font-sans font-semibold text-champagne-700">
+                      <span className="font-sans font-semibold text-[#0756B8]">
                         {getFinanceCategoryLabel(tx.category, lang)}
                       </span>
                       <span>·</span>
@@ -1191,7 +1202,7 @@ export const AdminFinanceManager: React.FC = () => {
                       <span
                         className={cn(
                           'font-sans font-semibold',
-                          tx.status === 'confirmed' ? 'text-emerald-700' : 'text-red-700'
+                          tx.status === 'confirmed' ? 'text-[#087F5B]' : 'text-red-700'
                         )}
                       >
                         {tx.status === 'confirmed'
@@ -1199,8 +1210,8 @@ export const AdminFinanceManager: React.FC = () => {
                           : t('finance.status.reversed')}
                       </span>
                     </div>
-                    <p className="font-semibold text-espresso-900">{tx.description}</p>
-                    <p className="text-xs text-espresso-600">
+                    <p className="font-semibold text-[#102A43]">{tx.description}</p>
+                    <p className="text-xs text-[#486581]">
                       {tx.contributorName ? `${tx.contributorName} · ` : ''}
                       {tx.receiptNumber ? `${tx.receiptNumber} · ` : ''}
                       {tx.createdByEmail}
@@ -1211,7 +1222,7 @@ export const AdminFinanceManager: React.FC = () => {
                     <span
                       className={cn(
                         'font-mono-tabular text-lg font-bold',
-                        tx.status === 'confirmed' ? 'text-emerald-700' : 'line-through text-espresso-500'
+                        tx.status === 'confirmed' ? 'text-[#087F5B]' : 'line-through text-slate-400'
                       )}
                     >
                       +{formatMzn(tx.amountMzn, lang)}
@@ -1222,7 +1233,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => void handleOpenDetails(tx)}
                         title={t('finance.actions.details')}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43]"
                       >
                         <History size={15} />
                       </button>
@@ -1230,7 +1241,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                         title={t('finance.actions.receiptPdf')}
-                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1241,7 +1252,7 @@ export const AdminFinanceManager: React.FC = () => {
                             type="button"
                             onClick={() => openEditForm(tx)}
                             title={t('finance.actions.edit')}
-                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43]"
                           >
                             <Pencil size={15} />
                           </button>
@@ -1278,10 +1289,10 @@ export const AdminFinanceManager: React.FC = () => {
                   type="button"
                   onClick={() => setExpenseStatusFilter(st)}
                   className={cn(
-                    'px-3.5 py-2 rounded-xl text-xs font-semibold',
+                    'px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                     expenseStatusFilter === st
-                      ? 'bg-espresso-900 text-ivory-50'
-                      : 'bg-white border border-ivory-200 text-espresso-700'
+                      ? 'brand-gradient-primary text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-[#334E68]'
                   )}
                 >
                   {st === 'all'
@@ -1296,7 +1307,7 @@ export const AdminFinanceManager: React.FC = () => {
             <button
               type="button"
               onClick={() => openNewForm('expense')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800"
+              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#102A43] text-white text-sm font-semibold hover:bg-[#0756B8] shadow-sm"
             >
               <Plus size={16} />
               <span>{t('finance.form.addExpenseTitle')}</span>
@@ -1307,7 +1318,7 @@ export const AdminFinanceManager: React.FC = () => {
 
           <div className="space-y-3">
             {expenseTransactions.length === 0 ? (
-              <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-espresso-600">
+              <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
                 {t('finance.ledger.empty')}
               </div>
             ) : (
@@ -1320,12 +1331,12 @@ export const AdminFinanceManager: React.FC = () => {
                   )}
                 >
                   <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-espresso-500 font-mono-tabular">
-                      <span className="font-bold text-espresso-900">{tx.referenceCode}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#486581] font-mono-tabular">
+                      <span className="font-bold text-[#102A43]">{tx.referenceCode}</span>
                       <span>·</span>
                       <span>{formatYmdDisplay(tx.transactionDate, lang)}</span>
                       <span>·</span>
-                      <span className="font-sans font-semibold text-champagne-700">
+                      <span className="font-sans font-semibold text-[#0756B8]">
                         {getFinanceCategoryLabel(tx.category, lang)}
                       </span>
                       <span>·</span>
@@ -1334,7 +1345,7 @@ export const AdminFinanceManager: React.FC = () => {
                       <span
                         className={cn(
                           'font-sans font-semibold',
-                          tx.status === 'confirmed' ? 'text-espresso-800' : 'text-red-700'
+                          tx.status === 'confirmed' ? 'text-[#102A43]' : 'text-red-700'
                         )}
                       >
                         {tx.status === 'confirmed'
@@ -1342,8 +1353,8 @@ export const AdminFinanceManager: React.FC = () => {
                           : t('finance.status.reversed')}
                       </span>
                     </div>
-                    <p className="font-semibold text-espresso-900">{tx.description}</p>
-                    <p className="text-xs text-espresso-600">
+                    <p className="font-semibold text-[#102A43]">{tx.description}</p>
+                    <p className="text-xs text-[#486581]">
                       {tx.recipientSupplier ? `${tx.recipientSupplier} · ` : ''}
                       {tx.reason ? `${tx.reason} · ` : ''}
                       {tx.createdByEmail}
@@ -1354,7 +1365,7 @@ export const AdminFinanceManager: React.FC = () => {
                     <span
                       className={cn(
                         'font-mono-tabular text-lg font-bold',
-                        tx.status === 'confirmed' ? 'text-red-700' : 'line-through text-espresso-500'
+                        tx.status === 'confirmed' ? 'text-red-700' : 'line-through text-slate-400'
                       )}
                     >
                       -{formatMzn(tx.amountMzn, lang)}
@@ -1366,7 +1377,7 @@ export const AdminFinanceManager: React.FC = () => {
                           type="button"
                           onClick={() => void handleViewAttachment(tx)}
                           title={t('finance.actions.viewAttachment')}
-                          className="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-3 rounded-lg bg-champagne-100 text-espresso-900 text-xs font-semibold hover:bg-champagne-200"
+                          className="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-3 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-xs font-semibold hover:bg-[#0756B8]/15"
                         >
                           <Paperclip size={14} />
                         </button>
@@ -1375,7 +1386,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => void handleOpenDetails(tx)}
                         title={t('finance.actions.details')}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43]"
                       >
                         <History size={15} />
                       </button>
@@ -1383,7 +1394,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                         title={t('finance.actions.voucherPdf')}
-                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1394,7 +1405,7 @@ export const AdminFinanceManager: React.FC = () => {
                             type="button"
                             onClick={() => openEditForm(tx)}
                             title={t('finance.actions.edit')}
-                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43]"
                           >
                             <Pencil size={15} />
                           </button>
@@ -1428,7 +1439,7 @@ export const AdminFinanceManager: React.FC = () => {
               <div className="relative flex-1">
                 <Search
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-espresso-400"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#486581]"
                 />
                 <input
                   type="text"
@@ -1450,7 +1461,7 @@ export const AdminFinanceManager: React.FC = () => {
                       lang
                     )
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-xs font-semibold hover:bg-[#066346] shadow-sm"
                 >
                   <FileSpreadsheet size={15} />
                   <span>{t('finance.actions.exportExcel')}</span>
@@ -1476,7 +1487,7 @@ export const AdminFinanceManager: React.FC = () => {
                       })
                     )
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold hover:bg-espresso-800"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs font-semibold hover:opacity-95 shadow-sm"
                 >
                   <FileText size={15} />
                   <span>{t('finance.actions.exportPdf')}</span>
@@ -1607,7 +1618,7 @@ export const AdminFinanceManager: React.FC = () => {
                     setFilterMethod('all');
                     setFilterStatus('all');
                   }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-ivory-300 bg-white text-xs font-semibold text-espresso-800 hover:bg-ivory-100"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#102A43] hover:bg-slate-50"
                 >
                   <FilterX size={14} />
                   <span>{t('finance.actions.clearFilters')}</span>
@@ -1615,19 +1626,19 @@ export const AdminFinanceManager: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-ivory-200 text-xs font-mono-tabular">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 text-xs font-mono-tabular">
               <div className="flex flex-wrap items-center gap-4">
-                <span className="text-emerald-700 font-bold">
+                <span className="text-[#087F5B] font-bold">
                   {t('finance.ledger.typeIncome')}: {formatMzn(filteredMetrics.totalIncomeMzn, lang)}
                 </span>
                 <span className="text-red-700 font-bold">
                   {t('finance.ledger.typeExpense')}: {formatMzn(filteredMetrics.totalExpensesMzn, lang)}
                 </span>
-                <span className="text-espresso-900 font-bold">
+                <span className="text-[#0756B8] font-bold">
                   {t('finance.overview.netPeriod')}: {formatMzn(filteredMetrics.currentBalanceMzn, lang)}
                 </span>
               </div>
-              <span className="text-espresso-500">
+              <span className="text-[#486581]">
                 {filteredLedger.length} {lang === 'en' ? 'records' : 'registos'}
               </span>
             </div>
@@ -1636,7 +1647,7 @@ export const AdminFinanceManager: React.FC = () => {
           {/* Mobile Ledger Cards */}
           <div className="md:hidden space-y-3">
             {filteredLedger.length === 0 ? (
-              <div className="sacred-surface rounded-2xl p-6 text-center text-sm text-espresso-500">
+              <div className="sacred-surface rounded-2xl p-6 text-center text-sm text-[#486581]">
                 {t('finance.ledger.empty')}
               </div>
             ) : (
@@ -1650,25 +1661,25 @@ export const AdminFinanceManager: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-xs font-mono-tabular text-espresso-500">
-                        <span className="font-bold text-espresso-900">{tx.referenceCode}</span> ·{' '}
+                      <p className="text-xs font-mono-tabular text-[#486581]">
+                        <span className="font-bold text-[#102A43]">{tx.referenceCode}</span> ·{' '}
                         {formatYmdDisplay(tx.transactionDate, lang)}
                       </p>
-                      <p className="text-sm font-semibold text-espresso-900 break-words">
+                      <p className="text-sm font-semibold text-[#102A43] break-words">
                         {tx.description}
                       </p>
                     </div>
                     <span
                       className={cn(
                         'font-mono-tabular text-sm font-bold shrink-0',
-                        tx.type === 'income' ? 'text-emerald-700' : 'text-red-700'
+                        tx.type === 'income' ? 'text-[#087F5B]' : 'text-red-700'
                       )}
                     >
                       {tx.type === 'income' ? '+' : '-'}
                       {formatMzn(tx.amountMzn, lang)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-espresso-600 pt-1 border-t border-ivory-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#486581] pt-1 border-t border-slate-200">
                     <span>
                       {getFinanceCategoryLabel(tx.category, lang)} ·{' '}
                       {getPaymentMethodLabel(tx.paymentMethod, lang)}
@@ -1678,7 +1689,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => void handleOpenDetails(tx)}
                         title={t('finance.actions.details')}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43]"
                       >
                         <History size={15} />
                       </button>
@@ -1686,7 +1697,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                         title="PDF"
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 font-semibold"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] font-semibold"
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1702,7 +1713,7 @@ export const AdminFinanceManager: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-ivory-200 bg-ivory-100/70 text-[11px] uppercase tracking-wider text-espresso-600">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wider text-[#334E68]">
                     <th className="py-3.5 px-4">{t('finance.ledger.colDate')}</th>
                     <th className="py-3.5 px-4">{t('finance.ledger.colRef')}</th>
                     <th className="py-3.5 px-4">{t('finance.ledger.colDescription')}</th>
@@ -1715,10 +1726,10 @@ export const AdminFinanceManager: React.FC = () => {
                     <th className="py-3.5 px-4 text-right">{t('common.edit')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ivory-200/80">
+                <tbody className="divide-y divide-slate-200/80">
                   {filteredLedger.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-sm text-espresso-500">
+                      <td colSpan={10} className="py-10 text-center text-sm text-[#486581]">
                         {t('finance.ledger.empty')}
                       </td>
                     </tr>
@@ -1727,43 +1738,43 @@ export const AdminFinanceManager: React.FC = () => {
                       <tr
                         key={tx.id}
                         className={cn(
-                          'hover:bg-ivory-50/90 transition-colors',
+                          'hover:bg-slate-50/90 transition-colors',
                           tx.status === 'reversed' && 'opacity-65'
                         )}
                       >
-                        <td className="py-3 px-4 font-mono-tabular whitespace-nowrap text-espresso-800">
+                        <td className="py-3 px-4 font-mono-tabular whitespace-nowrap text-[#102A43]">
                           {formatYmdDisplay(tx.transactionDate, lang)}
                         </td>
-                        <td className="py-3 px-4 font-mono-tabular font-semibold whitespace-nowrap text-espresso-900">
+                        <td className="py-3 px-4 font-mono-tabular font-semibold whitespace-nowrap text-[#102A43]">
                           {tx.referenceCode}
                         </td>
                         <td className="py-3 px-4 min-w-[200px]">
-                          <p className="font-medium text-espresso-900">{tx.description}</p>
+                          <p className="font-medium text-[#102A43]">{tx.description}</p>
                           {(tx.contributorName || tx.recipientSupplier) && (
-                            <p className="text-[11px] text-espresso-500">
+                            <p className="text-[11px] text-[#486581]">
                               {tx.contributorName || tx.recipientSupplier}
                             </p>
                           )}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap text-espresso-700">
+                        <td className="py-3 px-4 whitespace-nowrap text-[#334E68]">
                           {getFinanceCategoryLabel(tx.category, lang)}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono-tabular font-bold text-emerald-700 whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono-tabular font-bold text-[#087F5B] whitespace-nowrap">
                           {tx.type === 'income' ? formatMzn(tx.amountMzn, lang) : '—'}
                         </td>
                         <td className="py-3 px-4 text-right font-mono-tabular font-bold text-red-700 whitespace-nowrap">
                           {tx.type === 'expense' ? formatMzn(tx.amountMzn, lang) : '—'}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap text-espresso-700">
+                        <td className="py-3 px-4 whitespace-nowrap text-[#334E68]">
                           {getPaymentMethodLabel(tx.paymentMethod, lang)}
                         </td>
-                        <td className="py-3 px-4 text-xs text-espresso-600 max-w-[160px] truncate">
+                        <td className="py-3 px-4 text-xs text-[#486581] max-w-[160px] truncate">
                           {tx.createdByEmail}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap text-xs font-semibold">
                           <span
                             className={
-                              tx.status === 'confirmed' ? 'text-emerald-700' : 'text-red-700'
+                              tx.status === 'confirmed' ? 'text-[#087F5B]' : 'text-red-700'
                             }
                           >
                             {tx.status === 'confirmed'
@@ -1777,7 +1788,7 @@ export const AdminFinanceManager: React.FC = () => {
                               type="button"
                               onClick={() => void handleOpenDetails(tx)}
                               title={t('finance.actions.details')}
-                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-ivory-100 text-espresso-700"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-slate-100 text-[#334E68]"
                             >
                               <History size={15} />
                             </button>
@@ -1785,7 +1796,7 @@ export const AdminFinanceManager: React.FC = () => {
                               type="button"
                               onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                               title="PDF"
-                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-ivory-100 text-espresso-700"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-slate-100 text-[#334E68]"
                             >
                               <FileText size={15} />
                             </button>
@@ -1807,7 +1818,7 @@ export const AdminFinanceManager: React.FC = () => {
           <InteractiveLineBarChart
             title={t('finance.charts.incomeEvolution')}
             points={monthlyChartData.map((m) => ({ label: m.label, value: m.incomeMzn }))}
-            color="#16A34A"
+            color="#087F5B"
             variant="area"
             lang={lang}
             emptyText={t('finance.charts.empty')}
@@ -1822,8 +1833,8 @@ export const AdminFinanceManager: React.FC = () => {
               aName: getFinanceCategoryLabel('tithe', lang),
               bName: getFinanceCategoryLabel('offering', lang),
             }))}
-            aColor="#C89B3C"
-            bColor="#2C1B12"
+            aColor="#087F5B"
+            bColor="#0756B8"
             aLegend={getFinanceCategoryLabel('tithe', lang)}
             bLegend={getFinanceCategoryLabel('offering', lang)}
             lang={lang}
@@ -1860,7 +1871,7 @@ export const AdminFinanceManager: React.FC = () => {
               label: m.label,
               value: m.runningBalanceMzn,
             }))}
-            color="#C89B3C"
+            color="#0756B8"
             variant="area"
             allowNegative
             lang={lang}
@@ -1892,7 +1903,7 @@ export const AdminFinanceManager: React.FC = () => {
       {subTab === 'reports' && (
         <div className="space-y-6">
           <div className="sacred-surface rounded-3xl p-6 space-y-5 print:hidden">
-            <h3 className="font-display text-2xl font-bold text-espresso-900">
+            <h3 className="font-display text-2xl font-bold text-[#102A43]">
               {t('finance.reports.title')}
             </h3>
 
@@ -1985,7 +1996,7 @@ export const AdminFinanceManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-ivory-300 bg-white text-xs sm:text-sm font-semibold text-espresso-900 hover:bg-ivory-100"
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-[#102A43] hover:bg-slate-50"
               >
                 <Printer size={15} />
                 <span>{t('finance.actions.print')}</span>
@@ -2004,7 +2015,7 @@ export const AdminFinanceManager: React.FC = () => {
                     })
                   )
                 }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-xs sm:text-sm font-semibold hover:bg-espresso-800"
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs sm:text-sm font-semibold hover:opacity-95 shadow-sm"
               >
                 <FileText size={15} />
                 <span>{t('finance.actions.exportPdf')}</span>
@@ -2019,7 +2030,7 @@ export const AdminFinanceManager: React.FC = () => {
                     lang
                   )
                 }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800"
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-xs sm:text-sm font-semibold hover:bg-[#066346] shadow-sm"
               >
                 <FileSpreadsheet size={15} />
                 <span>{t('finance.actions.exportExcel')}</span>
@@ -2029,31 +2040,31 @@ export const AdminFinanceManager: React.FC = () => {
 
           {/* Printable Statement View */}
           <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-ivory-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-200">
               <div>
-                <h4 className="font-display text-2xl font-bold text-espresso-900">
+                <h4 className="font-display text-2xl font-bold text-[#102A43]">
                   {reportResult.title}
                 </h4>
-                <p className="text-sm text-champagne-700 font-semibold">
+                <p className="text-sm text-[#0756B8] font-semibold">
                   {reportResult.periodLabel}
                 </p>
               </div>
-              <p className="text-xs text-espresso-500">
+              <p className="text-xs text-[#486581]">
                 Ministério Reavivamento – Cura e Libertação · {currentUser?.email}
               </p>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { label: t('finance.kpi.totalIncome'), val: reportResult.metrics.totalIncomeMzn, cls: 'text-emerald-700' },
-                { label: t('finance.kpi.totalTithes'), val: reportResult.metrics.totalTithesMzn, cls: 'text-espresso-900' },
-                { label: t('finance.kpi.totalOfferings'), val: reportResult.metrics.totalOfferingsMzn, cls: 'text-espresso-900' },
-                { label: t('finance.kpi.totalDonations'), val: reportResult.metrics.totalDonationsMzn, cls: 'text-espresso-900' },
+                { label: t('finance.kpi.totalIncome'), val: reportResult.metrics.totalIncomeMzn, cls: 'text-[#087F5B]' },
+                { label: t('finance.kpi.totalTithes'), val: reportResult.metrics.totalTithesMzn, cls: 'text-[#102A43]' },
+                { label: t('finance.kpi.totalOfferings'), val: reportResult.metrics.totalOfferingsMzn, cls: 'text-[#102A43]' },
+                { label: t('finance.kpi.totalDonations'), val: reportResult.metrics.totalDonationsMzn, cls: 'text-[#102A43]' },
                 { label: t('finance.kpi.totalExpenses'), val: reportResult.metrics.totalExpensesMzn, cls: 'text-red-700' },
-                { label: t('finance.overview.netPeriod'), val: reportResult.metrics.currentBalanceMzn, cls: 'text-champagne-700' },
+                { label: t('finance.overview.netPeriod'), val: reportResult.metrics.currentBalanceMzn, cls: 'text-[#0756B8]' },
               ].map((cell) => (
-                <div key={cell.label} className="rounded-xl bg-ivory-50 border border-ivory-200 p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-espresso-500">
+                <div key={cell.label} className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#486581]">
                     {cell.label}
                   </p>
                   <p className={cn('font-mono-tabular text-sm font-bold mt-1', cell.cls)}>
@@ -2066,7 +2077,7 @@ export const AdminFinanceManager: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-ivory-200 text-espresso-600 uppercase">
+                  <tr className="border-b border-slate-200 text-[#334E68] uppercase">
                     <th className="py-2.5 pr-3">{t('finance.ledger.colDate')}</th>
                     <th className="py-2.5 pr-3">{t('finance.ledger.colRef')}</th>
                     <th className="py-2.5 pr-3">{t('finance.ledger.colCategory')}</th>
@@ -2076,10 +2087,10 @@ export const AdminFinanceManager: React.FC = () => {
                     <th className="py-2.5 text-right">{t('finance.ledger.colStatus')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ivory-200/70">
+                <tbody className="divide-y divide-slate-200/80">
                   {reportResult.transactions.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-6 text-center text-espresso-500">
+                      <td colSpan={7} className="py-6 text-center text-[#486581]">
                         {t('finance.ledger.empty')}
                       </td>
                     </tr>
@@ -2096,7 +2107,7 @@ export const AdminFinanceManager: React.FC = () => {
                           {getFinanceCategoryLabel(tx.category, lang)}
                         </td>
                         <td className="py-2.5 pr-3">{tx.description}</td>
-                        <td className="py-2.5 pr-3 text-right font-mono-tabular text-emerald-700 font-semibold">
+                        <td className="py-2.5 pr-3 text-right font-mono-tabular text-[#087F5B] font-semibold">
                           {tx.type === 'income' ? formatMzn(tx.amountMzn, lang) : '—'}
                         </td>
                         <td className="py-2.5 pr-3 text-right font-mono-tabular text-red-700 font-semibold">
@@ -2124,36 +2135,36 @@ export const AdminFinanceManager: React.FC = () => {
           className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-6"
         >
           <div className="space-y-1">
-            <h3 className="font-display text-2xl font-bold text-espresso-900">
+            <h3 className="font-display text-2xl font-bold text-[#102A43]">
               {t('finance.transparencySettings.title')}
             </h3>
-            <p className="text-sm text-espresso-600">
+            <p className="text-sm text-[#486581]">
               {t('finance.transparencySettings.subtitle')}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-champagne-100/70 border border-champagne-300 p-4 flex items-start gap-3">
-            <ShieldCheck size={20} className="text-champagne-700 shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-espresso-800 leading-relaxed">
+          <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/25 p-4 flex items-start gap-3">
+            <ShieldCheck size={20} className="text-[#0756B8] shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-[#102A43] leading-relaxed">
               {t('finance.publicPage.privacyNotice')}
             </p>
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-start gap-3 p-4 rounded-2xl bg-ivory-50 border border-ivory-200 cursor-pointer">
+            <label className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={transparencyDraft.isPublished}
                 onChange={(e) =>
                   setTransparencyDraft({ ...transparencyDraft, isPublished: e.target.checked })
                 }
-                className="mt-1 h-4 w-4 accent-espresso-900"
+                className="mt-1 h-4 w-4 accent-[#0756B8]"
               />
               <div>
-                <p className="font-semibold text-sm text-espresso-900">
+                <p className="font-semibold text-sm text-[#102A43]">
                   {t('finance.transparencySettings.masterPublish')}
                 </p>
-                <p className="text-xs text-espresso-600">
+                <p className="text-xs text-[#486581]">
                   {t('finance.transparencySettings.masterPublishDesc')}
                 </p>
               </div>
@@ -2175,7 +2186,7 @@ export const AdminFinanceManager: React.FC = () => {
               ].map((opt) => (
                 <label
                   key={opt.key}
-                  className="flex items-center gap-3 p-3.5 rounded-xl bg-white border border-ivory-200 cursor-pointer"
+                  className="flex items-center gap-3 p-3.5 min-h-[44px] rounded-xl bg-white border border-slate-200 cursor-pointer"
                 >
                   <input
                     type="checkbox"
@@ -2186,9 +2197,9 @@ export const AdminFinanceManager: React.FC = () => {
                         [opt.key]: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-espresso-900"
+                    className="h-4 w-4 accent-[#0756B8]"
                   />
-                  <span className="text-sm font-medium text-espresso-800">{opt.label}</span>
+                  <span className="text-sm font-medium text-[#102A43]">{opt.label}</span>
                 </label>
               ))}
             </div>
@@ -2215,7 +2226,7 @@ export const AdminFinanceManager: React.FC = () => {
             <button
               type="submit"
               disabled={savingTransparency}
-              className="px-6 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
+              className="px-6 py-3 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
             >
               {savingTransparency ? t('common.saving') : t('finance.transparencySettings.saveBtn')}
             </button>
@@ -2225,71 +2236,71 @@ export const AdminFinanceManager: React.FC = () => {
 
       {/* MODAL 1: TRANSACTION DETAILS + AUDIT HISTORY */}
       {detailTx && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#102A43]/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-ivory-200">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
               <div>
-                <p className="text-xs font-mono-tabular font-bold text-champagne-700">
+                <p className="text-xs font-mono-tabular font-bold text-[#0756B8]">
                   {detailTx.referenceCode}
                 </p>
-                <h3 className="font-display text-2xl font-bold text-espresso-900">
+                <h3 className="font-display text-2xl font-bold text-[#102A43]">
                   {t('finance.audit.title')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailTx(null)}
-                className="p-2 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
               >
                 <X size={18} />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="p-3 rounded-xl bg-ivory-50">
-                <span className="text-xs text-espresso-500 block">{t('finance.ledger.colDate')}</span>
-                <span className="font-semibold font-mono-tabular">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-xs text-[#486581] block">{t('finance.ledger.colDate')}</span>
+                <span className="font-semibold font-mono-tabular text-[#102A43]">
                   {formatYmdDisplay(detailTx.transactionDate, lang)}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-ivory-50">
-                <span className="text-xs text-espresso-500 block">{t('finance.form.amount')}</span>
-                <span className="font-bold font-mono-tabular">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-xs text-[#486581] block">{t('finance.form.amount')}</span>
+                <span className="font-bold font-mono-tabular text-[#102A43]">
                   {formatMzn(detailTx.amountMzn, lang)}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-ivory-50">
-                <span className="text-xs text-espresso-500 block">{t('finance.ledger.colCategory')}</span>
-                <span className="font-semibold">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-xs text-[#486581] block">{t('finance.ledger.colCategory')}</span>
+                <span className="font-semibold text-[#102A43]">
                   {getFinanceCategoryLabel(detailTx.category, lang)}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-ivory-50">
-                <span className="text-xs text-espresso-500 block">{t('finance.ledger.colMethod')}</span>
-                <span className="font-semibold">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-xs text-[#486581] block">{t('finance.ledger.colMethod')}</span>
+                <span className="font-semibold text-[#102A43]">
                   {getPaymentMethodLabel(detailTx.paymentMethod, lang)}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-ivory-50 sm:col-span-2">
-                <span className="text-xs text-espresso-500 block">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
+                <span className="text-xs text-[#486581] block">
                   {t('finance.ledger.colDescription')}
                 </span>
-                <span className="font-medium text-espresso-900">{detailTx.description}</span>
+                <span className="font-medium text-[#102A43]">{detailTx.description}</span>
               </div>
               {detailTx.contributorName && (
-                <div className="p-3 rounded-xl bg-ivory-50">
-                  <span className="text-xs text-espresso-500 block">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-xs text-[#486581] block">
                     {t('finance.form.contributorName')}
                   </span>
-                  <span className="font-semibold">{detailTx.contributorName}</span>
+                  <span className="font-semibold text-[#102A43]">{detailTx.contributorName}</span>
                 </div>
               )}
               {detailTx.recipientSupplier && (
-                <div className="p-3 rounded-xl bg-ivory-50">
-                  <span className="text-xs text-espresso-500 block">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-xs text-[#486581] block">
                     {t('finance.form.recipientSupplier')}
                   </span>
-                  <span className="font-semibold">{detailTx.recipientSupplier}</span>
+                  <span className="font-semibold text-[#102A43]">{detailTx.recipientSupplier}</span>
                 </div>
               )}
               {detailTx.reversalReason && (
@@ -2307,7 +2318,7 @@ export const AdminFinanceManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleViewAttachment(detailTx)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-champagne-100 text-espresso-900 text-xs font-semibold hover:bg-champagne-200"
+                  className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-[#EBF3FD] text-[#0756B8] text-xs font-semibold hover:bg-[#0756B8]/15"
                 >
                   <Paperclip size={14} />
                   <span>{t('finance.actions.viewAttachment')}</span>
@@ -2315,29 +2326,29 @@ export const AdminFinanceManager: React.FC = () => {
               </div>
             )}
 
-            <div className="space-y-2.5 pt-2 border-t border-ivory-200">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-espresso-600">
+            <div className="space-y-2.5 pt-2 border-t border-slate-200">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#334E68]">
                 {t('finance.audit.historyHeading')}
               </h4>
               {loadingAudit ? (
-                <p className="text-xs text-espresso-500">{t('common.loading')}</p>
+                <p className="text-xs text-[#486581]">{t('common.loading')}</p>
               ) : auditLogs.length === 0 ? (
-                <p className="text-xs text-espresso-500">{t('finance.audit.empty')}</p>
+                <p className="text-xs text-[#486581]">{t('finance.audit.empty')}</p>
               ) : (
                 <div className="space-y-2">
                   {auditLogs.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-xl bg-ivory-50 border border-ivory-200 p-3 text-xs space-y-1"
+                      className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1"
                     >
-                      <div className="flex items-center justify-between gap-2 font-semibold text-espresso-900">
+                      <div className="flex items-center justify-between gap-2 font-semibold text-[#102A43]">
                         <span className="uppercase">{log.action}</span>
-                        <span className="font-mono-tabular text-espresso-500">
+                        <span className="font-mono-tabular text-[#486581]">
                           {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
                         </span>
                       </div>
-                      <p className="text-espresso-700">{log.summary}</p>
-                      <p className="text-espresso-500">{log.actorEmail}</p>
+                      <p className="text-[#334E68]">{log.summary}</p>
+                      <p className="text-[#486581]">{log.actorEmail}</p>
                     </div>
                   ))}
                 </div>
@@ -2349,7 +2360,7 @@ export const AdminFinanceManager: React.FC = () => {
 
       {/* MODAL 2: REVERSAL CONFIRMATION */}
       {reverseTarget && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#102A43]/65 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleConfirmReverse}
             className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-2xl"
@@ -2359,20 +2370,20 @@ export const AdminFinanceManager: React.FC = () => {
                 <p className="text-xs font-mono-tabular font-bold text-red-700">
                   {reverseTarget.referenceCode} · {formatMzn(reverseTarget.amountMzn, lang)}
                 </p>
-                <h3 className="font-display text-2xl font-bold text-espresso-900">
+                <h3 className="font-display text-2xl font-bold text-[#102A43]">
                   {t('finance.reversal.title')}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setReverseTarget(null)}
-                className="p-2 rounded-lg hover:bg-ivory-100"
+                className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 leading-relaxed">
+            <div className="rounded-2xl bg-[#FBF6EA] border border-[#D6A84F]/50 p-4 text-xs text-[#102A43] leading-relaxed">
               {t('finance.reversal.warning')}
             </div>
 
@@ -2394,14 +2405,14 @@ export const AdminFinanceManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setReverseTarget(null)}
-                className="px-4 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold"
+                className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold hover:bg-slate-50"
               >
                 {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={reversing}
-                className="px-5 py-2.5 rounded-xl bg-red-700 text-white text-sm font-semibold hover:bg-red-800 disabled:opacity-60"
+                className="px-5 py-2.5 min-h-[44px] rounded-xl bg-red-700 text-white text-sm font-semibold hover:bg-red-800 disabled:opacity-60"
               >
                 {reversing ? t('common.saving') : t('finance.reversal.confirmBtn')}
               </button>
@@ -2412,10 +2423,10 @@ export const AdminFinanceManager: React.FC = () => {
 
       {/* MODAL 3: PDF RECEIPT / REPORT PREVIEW */}
       {pdfPreview && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+        <div className="fixed inset-0 z-50 bg-[#102A43]/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
           <div className="bg-white rounded-3xl max-w-5xl w-full h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-ivory-200">
-              <p className="font-semibold text-sm text-espresso-900 truncate min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200">
+              <p className="font-semibold text-sm text-[#102A43] truncate min-w-0 flex-1">
                 {pdfPreview.fileName}
               </p>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2425,7 +2436,7 @@ export const AdminFinanceManager: React.FC = () => {
                     pdfPreview.download();
                     toast.success(t('library.downloadStarted'));
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs font-semibold shadow-sm"
                 >
                   <Download size={14} />
                   <span>{t('finance.actions.downloadPdf')}</span>
@@ -2434,7 +2445,7 @@ export const AdminFinanceManager: React.FC = () => {
                   href={pdfPreview.blobUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-ivory-300 text-xs font-semibold text-espresso-900 hover:bg-ivory-100"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-slate-300 text-xs font-semibold text-[#102A43] hover:bg-slate-50"
                 >
                   <ExternalLink size={14} />
                   <span>{t('finance.actions.openNewTab')}</span>
@@ -2445,7 +2456,7 @@ export const AdminFinanceManager: React.FC = () => {
                     URL.revokeObjectURL(pdfPreview.blobUrl);
                     setPdfPreview(null);
                   }}
-                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-100 text-espresso-700"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
                   aria-label={t('common.close')}
                 >
                   <X size={18} />
@@ -2453,15 +2464,15 @@ export const AdminFinanceManager: React.FC = () => {
               </div>
             </div>
             {isMobileBrowser ? (
-              <div className="flex-1 bg-ivory-50 p-6 flex flex-col items-center justify-center text-center gap-5">
-                <div className="w-16 h-16 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+              <div className="flex-1 bg-slate-50 p-6 flex flex-col items-center justify-center text-center gap-5">
+                <div className="w-16 h-16 rounded-2xl bg-[#EBF3FD] text-[#0756B8] flex items-center justify-center">
                   <FileText size={32} />
                 </div>
                 <div className="space-y-2 max-w-md">
-                  <h4 className="font-display text-xl font-bold text-espresso-900 break-words">
+                  <h4 className="font-display text-xl font-bold text-[#102A43] break-words">
                     {pdfPreview.fileName}
                   </h4>
-                  <p className="text-sm text-espresso-600 leading-relaxed">
+                  <p className="text-sm text-[#486581] leading-relaxed">
                     {t('library.mobilePdfViewerNote')}
                   </p>
                 </div>
@@ -2472,7 +2483,7 @@ export const AdminFinanceManager: React.FC = () => {
                       pdfPreview.download();
                       toast.success(t('library.downloadStarted'));
                     }}
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                   >
                     <Download size={16} />
                     <span>{t('finance.actions.downloadPdf')}</span>
@@ -2481,7 +2492,7 @@ export const AdminFinanceManager: React.FC = () => {
                     href={pdfPreview.blobUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-ivory-300 bg-white text-espresso-900 text-sm font-semibold"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
                   >
                     <ExternalLink size={16} />
                     <span>{t('finance.actions.openNewTab')}</span>
@@ -2492,7 +2503,7 @@ export const AdminFinanceManager: React.FC = () => {
               <iframe
                 src={pdfPreview.blobUrl}
                 title={pdfPreview.fileName}
-                className="flex-1 w-full bg-ivory-50"
+                className="flex-1 w-full bg-slate-50"
               />
             )}
           </div>
@@ -2501,10 +2512,10 @@ export const AdminFinanceManager: React.FC = () => {
 
       {/* MODAL 4: ATTACHMENT PREVIEW */}
       {attachmentPreview && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+        <div className="fixed inset-0 z-50 bg-[#102A43]/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
           <div className="bg-white rounded-3xl max-w-4xl w-full h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-ivory-200">
-              <p className="font-semibold text-sm text-espresso-900 truncate min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200">
+              <p className="font-semibold text-sm text-[#102A43] truncate min-w-0 flex-1">
                 {attachmentPreview.fileName}
               </p>
               <div className="flex items-center gap-2 shrink-0">
@@ -2529,7 +2540,7 @@ export const AdminFinanceManager: React.FC = () => {
                       toast.success(t('library.openedExternal'));
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs font-semibold shadow-sm"
                 >
                   <Download size={14} />
                   <span>{t('library.downloadBtn')}</span>
@@ -2537,14 +2548,14 @@ export const AdminFinanceManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAttachmentPreview(null)}
-                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-100 text-espresso-700"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
                   aria-label={t('common.close')}
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto bg-ivory-50 p-4 flex items-center justify-center">
+            <div className="flex-1 overflow-auto bg-slate-50 p-4 flex items-center justify-center">
               {attachmentPreview.contentType.startsWith('image/') ? (
                 <img
                   src={attachmentPreview.url}
@@ -2553,17 +2564,17 @@ export const AdminFinanceManager: React.FC = () => {
                 />
               ) : isMobileBrowser ? (
                 <div className="p-6 flex flex-col items-center justify-center text-center gap-5 max-w-md">
-                  <div className="w-16 h-16 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+                  <div className="w-16 h-16 rounded-2xl bg-[#EBF3FD] text-[#0756B8] flex items-center justify-center">
                     <FileText size={32} />
                   </div>
-                  <p className="text-sm text-espresso-600 leading-relaxed">
+                  <p className="text-sm text-[#486581] leading-relaxed">
                     {t('library.mobilePdfViewerNote')}
                   </p>
                   <a
                     href={attachmentPreview.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
                   >
                     <ExternalLink size={16} />
                     <span>{t('finance.actions.openNewTab')}</span>

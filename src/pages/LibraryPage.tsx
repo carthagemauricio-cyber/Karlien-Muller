@@ -142,22 +142,25 @@ export const LibraryPage: React.FC = () => {
     }
   };
 
+  const fieldClass =
+    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
       <header className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-7 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
             {t('library.eyebrow')}
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-espresso-900">
+          <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#102A43] leading-tight">
             {t('library.title')}
           </h1>
-          <p className="text-base sm:text-lg text-espresso-700 leading-relaxed">
+          <p className="text-base sm:text-lg text-[#334E68] leading-relaxed">
             {t('library.subtitle')}
           </p>
         </div>
         <div className="lg:col-span-5">
-          <div className="rounded-2xl overflow-hidden border border-ivory-200 shadow-md">
+          <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-md bg-slate-50">
             <SmartImage
               src={BUNDLED_IMAGES.bibleTeaching}
               alt={t('library.title')}
@@ -173,14 +176,14 @@ export const LibraryPage: React.FC = () => {
           <div className="md:col-span-6 relative">
             <Search
               size={17}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-espresso-500"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#486581]"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('library.searchPlaceholder')}
-              className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className={`${fieldClass} pl-10`}
             />
           </div>
 
@@ -189,7 +192,7 @@ export const LibraryPage: React.FC = () => {
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'all' | BookCategory)}
               aria-label={t('library.allCategories')}
-              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className={fieldClass}
             >
               <option value="all">{t('library.allCategories')}</option>
               {(Object.keys(categoryLabels) as BookCategory[]).map((cat) => (
@@ -200,7 +203,7 @@ export const LibraryPage: React.FC = () => {
             </select>
           </div>
 
-          <div className="md:col-span-2 md:text-right text-xs font-semibold text-espresso-600 font-mono-tabular">
+          <div className="md:col-span-2 md:text-right text-xs font-bold text-[#087F5B] font-mono-tabular">
             {t('library.booksCount', { count: filteredBooks.length })}
           </div>
         </div>
@@ -208,20 +211,20 @@ export const LibraryPage: React.FC = () => {
 
       {/* Empty or Filtered States */}
       {loadingPublic && publishedBooks.length === 0 ? (
-        <div className="sacred-surface rounded-3xl p-12 text-center text-sm text-espresso-600">
+        <div className="sacred-surface rounded-3xl p-12 text-center text-sm text-[#486581]">
           {t('common.loading')}
         </div>
       ) : publishedBooks.length === 0 ? (
         <div className="sacred-surface rounded-3xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
             <BookOpen size={24} />
           </div>
-          <p className="text-sm text-espresso-600 max-w-lg mx-auto leading-relaxed">
+          <p className="text-sm text-[#486581] max-w-lg mx-auto leading-relaxed">
             {t('library.emptyState')}
           </p>
         </div>
       ) : filteredBooks.length === 0 ? (
-        <div className="sacred-surface rounded-3xl p-12 text-center text-sm text-espresso-600">
+        <div className="sacred-surface rounded-3xl p-12 text-center text-sm text-[#486581]">
           {t('library.noResults')}
         </div>
       ) : (
@@ -240,12 +243,12 @@ export const LibraryPage: React.FC = () => {
                 key={book.id}
                 className={cn(
                   'sacred-surface rounded-3xl overflow-hidden flex flex-col justify-between transition-shadow hover:shadow-lg',
-                  book.isFeatured && 'border-champagne-400'
+                  book.isFeatured && 'border-t-4 border-t-[#D6A84F]'
                 )}
               >
                 <div>
                   {/* Cover */}
-                  <div className="w-full bg-espresso-900/5 relative overflow-hidden border-b border-ivory-200">
+                  <div className="w-full bg-slate-50 relative overflow-hidden border-b border-slate-200">
                     {showImage ? (
                       <SmartImage
                         src={book.coverImageUrl}
@@ -265,20 +268,20 @@ export const LibraryPage: React.FC = () => {
                         }
                       />
                     ) : (
-                      <div className="w-full aspect-[3/4] bg-gradient-to-br from-espresso-900 via-espresso-800 to-espresso-900 p-8 flex flex-col justify-between text-ivory-50">
-                        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-champagne-300 font-semibold">
+                      <div className="w-full aspect-[3/4] brand-gradient-hero p-8 flex flex-col justify-between text-white">
+                        <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-[#D6A84F] font-semibold">
                           <span>{categoryLabels[book.category]}</span>
-                          <BookOpen size={16} className="text-champagne-400" />
+                          <BookOpen size={16} className="text-[#D6A84F]" />
                         </div>
-                        <div className="space-y-3 border-t border-b border-champagne-400/30 py-6">
-                          <h3 className="font-display text-2xl font-bold leading-snug text-ivory-50 line-clamp-4">
+                        <div className="space-y-3 border-t border-b border-[#D6A84F]/40 py-6">
+                          <h3 className="font-display text-2xl font-bold leading-snug text-white line-clamp-4">
                             {title}
                           </h3>
-                          <p className="text-xs uppercase tracking-[0.16em] text-champagne-300 font-medium">
+                          <p className="text-xs uppercase tracking-[0.16em] text-[#D6A84F] font-medium">
                             {book.author}
                           </p>
                         </div>
-                        <p className="text-[11px] uppercase tracking-[0.22em] text-ivory-200/70">
+                        <p className="text-[11px] uppercase tracking-[0.22em] text-white/75">
                           {t('brand.shortName')}
                         </p>
                       </div>
@@ -287,14 +290,14 @@ export const LibraryPage: React.FC = () => {
 
                   {/* Metadata & Description */}
                   <div className="p-6 space-y-3">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-champagne-700">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-[#087F5B]">
                       <span className="uppercase tracking-wider">
                         {categoryLabels[book.category]}
                       </span>
                       {book.publishedYear && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono-tabular text-espresso-500">
+                          <span className="font-mono-tabular text-[#627D98]">
                             {book.publishedYear}
                           </span>
                         </>
@@ -302,7 +305,7 @@ export const LibraryPage: React.FC = () => {
                       {sizeLabel && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono-tabular text-espresso-500">
+                          <span className="font-mono-tabular text-[#627D98]">
                             PDF {sizeLabel}
                           </span>
                         </>
@@ -310,32 +313,32 @@ export const LibraryPage: React.FC = () => {
                       {book.isFeatured && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-flame-600">{t('common.featured')}</span>
+                          <span className="text-[#93691C]">{t('common.featured')}</span>
                         </>
                       )}
                     </div>
 
-                    <h2 className="font-display text-2xl font-bold text-espresso-900 leading-snug">
+                    <h2 className="font-display text-2xl font-bold text-[#102A43] leading-snug">
                       {title}
                     </h2>
 
-                    <p className="text-xs font-medium text-espresso-600">
-                      <span className="text-espresso-500">{t('library.byAuthor')}</span>{' '}
-                      <span className="text-espresso-900 font-semibold">{book.author}</span>
+                    <p className="text-xs font-medium text-[#486581]">
+                      <span>{t('library.byAuthor')}</span>{' '}
+                      <span className="text-[#102A43] font-semibold">{book.author}</span>
                     </p>
 
-                    <p className="text-sm text-espresso-700 leading-relaxed line-clamp-3">
+                    <p className="text-sm text-[#334E68] leading-relaxed line-clamp-3">
                       {description}
                     </p>
                   </div>
                 </div>
 
                 {/* Actions */}
-                <div className="px-6 pb-6 pt-4 border-t border-ivory-200 flex flex-wrap items-center gap-2.5">
+                <div className="px-6 pb-6 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => setPreviewBook(book)}
-                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold transition-colors"
+                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#EBF3FD] hover:bg-[#dceafb] text-[#0756B8] text-xs font-bold transition-colors"
                   >
                     <Eye size={15} />
                     <span>{t('library.previewBtn')}</span>
@@ -344,7 +347,7 @@ export const LibraryPage: React.FC = () => {
                     type="button"
                     disabled={downloadingId === book.id}
                     onClick={() => handleDownload(book)}
-                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-xs font-semibold transition-colors disabled:opacity-60"
+                    className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl brand-gradient-primary text-white text-xs font-semibold transition-all disabled:opacity-60 shadow-sm"
                   >
                     <Download size={15} />
                     <span>{t('library.downloadBtn')}</span>
@@ -359,16 +362,16 @@ export const LibraryPage: React.FC = () => {
       {/* PDF Preview Modal */}
       {previewBook && (
         <div
-          className="fixed inset-0 z-50 bg-espresso-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-50 bg-[#102A43]/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
           role="dialog"
           aria-modal="true"
           aria-labelledby="library-preview-title"
         >
-          <div className="bg-white rounded-3xl border border-ivory-200 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="px-5 sm:px-7 py-5 border-b border-ivory-200 flex items-start justify-between gap-4">
+            <div className="px-5 sm:px-7 py-5 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50/70">
               <div className="space-y-1">
-                <p className="text-xs font-semibold uppercase tracking-widest text-champagne-700 flex items-center gap-1.5">
+                <p className="text-xs font-bold uppercase tracking-widest text-[#087F5B] flex items-center gap-1.5">
                   <FileText size={13} />
                   <span>{categoryLabels[previewBook.category]}</span>
                   {previewBook.publishedYear && (
@@ -380,20 +383,20 @@ export const LibraryPage: React.FC = () => {
                 </p>
                 <h2
                   id="library-preview-title"
-                  className="font-display text-2xl sm:text-3xl font-bold text-espresso-900 leading-tight"
+                  className="font-display text-2xl sm:text-3xl font-bold text-[#102A43] leading-tight"
                 >
                   {getBookTitle(previewBook)}
                 </h2>
-                <p className="text-xs sm:text-sm text-espresso-600">
+                <p className="text-xs sm:text-sm text-[#486581]">
                   {t('library.byAuthor')}{' '}
-                  <strong className="text-espresso-900">{previewBook.author}</strong>
+                  <strong className="text-[#102A43]">{previewBook.author}</strong>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewBook(null)}
                 aria-label={t('library.closePreview')}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-100 text-espresso-700 shrink-0"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-slate-200/70 text-[#334E68] shrink-0"
               >
                 <X size={20} />
               </button>
@@ -401,32 +404,32 @@ export const LibraryPage: React.FC = () => {
 
             {/* Modal Body */}
             <div className="p-5 sm:p-7 overflow-y-auto space-y-4 flex-1">
-              <p className="text-sm text-espresso-700 leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
                 {getBookDescription(previewBook)}
               </p>
 
-              <div className="rounded-2xl overflow-hidden border border-ivory-200 bg-ivory-100">
+              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
                 {loadingPreview ? (
-                  <div className="w-full h-[40vh] sm:h-[58vh] flex flex-col items-center justify-center gap-3 text-sm text-espresso-600 px-6 text-center">
-                    <div className="w-7 h-7 rounded-full border-2 border-champagne-600 border-t-transparent animate-spin" />
+                  <div className="w-full h-[40vh] sm:h-[58vh] flex flex-col items-center justify-center gap-3 text-sm text-[#486581] px-6 text-center">
+                    <div className="w-7 h-7 rounded-full border-2 border-[#087F5B] border-t-transparent animate-spin" />
                     <span>{t('common.loading')}</span>
                   </div>
                 ) : resolvedPreviewUrl ? (
                   isMobileBrowser ? (
-                    <div className="p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-5 bg-ivory-50">
-                      <div className="w-14 h-14 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+                    <div className="p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-5 bg-white">
+                      <div className="w-14 h-14 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center">
                         <FileText size={28} />
                       </div>
                       <div className="space-y-1.5 max-w-md">
-                        <p className="font-semibold text-base text-espresso-900 break-words">
+                        <p className="font-semibold text-base text-[#102A43] break-words">
                           {previewBook.fileName || getBookTitle(previewBook)}
                         </p>
                         {formatFileSize(previewBook.fileSizeBytes) && (
-                          <p className="text-xs font-mono-tabular text-espresso-500">
+                          <p className="text-xs font-mono-tabular text-[#627D98]">
                             PDF · {formatFileSize(previewBook.fileSizeBytes)}
                           </p>
                         )}
-                        <p className="text-xs sm:text-sm text-espresso-600 leading-relaxed pt-1">
+                        <p className="text-xs sm:text-sm text-[#486581] leading-relaxed pt-1">
                           {t('library.mobilePdfViewerNote')}
                         </p>
                       </div>
@@ -435,7 +438,7 @@ export const LibraryPage: React.FC = () => {
                           href={resolvedPreviewUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-sm font-semibold transition-colors"
+                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#102A43] text-white hover:bg-[#1B3B5A] text-sm font-semibold transition-colors"
                         >
                           <ExternalLink size={16} />
                           <span>{t('library.openNewTab')}</span>
@@ -444,7 +447,7 @@ export const LibraryPage: React.FC = () => {
                           type="button"
                           onClick={() => handleDownload(previewBook, resolvedPreviewUrl)}
                           disabled={downloadingId === previewBook.id}
-                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm font-semibold transition-colors disabled:opacity-60"
+                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all disabled:opacity-60"
                         >
                           <Download size={16} />
                           <span>
@@ -463,25 +466,25 @@ export const LibraryPage: React.FC = () => {
                     />
                   )
                 ) : (
-                  <div className="w-full h-[30vh] flex items-center justify-center px-6 text-center text-sm text-espresso-600">
+                  <div className="w-full h-[30vh] flex items-center justify-center px-6 text-center text-sm text-[#486581]">
                     {t('library.previewFallbackHint')}
                   </div>
                 )}
               </div>
 
-              <p className="text-xs text-espresso-500 leading-relaxed">
+              <p className="text-xs text-[#627D98] leading-relaxed">
                 {t('library.previewFallbackHint')}
               </p>
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 sm:px-7 py-4 border-t border-ivory-200 bg-ivory-50 flex flex-wrap items-center justify-end gap-3 pb-safe">
+            <div className="px-5 sm:px-7 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-3 pb-safe">
               {resolvedPreviewUrl && (
                 <a
                   href={resolvedPreviewUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-espresso-900 text-xs sm:text-sm font-semibold transition-colors"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-[#102A43] text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <ExternalLink size={15} />
                   <span>{t('library.openNewTab')}</span>
@@ -491,7 +494,7 @@ export const LibraryPage: React.FC = () => {
                 type="button"
                 onClick={() => handleDownload(previewBook, resolvedPreviewUrl || undefined)}
                 disabled={downloadingId === previewBook.id}
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl brand-gradient-primary text-white text-xs sm:text-sm font-semibold transition-all disabled:opacity-60"
               >
                 <Download size={15} />
                 <span>
@@ -503,7 +506,7 @@ export const LibraryPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPreviewBook(null)}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-xs sm:text-sm font-semibold transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#102A43] text-white hover:bg-[#1B3B5A] text-xs sm:text-sm font-semibold transition-colors"
               >
                 {t('library.closePreview')}
               </button>

@@ -5,7 +5,7 @@ import { OFFICIAL_LOGO_PATH, resolveMediaUrl } from '../lib/imageUtils';
 interface MinistryLogoProps {
   logoImageUrl?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  variant?: 'medallion' | 'full-seal';
+  variant?: 'medallion' | 'full-seal' | 'watermark';
   className?: string;
 }
 
@@ -38,10 +38,42 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
 
   const isOfficialSeal = rawSrc === OFFICIAL_LOGO_PATH;
 
+  if (variant === 'watermark') {
+    if (!imgFailed) {
+      return (
+        <img
+          src={resolvedSrc}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className={`pointer-events-none select-none object-contain ${className}`}
+        />
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 100 100"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+        className={`pointer-events-none select-none ${className}`}
+      >
+        <circle cx="50" cy="50" r="46" stroke="#FFFFFF" strokeWidth="2.5" />
+        <circle cx="50" cy="50" r="36" stroke="#D6A84F" strokeWidth="1.75" strokeDasharray="160 32" strokeDashoffset="20" />
+        <path
+          d="M44 76C47 68 47 60 45 52C40 46 34 39 36 29C40 35 43 38 46 39C45 30 48 20 52 15C53 23 56 29 58 34C61 29 64 26 67 24C67 35 61 44 55 52C53 60 53 68 56 76H44Z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    );
+  }
+
   if (variant === 'full-seal' && !imgFailed) {
     return (
       <div
-        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-champagne-400/70 shadow-lg flex items-center justify-center ${
+        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-[#D6A84F]/60 shadow-lg flex items-center justify-center ${
           isOfficialSeal ? 'aspect-[11/10]' : 'p-2'
         } ${className}`}
       >
@@ -81,7 +113,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   if (!imgFailed) {
     return (
       <div
-        className={`${dimensions} rounded-full overflow-hidden border border-champagne-400 bg-white shrink-0 shadow-sm flex items-center justify-center ${className}`}
+        className={`${dimensions} rounded-full overflow-hidden border border-[#D6A84F]/80 bg-white shrink-0 shadow-sm flex items-center justify-center ${className}`}
       >
         <img
           src={resolvedSrc}
@@ -103,7 +135,6 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
     );
   }
 
-  // Resilient SVG Burning Tree Fallback Crest
   return (
     <div className={`${dimensions} shrink-0 ${className}`} aria-hidden="true">
       <svg
@@ -114,17 +145,17 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
       >
         <defs>
           <linearGradient id="goldSealRing" x1="12" y1="8" x2="88" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E5D1A0" />
-            <stop offset="50%" stopColor="#C89B3C" />
-            <stop offset="100%" stopColor="#8E6508" />
+            <stop offset="0%" stopColor="#E5C886" />
+            <stop offset="50%" stopColor="#D6A84F" />
+            <stop offset="100%" stopColor="#93691C" />
           </linearGradient>
           <linearGradient id="burningTreeGrad" x1="50" y1="16" x2="50" y2="80" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="45%" stopColor="#D96B27" />
-            <stop offset="100%" stopColor="#C89B3C" />
+            <stop offset="0%" stopColor="#13B981" />
+            <stop offset="50%" stopColor="#087F5B" />
+            <stop offset="100%" stopColor="#0756B8" />
           </linearGradient>
         </defs>
-        <circle cx="50" cy="50" r="46" fill="#FBF9F5" stroke="url(#goldSealRing)" strokeWidth="4" />
+        <circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="url(#goldSealRing)" strokeWidth="4" />
         <circle cx="50" cy="50" r="36" stroke="url(#goldSealRing)" strokeWidth="2.5" strokeDasharray="160 32" strokeDashoffset="20" />
         <path
           d="M44 76C47 68 47 60 45 52C40 46 34 39 36 29C40 35 43 38 46 39C45 30 48 20 52 15C53 23 56 29 58 34C61 29 64 26 67 24C67 35 61 44 55 52C53 60 53 68 56 76H44Z"

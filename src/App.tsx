@@ -19,6 +19,7 @@ import { FinancialTransparencyPage } from './pages/FinancialTransparencyPage';
 import { ContactPage } from './pages/ContactPage';
 import { MemberDashboardPage } from './pages/MemberDashboardPage';
 import { AdminDashboard } from './pages/AdminDashboard';
+import { AdminLoginPage } from './pages/AdminLoginPage';
 
 const VALID_SECTIONS: PublicSection[] = [
   'home',
@@ -34,6 +35,7 @@ const VALID_SECTIONS: PublicSection[] = [
   'contact',
   'member',
   'admin',
+  'admin-login',
 ];
 
 function getInitialSection(): PublicSection {
@@ -86,6 +88,7 @@ const AppShell: React.FC = () => {
       contact: `${t('nav.contact')} | ${t('brand.shortName')}`,
       member: `${t('nav.member')} | ${t('brand.shortName')}`,
       admin: `${t('nav.admin')} | ${t('brand.shortName')}`,
+      'admin-login': `${t('adminLogin.pageTitle')} | ${t('brand.shortName')}`,
     };
     document.title = sectionTitleMap[activeSection] || t('brand.name');
   }, [activeSection, i18n.language, t]);
@@ -99,7 +102,7 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-ivory-50 text-espresso-900">
+    <div className="min-h-screen flex flex-col bg-slate-50/70 text-[#102A43]">
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -140,7 +143,8 @@ const AppShell: React.FC = () => {
         {activeSection === 'member' && (
           <MemberDashboardPage onNavigate={handleNavigate} />
         )}
-        {activeSection === 'admin' && <AdminDashboard />}
+        {activeSection === 'admin' && <AdminDashboard onNavigate={handleNavigate} />}
+        {activeSection === 'admin-login' && <AdminLoginPage onNavigate={handleNavigate} />}
       </main>
 
       <Footer onNavigate={handleNavigate} />
@@ -156,10 +160,10 @@ export function App() {
           position="top-center"
           toastOptions={{
             style: {
-              background: '#2C1B12',
-              color: '#FBF9F5',
+              background: '#102A43',
+              color: '#FFFFFF',
               borderRadius: '12px',
-              border: '1px solid rgba(200, 155, 60, 0.35)',
+              border: '1px solid rgba(214, 168, 79, 0.45)',
               fontSize: '14px',
             },
           }}

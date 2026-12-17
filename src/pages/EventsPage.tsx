@@ -36,26 +36,26 @@ export const EventsPage: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-14">
       <header className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
           {t('events.eyebrow')}
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-bold text-espresso-900">
+        <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#102A43] leading-tight">
           {t('events.title')}
         </h1>
-        <p className="text-base sm:text-lg text-espresso-700 leading-relaxed">
+        <p className="text-base sm:text-lg text-[#334E68] leading-relaxed">
           {t('events.subtitle')}
         </p>
       </header>
 
       <section className="space-y-6">
-        <h2 className="font-display text-3xl font-bold text-espresso-900">
+        <h2 className="font-display text-3xl font-bold text-[#102A43]">
           {t('events.upcomingEvents')}
         </h2>
 
         {publishedEvents.length === 0 ? (
-          <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-espresso-600">
+          <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-[#486581]">
             {t('events.noEvents')}
           </div>
         ) : (
@@ -68,9 +68,9 @@ export const EventsPage: React.FC = () => {
               return (
                 <article
                   key={ev.id}
-                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col hover:border-[#0756B8]/40 transition-colors"
                 >
-                  <div className="w-full bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                  <div className="w-full bg-slate-50 border-b border-slate-200 overflow-hidden">
                     <SmartImage
                       src={eventImg}
                       fallbackSrc={BUNDLED_IMAGES.eventConference}
@@ -89,32 +89,34 @@ export const EventsPage: React.FC = () => {
                   <div className="p-7 flex-1 flex flex-col justify-between space-y-5">
                     <div className="space-y-2.5">
                       {ev.isFeatured && (
-                        <p className="text-xs font-semibold uppercase tracking-wider text-flame-600">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#93691C]">
                           {t('common.featured')}
                         </p>
                       )}
-                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
                         {title}
                       </h3>
-                      <p className="text-sm sm:text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+                      <p className="text-sm sm:text-base text-[#334E68] leading-relaxed whitespace-pre-line">
                         {desc}
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-ivory-200 space-y-2 text-sm text-espresso-700">
+                    <div className="pt-4 border-t border-slate-200 space-y-2 text-sm text-[#102A43]">
                       <div className="flex items-center gap-2.5">
-                        <Calendar size={16} className="text-champagne-700 shrink-0" />
-                        <span className="font-medium">{ev.dateLabel}</span>
+                        <Calendar size={16} className="text-[#087F5B] shrink-0" />
+                        <span className="font-semibold">{ev.dateLabel}</span>
                       </div>
                       {ev.timeLabel && (
                         <div className="flex items-center gap-2.5">
-                          <Clock size={16} className="text-champagne-700 shrink-0" />
+                          <Clock size={16} className="text-[#0756B8] shrink-0" />
                           <span className="font-mono-tabular">{ev.timeLabel}</span>
                         </div>
                       )}
                       <div className="flex items-start gap-2.5">
-                        <MapPin size={16} className="text-champagne-700 shrink-0 mt-0.5" />
-                        <span>{getLocalizedField(lang, ev.locationPt, ev.locationEn)}</span>
+                        <MapPin size={16} className="text-[#93691C] shrink-0 mt-0.5" />
+                        <span className="text-[#486581]">
+                          {getLocalizedField(lang, ev.locationPt, ev.locationEn)}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -127,14 +129,14 @@ export const EventsPage: React.FC = () => {
 
       <section className="space-y-6">
         <div className="flex items-center gap-2.5">
-          <ImageIcon size={22} className="text-champagne-700" />
-          <h2 className="font-display text-3xl font-bold text-espresso-900">
+          <ImageIcon size={22} className="text-[#0756B8]" />
+          <h2 className="font-display text-3xl font-bold text-[#102A43]">
             {t('events.galleryTitle')}
           </h2>
         </div>
 
         {publishedGallery.length === 0 ? (
-          <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-espresso-600">
+          <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-[#486581]">
             {t('events.noGalleryImages')}
           </div>
         ) : (
@@ -153,9 +155,9 @@ export const EventsPage: React.FC = () => {
               return (
                 <article
                   key={item.id}
-                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col hover:border-[#087F5B]/40 transition-colors"
                 >
-                  <div className="w-full bg-ivory-100 border-b border-ivory-200 overflow-hidden">
+                  <div className="w-full bg-slate-50 border-b border-slate-200 overflow-hidden">
                     <SmartImage
                       src={item.url}
                       alt={title}
@@ -179,15 +181,15 @@ export const EventsPage: React.FC = () => {
                   </div>
                   <div className="p-5 space-y-1.5">
                     {publishedDateLabel && (
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-champagne-700">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#087F5B]">
                         {publishedDateLabel}
                       </p>
                     )}
-                    <h3 className="font-display text-xl font-bold text-espresso-900">
+                    <h3 className="font-display text-xl font-bold text-[#102A43]">
                       {title}
                     </h3>
                     {description && (
-                      <p className="text-sm text-espresso-700 leading-relaxed whitespace-pre-line">
+                      <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
                         {description}
                       </p>
                     )}
@@ -200,19 +202,22 @@ export const EventsPage: React.FC = () => {
       </section>
 
       <section className="space-y-6">
-        <h2 className="font-display text-3xl font-bold text-espresso-900">
+        <h2 className="font-display text-3xl font-bold text-[#102A43]">
           {t('events.announcementsTitle')}
         </h2>
 
         {activeAnnouncements.length === 0 ? (
-          <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-espresso-600">
+          <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-[#486581]">
             {t('events.noAnnouncements')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {activeAnnouncements.map((ann) => (
-              <article key={ann.id} className="sacred-surface rounded-2xl p-6 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-flame-600">
+              <article
+                key={ann.id}
+                className="sacred-surface rounded-2xl p-6 space-y-3 border-t-4 border-t-[#0756B8]"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-[#0756B8]">
                   <Megaphone size={14} />
                   <span>
                     {ann.priority === 'important'
@@ -220,15 +225,15 @@ export const EventsPage: React.FC = () => {
                       : t('home.announcementsEyebrow')}
                   </span>
                   {ann.publishedDate && (
-                    <span className="text-espresso-500 font-normal">
+                    <span className="text-[#627D98] font-normal font-mono-tabular">
                       · {ann.publishedDate}
                     </span>
                   )}
                 </div>
-                <h3 className="font-display text-xl font-bold text-espresso-900">
+                <h3 className="font-display text-xl font-bold text-[#102A43]">
                   {getLocalizedField(lang, ann.titlePt, ann.titleEn)}
                 </h3>
-                <p className="text-sm text-espresso-700 leading-relaxed whitespace-pre-line">
+                <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
                   {getLocalizedField(lang, ann.contentPt, ann.contentEn)}
                 </p>
               </article>

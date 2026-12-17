@@ -11,7 +11,8 @@ export type PublicSection =
   | 'transparency'
   | 'contact'
   | 'member'
-  | 'admin';
+  | 'admin'
+  | 'admin-login';
 
 export interface SiteContent {
   sloganPt: string;
@@ -180,15 +181,59 @@ export interface Testimony {
   createdAt?: string;
 }
 
-export type AdminRole = 'admin' | 'super_admin' | 'treasurer';
+export type AdminRole = 'super_admin' | 'admin' | 'editor' | 'treasurer';
+
+export type AdminStatus = 'active' | 'inactive';
+
+export type AdminSectionPermission =
+  | 'content'
+  | 'media'
+  | 'ministries'
+  | 'schedules'
+  | 'sermons'
+  | 'library'
+  | 'events'
+  | 'prayers'
+  | 'testimonies'
+  | 'members'
+  | 'finance';
+
+export const ALL_ADMIN_SECTION_PERMISSIONS: readonly AdminSectionPermission[] = [
+  'content',
+  'media',
+  'ministries',
+  'schedules',
+  'sermons',
+  'library',
+  'events',
+  'prayers',
+  'testimonies',
+  'members',
+  'finance',
+] as const;
 
 export interface AdminUserRecord {
   uid: string;
   email: string;
   displayName?: string;
   role: AdminRole;
+  status?: AdminStatus;
+  permissions?: AdminSectionPermission[];
   financeAccess?: boolean;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface MemberProfile {
+  uid: string;
+  email?: string;
+  fullName: string;
+  phone?: string;
+  city?: string;
+  status: 'active' | 'inactive';
+  pastoralNotes?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type BookCategory =

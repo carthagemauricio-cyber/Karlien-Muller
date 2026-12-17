@@ -36,9 +36,9 @@ const ChurchMarkerWithWindow: React.FC<{
         title={title}
       >
         <Pin
-          background="#C89B3C"
-          borderColor="#2C1B12"
-          glyphColor="#2C1B12"
+          background="#087F5B"
+          borderColor="#102A43"
+          glyphColor="#D6A84F"
           scale={1.25}
         />
       </AdvancedMarker>
@@ -48,9 +48,9 @@ const ChurchMarkerWithWindow: React.FC<{
           maxWidth={260}
           onCloseClick={() => setInfoOpen(false)}
         >
-          <div className="p-1 text-espresso-900">
+          <div className="p-1 text-[#102A43]">
             <p className="font-semibold text-sm">{title}</p>
-            {address && <p className="text-xs text-espresso-600 mt-1">{address}</p>}
+            {address && <p className="text-xs text-[#486581] mt-1">{address}</p>}
           </div>
         </InfoWindow>
       )}
@@ -86,14 +86,14 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   if (!apiKey || quotaExceeded) {
     return (
-      <div className="h-[360px] w-full rounded-2xl border border-ivory-200 bg-ivory-100 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-champagne-200 text-espresso-900 flex items-center justify-center mb-3">
+      <div className="h-[360px] w-full rounded-2xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mb-3">
           <MapPin size={22} />
         </div>
-        <p className="font-display text-xl font-semibold text-espresso-900 mb-1">
+        <p className="font-display text-xl font-semibold text-[#102A43] mb-1">
           {title}
         </p>
-        <p className="text-sm text-espresso-600 max-w-md mb-4">
+        <p className="text-sm text-[#486581] max-w-md mb-4">
           {quotaExceeded
             ? t('maps.quotaExceededBanner')
             : address || t('contact.mapNotConfigured')}
@@ -102,7 +102,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
         >
           <span>{t('contact.mapDirections')}</span>
           <ExternalLink size={15} />
@@ -113,7 +113,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="h-[380px] md:h-[420px] w-full rounded-2xl overflow-hidden border border-ivory-200 shadow-sm">
+      <div className="h-[380px] md:h-[420px] w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
         <APIProvider apiKey={apiKey} libraries={['marker']}>
           <GoogleMap
             key={`${centerLat},${centerLng}`}
@@ -133,7 +133,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           </GoogleMap>
         </APIProvider>
       </div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-espresso-600">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#486581]">
         <span>
           {address ? address : t('contact.mapPlaceholderInfo')}
         </span>
@@ -141,7 +141,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-semibold text-champagne-700 hover:text-espresso-900 transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 font-bold text-[#0756B8] hover:text-[#087F5B] transition-colors shrink-0"
         >
           <span>{t('contact.mapDirections')}</span>
           <ExternalLink size={13} />

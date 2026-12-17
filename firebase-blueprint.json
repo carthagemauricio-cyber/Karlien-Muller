@@ -198,17 +198,40 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Authorized ministry administrator or financial treasurer.",
+      "description": "Authorized ministry administrator, editor, or financial treasurer.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "email": { "type": "string", "maxLength": 180 },
         "displayName": { "type": "string", "maxLength": 160 },
-        "role": { "type": "string", "enum": ["admin", "super_admin", "treasurer"] },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "editor", "treasurer"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "financeAccess": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "role", "createdAt"]
+    },
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Church member directory profile managed by administrators or synced by the member's own account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 180 },
+        "fullName": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "city": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "pastoralNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "status", "createdAt", "updatedAt"]
     },
     "DigitalBook": {
       "title": "DigitalBook",
@@ -459,7 +482,11 @@
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Authorized admin and financial manager records."
+      "description": "Authorized admin, editor, and financial manager records."
+    },
+    "/members/{uid}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Registered church members directory (PII isolated to owner get/update and authorized members managers)."
     },
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/DigitalBook" },

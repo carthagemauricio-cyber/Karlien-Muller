@@ -82,13 +82,13 @@ export const ImageField: React.FC<ImageFieldProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <label className="block text-xs font-semibold uppercase tracking-wider text-espresso-700">
+      <label className="block text-xs font-bold uppercase tracking-wider text-[#334E68]">
         {label}
       </label>
 
       <div className="flex flex-col sm:flex-row gap-3 items-start">
         {value && isSafeUrl(value) && (
-          <div className="w-full sm:w-52 rounded-xl overflow-hidden border border-ivory-200 bg-ivory-100 shrink-0 relative">
+          <div className="w-full sm:w-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shrink-0 relative">
             <SmartImage
               src={value}
               alt={label}
@@ -97,11 +97,11 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               imgClassName="max-h-44"
               errorLabel="Imagem indisponível"
             />
-            <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-white border-t border-ivory-200">
+            <div className="flex items-center justify-between gap-1 px-2.5 py-1.5 bg-white border-t border-slate-200">
               <button
                 type="button"
                 onClick={openModalPreview}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-champagne-800 hover:text-espresso-900"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0756B8] hover:text-[#087F5B]"
               >
                 <Eye size={13} />
                 <span>Pré-visualizar</span>
@@ -129,12 +129,12 @@ export const ImageField: React.FC<ImageFieldProps> = ({
                 ? '[Imagem original guardada sem cortes]'
                 : 'https://...'
             }
-            className="w-full px-3.5 py-2 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]"
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-800 cursor-pointer transition-colors">
-              <Upload size={14} />
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#102A43] cursor-pointer transition-colors">
+              <Upload size={14} className="text-[#087F5B]" />
               <span>
                 {uploading ? `${t('common.loading')} ${progress}%` : t('admin.uploadImage')}
               </span>
@@ -151,7 +151,7 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               <button
                 type="button"
                 onClick={openModalPreview}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-champagne-300 bg-champagne-50 hover:bg-champagne-100 text-xs font-semibold text-espresso-900 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border border-[#0756B8]/30 bg-[#EBF3FD] hover:bg-[#dceafb] text-xs font-bold text-[#0756B8] transition-colors"
               >
                 <Eye size={14} />
                 <span>Inspeccionar Resolução / Zoom</span>
@@ -160,15 +160,15 @@ export const ImageField: React.FC<ImageFieldProps> = ({
           </div>
 
           {uploading && (
-            <div className="w-full h-1.5 rounded-full bg-ivory-200 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
               <div
-                className="h-full bg-champagne-600 transition-all"
+                className="h-full bg-[#087F5B] transition-all"
                 style={{ width: `${progress}%` }}
               />
             </div>
           )}
 
-          <p className="text-[11px] text-espresso-500">
+          <p className="text-[11px] text-[#627D98]">
             JPG, JPEG, PNG ou WebP até 15 MB. Resolução e proporção originais preservadas sem cortes.
           </p>
         </div>

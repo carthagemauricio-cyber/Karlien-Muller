@@ -36,16 +36,16 @@ export const AboutPage: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-14">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12 sm:space-y-14">
       <header className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         <div className="lg:col-span-8 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
             {t('about.eyebrow')}
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-espresso-900">
+          <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#102A43] leading-tight">
             {t('about.title')}
           </h1>
-          <p className="text-base sm:text-lg text-espresso-700 leading-relaxed max-w-2xl">
+          <p className="text-base sm:text-lg text-[#334E68] leading-relaxed max-w-2xl">
             {t('about.subtitle')}
           </p>
         </div>
@@ -58,65 +58,72 @@ export const AboutPage: React.FC = () => {
         </div>
       </header>
 
-      <section className="sacred-surface rounded-3xl p-8 sm:p-10 space-y-4">
-        <div className="flex items-center gap-3 text-champagne-700">
-          <Landmark size={22} />
-          <h2 className="font-display text-3xl font-bold text-espresso-900">
+      <section className="sacred-surface rounded-3xl p-7 sm:p-10 space-y-4 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+        <div className="flex items-center gap-3 text-[#087F5B]">
+          <div className="w-10 h-10 rounded-xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center shrink-0">
+            <Landmark size={20} />
+          </div>
+          <h2 className="font-display text-3xl font-bold text-[#102A43]">
             {t('about.historyTitle')}
           </h2>
         </div>
-        <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line max-w-3xl">
+        <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line max-w-3xl">
           {history}
         </p>
       </section>
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="sacred-surface rounded-3xl p-8 space-y-4">
-          <div className="w-11 h-11 rounded-xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+        <div className="sacred-surface rounded-3xl p-7 sm:p-8 space-y-4 border-t-4 border-t-[#087F5B]">
+          <div className="w-11 h-11 rounded-xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center">
             <Compass size={22} />
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
             {t('about.missionTitle')}
           </h2>
-          <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+          <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line">
             {mission}
           </p>
         </div>
 
-        <div className="sacred-surface rounded-3xl p-8 space-y-4">
-          <div className="w-11 h-11 rounded-xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+        <div className="sacred-surface rounded-3xl p-7 sm:p-8 space-y-4 border-t-4 border-t-[#0756B8]">
+          <div className="w-11 h-11 rounded-xl bg-[#EBF3FD] text-[#0756B8] flex items-center justify-center">
             <Eye size={22} />
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
             {t('about.visionTitle')}
           </h2>
-          <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+          <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line">
             {vision}
           </p>
         </div>
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="sacred-surface rounded-3xl p-8 space-y-4">
-          <div className="flex items-center gap-3 text-flame-600">
-            <Heart size={20} />
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+        <div className="sacred-surface rounded-3xl p-7 sm:p-8 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FBF6EA] text-[#93691C] flex items-center justify-center shrink-0">
+              <Heart size={20} />
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
               {t('about.valuesTitle')}
             </h2>
           </div>
-          <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+          <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line">
             {values}
           </p>
         </div>
 
-        <div className="sacred-surface rounded-3xl p-8 space-y-4">
-          <div className="flex items-center gap-3 text-champagne-700">
-            <Target size={20} />
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900">
+        <div className="sacred-surface rounded-3xl p-7 sm:p-8 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EBF3FD] text-[#0756B8] flex items-center justify-center shrink-0">
+              <Target size={20} />
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
               {t('about.objectivesTitle')}
             </h2>
           </div>
-          <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+          <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line">
             {objectives}
           </p>
         </div>
@@ -124,7 +131,7 @@ export const AboutPage: React.FC = () => {
 
       <section className="sacred-surface rounded-3xl overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-5 bg-ivory-100 p-3 sm:p-4 lg:p-6 flex items-center justify-center">
+          <div className="lg:col-span-5 bg-slate-50 p-3 sm:p-4 lg:p-6 flex items-center justify-center border-b lg:border-b-0 lg:border-r border-slate-200">
             <SmartImage
               src={leadershipImage}
               fallbackSrc={BUNDLED_IMAGES.pastoralLeadership}
@@ -140,17 +147,17 @@ export const AboutPage: React.FC = () => {
               }
             />
           </div>
-          <div className="lg:col-span-7 p-8 sm:p-10 space-y-4 flex flex-col justify-center">
-            <div className="flex items-center gap-3 text-champagne-700">
+          <div className="lg:col-span-7 p-7 sm:p-10 space-y-4 flex flex-col justify-center">
+            <div className="flex items-center gap-3 text-[#087F5B]">
               <Users size={22} />
-              <h2 className="font-display text-3xl font-bold text-espresso-900">
+              <h2 className="font-display text-3xl font-bold text-[#102A43]">
                 {t('about.leadershipTitle')}
               </h2>
             </div>
-            <p className="text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+            <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line">
               {leadershipTeam}
             </p>
-            <p className="text-xs text-espresso-500 pt-2">
+            <p className="text-xs text-[#627D98] pt-2">
               {t('common.placeholderNotice')}
             </p>
           </div>

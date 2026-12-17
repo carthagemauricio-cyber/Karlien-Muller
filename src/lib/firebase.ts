@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { deleteApp, initializeApp } from 'firebase/app';
 import {
   collection,
   deleteDoc,
@@ -16,11 +16,16 @@ import {
 } from 'firebase/firestore';
 import {
   browserLocalPersistence,
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
 } from 'firebase/auth';
 import {
@@ -204,6 +209,113 @@ export async function signInAdminWithGoogle() {
     }
     toast.error('Não foi possível iniciar sessão com o Google.');
     return null;
+  }
+}
+
+export function mapAdminAuthErrorMessage(err: unknown, lang: string): string {
+  const isEn = lang.startsWith('en');
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return isEn
+        ? 'Invalid email or password. Please verify your credentials or reset your password.'
+        : 'E-mail ou palavra-passe inválidos. Verifique os dados ou recupere a sua palavra-passe.';
+    case 'auth/invalid-email':
+      return isEn
+        ? 'Please enter a valid email address.'
+        : 'Por favor, indique um endereço de e-mail válido.';
+    case 'auth/user-disabled':
+      return isEn
+        ? 'This administrator account has been disabled in Firebase Authentication.'
+        : 'Esta conta de administrador foi desactivada no Firebase Authentication.';
+    case 'auth/too-many-requests':
+      return isEn
+        ? 'Too many attempts. Please wait a few minutes before trying again.'
+        : 'Demasiadas tentativas. Aguarde alguns minutos antes de tentar novamente.';
+    case 'auth/email-already-in-use':
+      return isEn
+        ? 'An account with this email already exists in Firebase Authentication.'
+        : 'Já existe uma conta com este e-mail no Firebase Authentication.';
+    case 'auth/weak-password':
+      return isEn
+        ? 'Password must be at least 6 characters long.'
+        : 'A palavra-passe deve ter pelo menos 6 caracteres.';
+    case 'auth/operation-not-allowed':
+      return isEn
+        ? 'Email/Password sign-in is not yet enabled in Firebase Console -> Authentication -> Sign-in method.'
+        : 'O login por E-mail/Palavra-passe ainda não está activado no Firebase Console -> Authentication -> Sign-in method.';
+    case 'auth/network-request-failed':
+      return isEn
+        ? 'Network connection error. Please check your internet and try again.'
+        : 'Erro de ligação à internet. Verifique a sua rede e tente novamente.';
+    default:
+      return isEn
+        ? 'Authentication failed. Please check your credentials and try again.'
+        : 'Não foi possível autenticar. Verifique os seus dados e tente novamente.';
+  }
+}
+
+export async function signInAdminWithEmailPassword(
+  email: string,
+  password: string
+): Promise<User> {
+  await setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+  const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+  await cred.user.reload().catch(() => undefined);
+  await cred.user.getIdToken(true).catch(() => undefined);
+  return auth.currentUser || cred.user;
+}
+
+export async function sendAdminPasswordReset(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendAdminVerificationEmail(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('auth/no-current-user');
+  }
+  await sendEmailVerification(user);
+}
+
+export async function createEmailPasswordAdminAuthAccount(options: {
+  email: string;
+  password: string;
+  displayName?: string;
+}): Promise<{ uid: string; email: string; displayName?: string }> {
+  const cleanEmail = options.email.trim().toLowerCase();
+  const cleanName = options.displayName?.trim()
+    ? options.displayName.trim().slice(0, 160)
+    : undefined;
+  const secondaryApp = initializeApp(
+    firebaseConfig,
+    `admin_provisioner_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+  );
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      cleanEmail,
+      options.password
+    );
+    if (cleanName) {
+      await updateProfile(cred.user, { displayName: cleanName }).catch(() => undefined);
+    }
+    await sendEmailVerification(cred.user).catch(() => undefined);
+    await signOut(secondaryAuth).catch(() => undefined);
+    return {
+      uid: cred.user.uid,
+      email: cred.user.email || cleanEmail,
+      displayName: cleanName,
+    };
+  } finally {
+    await deleteApp(secondaryApp).catch(() => undefined);
   }
 }
 

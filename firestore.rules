@@ -50,20 +50,63 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
     }
 
-    function isAdmin() {
+    function adminIsActive() {
+      return adminDocData().get('status', 'active') == 'active';
+    }
+
+    function isSuperAdmin() {
       return isVerifiedEmail() && (
         isBootstrapEmail() ||
-        (adminDocExists() && ('role' in adminDocData()) && adminDocData().role in ['admin', 'super_admin'])
+        (
+          adminDocExists() &&
+          adminIsActive() &&
+          adminDocData().get('role', '') == 'super_admin'
+        )
       );
+    }
+
+    function hasSectionAccess(sectionKey) {
+      return isVerifiedEmail() && (
+        isBootstrapEmail() ||
+        (
+          adminDocExists() &&
+          adminIsActive() &&
+          (
+            adminDocData().get('role', '') in ['super_admin', 'admin'] ||
+            (
+              adminDocData().get('role', '') == 'editor' &&
+              ('permissions' in adminDocData()) &&
+              adminDocData().permissions is list &&
+              sectionKey in adminDocData().permissions
+            )
+          )
+        )
+      );
+    }
+
+    function isMediaOperator() {
+      return hasSectionAccess('media')
+        || hasSectionAccess('content')
+        || hasSectionAccess('ministries')
+        || hasSectionAccess('events')
+        || hasSectionAccess('library');
     }
 
     function isFinanceManager() {
       return isVerifiedEmail() && (
         isBootstrapEmail() ||
         (
-          adminDocExists() && (
-            ('role' in adminDocData() && adminDocData().role in ['super_admin', 'treasurer']) ||
-            ('financeAccess' in adminDocData() && adminDocData().financeAccess == true)
+          adminDocExists() &&
+          adminIsActive() &&
+          (
+            adminDocData().get('role', '') in ['super_admin', 'treasurer'] ||
+            adminDocData().get('financeAccess', false) == true ||
+            (
+              adminDocData().get('role', '') == 'editor' &&
+              ('permissions' in adminDocData()) &&
+              adminDocData().permissions is list &&
+              'finance' in adminDocData().permissions
+            )
           )
         )
       );
@@ -309,13 +352,45 @@ service cloud.firestore {
 
     function isValidAdminUser(data) {
       return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'financeAccess', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'status', 'permissions',
+          'financeAccess', 'createdAt', 'updatedAt'
+        ])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
         && isOptionalString(data, 'displayName', 160)
-        && data.role in ['admin', 'super_admin', 'treasurer']
+        && data.role in ['super_admin', 'admin', 'editor', 'treasurer']
+        && (!('status' in data) || data.status in ['active', 'inactive'])
+        && (
+          !('permissions' in data) || (
+            data.permissions is list &&
+            data.permissions.size() <= 15 &&
+            data.permissions.hasOnly([
+              'content', 'media', 'ministries', 'schedules', 'sermons',
+              'library', 'events', 'prayers', 'testimonies', 'members', 'finance'
+            ])
+          )
+        )
         && isOptionalBool(data, 'financeAccess')
-        && data.createdAt is timestamp;
+        && data.createdAt is timestamp
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phone', 'city',
+          'status', 'pastoralNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isOptionalString(data, 'email', 180)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160
+        && isOptionalString(data, 'phone', 60)
+        && isOptionalString(data, 'city', 120)
+        && data.status in ['active', 'inactive']
+        && isOptionalString(data, 'pastoralNotes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidBook(data) {
@@ -572,64 +647,64 @@ service cloud.firestore {
     // Institutional Content (singleton 'main')
     match /site_content/{docId} {
       allow get: if isValidId(docId);
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
+      allow list: if hasSectionAccess('content');
+      allow create: if hasSectionAccess('content') && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('content') && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
     // Seven Ministries
     match /ministries/{ministryId} {
-      allow get: if isValidId(ministryId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(ministryId);
+      allow get: if isValidId(ministryId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('ministries'));
+      allow list: if existing().isPublished == true || hasSectionAccess('ministries');
+      allow create: if hasSectionAccess('ministries') && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('ministries') && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('ministries') && isValidId(ministryId);
     }
 
     // Church Service & Prayer Schedules
     match /church_schedules/{scheduleId} {
-      allow get: if isValidId(scheduleId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(scheduleId);
+      allow get: if isValidId(scheduleId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('schedules'));
+      allow list: if existing().isPublished == true || hasSectionAccess('schedules');
+      allow create: if hasSectionAccess('schedules') && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('schedules') && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('schedules') && isValidId(scheduleId);
     }
 
-    // Announcements (public reads active announcements, admin reads all)
+    // Announcements (public reads active announcements, events editors & admins read all)
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId) && ((resource != null && existing().isActive == true) || isAdmin());
-      allow list: if existing().isActive == true || isAdmin();
-      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(announcementId);
+      allow get: if isValidId(announcementId) && ((resource != null && existing().isActive == true) || hasSectionAccess('events'));
+      allow list: if existing().isActive == true || hasSectionAccess('events');
+      allow create: if hasSectionAccess('events') && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('events') && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('events') && isValidId(announcementId);
     }
 
     // Sermons & Bible Teachings
     match /sermons/{sermonId} {
-      allow get: if isValidId(sermonId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(sermonId);
+      allow get: if isValidId(sermonId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('sermons'));
+      allow list: if existing().isPublished == true || hasSectionAccess('sermons');
+      allow create: if hasSectionAccess('sermons') && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('sermons') && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('sermons') && isValidId(sermonId);
     }
 
     // Upcoming Church Events
     match /events/{eventId} {
-      allow get: if isValidId(eventId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(eventId);
+      allow get: if isValidId(eventId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('events'));
+      allow list: if existing().isPublished == true || hasSectionAccess('events');
+      allow create: if hasSectionAccess('events') && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('events') && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('events') && isValidId(eventId);
     }
 
-    // Confidential Prayer Requests (PII isolated: public create pending only; signed-in members read only their own; admin read/reply/update/delete)
+    // Confidential Prayer Requests (PII isolated: public create pending only; signed-in members read only their own; admin/prayers editor manage all)
     match /prayer_requests/{requestId} {
       allow get: if isValidId(requestId) && (
-        isAdmin() ||
+        hasSectionAccess('prayers') ||
         (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
       );
-      allow list: if isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid);
+      allow list: if hasSectionAccess('prayers') || (isSignedIn() && existing().submittedByUid == request.auth.uid);
       allow create: if isValidId(requestId)
         && isValidPrayerRequest(incoming())
         && incoming().id == requestId
@@ -642,7 +717,7 @@ service cloud.firestore {
         && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
         && (!('submittedByEmail' in incoming()) || (isSignedIn() && ('submittedByUid' in incoming()) && incoming().submittedByUid == request.auth.uid))
         && incoming().createdAt == request.time;
-      allow update: if isAdmin()
+      allow update: if hasSectionAccess('prayers')
         && isValidId(requestId)
         && isValidPrayerRequest(incoming())
         && incoming().id == existing().id
@@ -656,18 +731,18 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'adminNotes', 'adminResponse', 'respondedAt', 'respondedByEmail', 'updatedAt'
         ]);
-      allow delete: if isAdmin() && isValidId(requestId);
+      allow delete: if hasSectionAccess('prayers') && isValidId(requestId);
     }
 
     // Moderated Testimonies (Public read/list ONLY when approved or own signed-in pending/rejected submission; public create pending only)
     match /testimonies/{testimonyId} {
       allow get: if isValidId(testimonyId) && (
         (resource != null && existing().status == 'approved') ||
-        isAdmin() ||
+        hasSectionAccess('testimonies') ||
         (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
       );
       allow list: if existing().status == 'approved'
-        || isAdmin()
+        || hasSectionAccess('testimonies')
         || (isSignedIn() && existing().submittedByUid == request.auth.uid);
       allow create: if isValidId(testimonyId)
         && isValidTestimony(incoming())
@@ -676,70 +751,120 @@ service cloud.firestore {
         && !('updatedAt' in incoming())
         && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
         && incoming().createdAt == request.time;
-      allow update: if isAdmin()
+      allow update: if hasSectionAccess('testimonies')
         && isValidId(testimonyId)
         && isValidTestimony(incoming())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'titlePt', 'titleEn', 'storyPt', 'storyEn', 'authorName', 'location', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(testimonyId);
+      allow delete: if hasSectionAccess('testimonies') && isValidId(testimonyId);
     }
 
-    // Admin Users Registry (Bootstrapped super admin manages admins and financial permissions)
+    // Admin Users Registry (Active Super Admins manage administrator accounts & permissions; owner cannot be deactivated/demoted/deleted)
     match /admins/{uid} {
-      allow get: if isValidId(uid) && (isBootstrapAdmin() || (isVerifiedEmail() && request.auth.uid == uid));
-      allow list: if isBootstrapAdmin();
-      allow create: if isBootstrapAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == uid && incoming().createdAt == request.time;
-      allow update: if isBootstrapAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
-      allow delete: if isBootstrapAdmin() && isValidId(uid);
+      allow get: if isValidId(uid) && (isSuperAdmin() || (isVerifiedEmail() && request.auth.uid == uid));
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (
+          !('createdAt' in existing()) ||
+          !(existing().createdAt is timestamp) ||
+          incoming().createdAt == existing().createdAt
+        )
+        && (
+          !('email' in existing()) ||
+          existing().email.lower() != 'carthagemauricio@gmail.com' ||
+          (incoming().role == 'super_admin' && incoming().get('status', 'active') == 'active')
+        );
+      allow delete: if isSuperAdmin() && isValidId(uid) && (!('email' in existing()) || existing().email.lower() != 'carthagemauricio@gmail.com');
     }
 
-    // Biblioteca Digital Books (Public read/list ONLY when published; Admin-only create/update/delete)
+    // Church Members Directory (Strictly PII-isolated: members read/sync only their own basic profile; members-authorized admins manage all)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (
+        hasSectionAccess('members') ||
+        (isSignedIn() && request.auth.uid == memberId)
+      );
+      allow list: if hasSectionAccess('members');
+      allow create: if isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().uid == memberId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          hasSectionAccess('members') ||
+          (
+            isSignedIn()
+            && request.auth.uid == memberId
+            && incoming().status == 'active'
+            && !('pastoralNotes' in incoming())
+          )
+        );
+      allow update: if isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          hasSectionAccess('members') ||
+          (
+            isSignedIn()
+            && request.auth.uid == memberId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'phone', 'city', 'updatedAt'])
+          )
+        );
+      allow delete: if hasSectionAccess('members') && isValidId(memberId);
+    }
+
+    // Biblioteca Digital Books (Public read/list ONLY when published; Library-authorized admin create/update/delete)
     match /books/{bookId} {
-      allow get: if isValidId(bookId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && (!('id' in existing()) || incoming().id == existing().id) && ((!('createdAt' in existing()) && incoming().createdAt == request.time) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(bookId);
+      allow get: if isValidId(bookId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('library'));
+      allow list: if existing().isPublished == true || hasSectionAccess('library');
+      allow create: if hasSectionAccess('library') && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('library') && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && (!('id' in existing()) || incoming().id == existing().id) && ((!('createdAt' in existing()) && incoming().createdAt == request.time) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
+      allow delete: if hasSectionAccess('library') && isValidId(bookId);
     }
 
-    // Digital Library PDF File Metadata (Public reads when published; Admin manages all)
+    // Digital Library PDF File Metadata (Public reads when published; Library admin manages all)
     match /book_files/{fileId} {
-      allow get: if isValidId(fileId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin() && isValidId(fileId) && isValidBookFile(incoming()) && incoming().id == fileId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow get: if isValidId(fileId) && ((resource != null && existing().isPublished == true) || hasSectionAccess('library'));
+      allow list: if existing().isPublished == true || hasSectionAccess('library');
+      allow create: if hasSectionAccess('library') && isValidId(fileId) && isValidBookFile(incoming()) && incoming().id == fileId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if hasSectionAccess('library')
         && isValidId(fileId)
         && isValidBookFile(incoming())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['isPublished', 'updatedAt']);
-      allow delete: if isAdmin() && isValidId(fileId);
+      allow delete: if hasSectionAccess('library') && isValidId(fileId);
 
       // PDF Chunks (Master Gate: strictly inherits publish state from parent book_files doc)
       match /chunks/{chunkId} {
-        allow get: if isValidId(fileId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true);
-        allow list: if isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true;
-        allow create: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && exists(/databases/$(database)/documents/book_files/$(fileId));
-        allow update: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/book_files/$(fileId));
-        allow delete: if isAdmin() && isValidId(fileId) && isValidId(chunkId);
+        allow get: if isValidId(fileId) && isValidId(chunkId) && (hasSectionAccess('library') || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true);
+        allow list: if hasSectionAccess('library') || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true;
+        allow create: if hasSectionAccess('library') && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && exists(/databases/$(database)/documents/book_files/$(fileId));
+        allow update: if hasSectionAccess('library') && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/book_files/$(fileId));
+        allow delete: if hasSectionAccess('library') && isValidId(fileId) && isValidId(chunkId);
       }
     }
 
-    // Original-Resolution Media Assets & Gallery (Public/Members read published only; any authorized admin manages all statuses)
+    // Original-Resolution Media Assets & Gallery (Public/Members read published only; authorized media/content operators manage)
     match /media_assets/{assetId} {
-      allow get: if isValidId(assetId) && ((resource != null && existing().isPublished == true) || isAdmin());
-      allow list: if existing().isPublished == true || isAdmin();
-      allow create: if isAdmin()
+      allow get: if isValidId(assetId) && ((resource != null && existing().isPublished == true) || isMediaOperator());
+      allow list: if existing().isPublished == true || isMediaOperator();
+      allow create: if isMediaOperator()
         && isValidId(assetId)
         && isValidMediaAsset(incoming())
         && incoming().id == assetId
         && (!('publishedAt' in incoming()) || incoming().publishedAt == request.time)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow update: if isMediaOperator()
         && isValidId(assetId)
         && isValidMediaAsset(incoming())
         && incoming().id == assetId
@@ -751,14 +876,14 @@ service cloud.firestore {
           incoming().publishedAt == request.time
         )
         && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(assetId);
+      allow delete: if isMediaOperator() && isValidId(assetId);
 
       match /chunks/{chunkId} {
-        allow get: if isValidId(assetId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true);
-        allow list: if isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true;
-        allow create: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && exists(/databases/$(database)/documents/media_assets/$(assetId));
-        allow update: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/media_assets/$(assetId));
-        allow delete: if isAdmin() && isValidId(assetId) && isValidId(chunkId);
+        allow get: if isValidId(assetId) && isValidId(chunkId) && (isMediaOperator() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true);
+        allow list: if isMediaOperator() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true;
+        allow create: if isMediaOperator() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && exists(/databases/$(database)/documents/media_assets/$(assetId));
+        allow update: if isMediaOperator() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/media_assets/$(assetId));
+        allow delete: if isMediaOperator() && isValidId(assetId) && isValidId(chunkId);
       }
     }
 

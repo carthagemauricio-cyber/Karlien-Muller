@@ -60,16 +60,19 @@ export const TestimoniesPage: React.FC = () => {
     }
   };
 
+  const inputClass =
+    'w-full px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12 sm:space-y-14">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12 sm:space-y-14">
       <header className="max-w-3xl space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
           {t('testimonies.eyebrow')}
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-bold text-espresso-900">
+        <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#102A43] leading-tight">
           {t('testimonies.title')}
         </h1>
-        <p className="text-base sm:text-lg text-espresso-700 leading-relaxed">
+        <p className="text-base sm:text-lg text-[#334E68] leading-relaxed">
           {t('testimonies.subtitle')}
         </p>
       </header>
@@ -78,14 +81,14 @@ export const TestimoniesPage: React.FC = () => {
         {/* Approved Testimony Gallery */}
         <section className="lg:col-span-7 space-y-6">
           <div className="flex items-center gap-2.5">
-            <Sparkles size={20} className="text-champagne-700" />
-            <h2 className="font-display text-3xl font-bold text-espresso-900">
+            <Sparkles size={20} className="text-[#D6A84F]" />
+            <h2 className="font-display text-3xl font-bold text-[#102A43]">
               {t('testimonies.galleryTitle')}
             </h2>
           </div>
 
           {approvedTestimonies.length === 0 ? (
-            <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-espresso-600">
+            <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-[#486581]">
               {t('testimonies.emptyGallery')}
             </div>
           ) : (
@@ -97,22 +100,22 @@ export const TestimoniesPage: React.FC = () => {
                 return (
                   <article
                     key={item.id}
-                    className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-4"
+                    className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-4 border-l-4 border-l-[#087F5B]"
                   >
-                    <Quote size={24} className="text-champagne-400" />
-                    <h3 className="font-display text-2xl font-bold text-espresso-900">
+                    <Quote size={24} className="text-[#D6A84F]" />
+                    <h3 className="font-display text-2xl font-bold text-[#102A43]">
                       {title}
                     </h3>
-                    <p className="text-sm sm:text-base text-espresso-700 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm sm:text-base text-[#334E68] leading-relaxed whitespace-pre-line">
                       {story}
                     </p>
-                    <div className="pt-3 border-t border-ivory-200 flex items-center justify-between text-xs text-espresso-600">
-                      <span className="font-semibold text-espresso-900">
+                    <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-[#486581]">
+                      <span className="font-semibold text-[#102A43]">
                         {item.authorName}
                         {item.location ? ` · ${item.location}` : ''}
                       </span>
                       {item.createdAt && (
-                        <span>{item.createdAt.slice(0, 10)}</span>
+                        <span className="font-mono-tabular">{item.createdAt.slice(0, 10)}</span>
                       )}
                     </div>
                   </article>
@@ -123,33 +126,35 @@ export const TestimoniesPage: React.FC = () => {
         </section>
 
         {/* Testimony Submission Form */}
-        <section className="lg:col-span-5 sacred-surface rounded-3xl p-6 sm:p-8">
+        <section className="lg:col-span-5 sacred-surface rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#087F5B] to-[#0756B8]" />
+
           {submitted ? (
             <div className="py-6 text-center space-y-4">
-              <div className="w-14 h-14 rounded-full bg-champagne-100 text-champagne-700 flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-full bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={30} />
               </div>
-              <h2 className="font-display text-2xl font-bold text-espresso-900">
+              <h2 className="font-display text-2xl font-bold text-[#102A43]">
                 {t('testimonies.successTitle')}
               </h2>
-              <p className="text-sm text-espresso-700 leading-relaxed">
+              <p className="text-sm text-[#334E68] leading-relaxed">
                 {t('testimonies.successBody')}
               </p>
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="px-5 min-h-[44px] py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800"
+                className="px-5 min-h-[44px] py-2.5 rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
               >
                 {t('testimonies.submitAnother')}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-              <div className="space-y-1.5 pb-3 border-b border-ivory-200">
-                <h2 className="font-display text-2xl font-bold text-espresso-900">
+              <div className="space-y-1.5 pb-3 border-b border-slate-200">
+                <h2 className="font-display text-2xl font-bold text-[#102A43]">
                   {t('testimonies.formTitle')}
                 </h2>
-                <p className="text-xs text-espresso-600">
+                <p className="text-xs text-[#486581]">
                   {t('testimonies.formSubtitle')}
                 </p>
               </div>
@@ -161,7 +166,7 @@ export const TestimoniesPage: React.FC = () => {
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-espresso-900">
+                <label className="block text-sm font-semibold text-[#102A43]">
                   {t('testimonies.authorName')} *
                 </label>
                 <input
@@ -171,12 +176,12 @@ export const TestimoniesPage: React.FC = () => {
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder={t('testimonies.authorPlaceholder')}
-                  className="w-full px-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+                  className={inputClass}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-espresso-900">
+                <label className="block text-sm font-semibold text-[#102A43]">
                   {t('testimonies.location')}
                 </label>
                 <input
@@ -185,12 +190,12 @@ export const TestimoniesPage: React.FC = () => {
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder={t('testimonies.locationPlaceholder')}
-                  className="w-full px-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+                  className={inputClass}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-espresso-900">
+                <label className="block text-sm font-semibold text-[#102A43]">
                   {t('testimonies.titleLabel')} *
                 </label>
                 <input
@@ -200,12 +205,12 @@ export const TestimoniesPage: React.FC = () => {
                   value={titlePt}
                   onChange={(e) => setTitlePt(e.target.value)}
                   placeholder={t('testimonies.titlePlaceholder')}
-                  className="w-full px-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+                  className={inputClass}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-espresso-900">
+                <label className="block text-sm font-semibold text-[#102A43]">
                   {t('testimonies.storyLabel')} *
                 </label>
                 <textarea
@@ -215,14 +220,14 @@ export const TestimoniesPage: React.FC = () => {
                   value={storyPt}
                   onChange={(e) => setStoryPt(e.target.value)}
                   placeholder={t('testimonies.storyPlaceholder')}
-                  className="w-full px-4 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[48px] py-3 rounded-xl bg-espresso-900 text-ivory-50 font-semibold text-sm hover:bg-espresso-800 disabled:opacity-60 transition-colors"
+                className="w-full min-h-[48px] py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm disabled:opacity-60 transition-all shadow-sm"
               >
                 {submitting ? t('testimonies.submitting') : t('testimonies.submit')}
               </button>
