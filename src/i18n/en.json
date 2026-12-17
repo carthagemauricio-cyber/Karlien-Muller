@@ -17,6 +17,7 @@
     "transparency": "Financial Transparency",
     "contact": "Contact",
     "more": "Community",
+    "member": "Member Area",
     "admin": "Admin",
     "ctaPrayer": "Request Prayer",
     "menu": "Menu",
@@ -46,7 +47,8 @@
     "permission_error": "Insufficient permissions. Please sign in as an authorized administrator.",
     "quota_error": "Daily database quota exceeded. Please try again tomorrow.",
     "system_error": "An error occurred while communicating with the database.",
-    "backHome": "Back to Home"
+    "backHome": "Back to Home",
+    "close": "Close"
   },
   "home": {
     "ctaExplore": "Discover the Ministry",
@@ -152,7 +154,10 @@
     "promiseTitle": "Pastoral Commitment",
     "promise1": "Prayer requests are never displayed publicly on the website.",
     "promise2": "Only authorized administrators and intercessors can review requests in the secure dashboard.",
-    "promise3": "If you provide an optional phone number, our pastoral team may follow up if needed."
+    "promise3": "If you provide an optional phone number, our pastoral team may follow up if needed.",
+    "submitErrorRetry": "Unable to send your request right now. Please check your internet connection and try again.",
+    "signedInTrackBanner": "Your account is linked. You can track this request and read pastoral replies in the Member Area.",
+    "optionalSignInHint": "Want to track your request status and read pastoral replies on your phone? Sign in as a member before or after submitting."
   },
   "testimonies": {
     "eyebrow": "God's Faithfulness",
@@ -281,7 +286,11 @@
     "libraryPdfTooLarge": "The PDF file exceeds the 15 MB direct upload limit. Please compress the PDF or paste an HTTPS link.",
     "libraryPdfStoredHint": "[PDF file uploaded to the Library]",
     "libraryCoverStoredHint": "[Original cover image saved uncropped]",
-    "libraryStorageError": "Could not upload the file. Please check your connection and try again."
+    "libraryStorageError": "Could not upload the file. Please check your connection and try again.",
+    "prayerReplySavedLabel": "Saved Pastoral Reply",
+    "prayerReplyLabel": "Pastoral Reply / Message to Member",
+    "prayerReplyPlaceholder": "Write an encouraging word or pastoral response (visible to the signed-in member in the Member Area)...",
+    "prayerReplySendBtn": "Send Pastoral Reply"
   },
   "library": {
     "eyebrow": "Edification & Study",
@@ -305,7 +314,10 @@
     "downloadBtn": "Download",
     "openNewTab": "Open PDF in New Tab",
     "closePreview": "Close Preview",
-    "previewFallbackHint": "If the embedded reader does not display on your mobile browser, use the button above to open or download the PDF directly."
+    "previewFallbackHint": "If the embedded reader does not display on your mobile browser, use the button above to open or download the PDF directly.",
+    "downloadStarted": "PDF download started. Check your device Downloads folder.",
+    "openedExternal": "PDF opened in a new tab or external viewer.",
+    "mobilePdfViewerNote": "On Android and mobile browsers, opening or downloading the PDF directly gives the fastest and most reliable reading experience."
   },
   "finance": {
     "title": "Church Funds | Financial Management",
@@ -480,5 +492,44 @@
   },
   "maps": {
     "quotaExceededBanner": "Daily Google Maps quota exceeded or API key needs activation. Written address information remains available below."
+  },
+  "member": {
+    "eyebrow": "Fellowship & Care",
+    "signInTitle": "Member Area",
+    "signInDesc": "Sign in with your Google account to track your prayer requests, read pastoral replies, follow your submitted testimonies, and view real-time church notices.",
+    "signInBtn": "Sign in with Google to Member Area",
+    "publicQuickAccess": "Quick Congregation Access",
+    "quickSermonsDesc": "Watch and read messages on revival, healing, and deliverance.",
+    "quickLibraryDesc": "Download Christian PDF books and Bible studies to your phone.",
+    "quickServicesDesc": "Check weekly service days, times, and locations.",
+    "quickPrayerDesc": "Submit your prayer request with pastoral confidentiality.",
+    "memberBadge": "Registered Member",
+    "adminRoleBadge": "Leadership / Administration",
+    "liveSyncLabel": "Synced in real time",
+    "welcomeHeading": "Peace of the Lord, {{name}}",
+    "tabOverview": "Overview",
+    "tabPrayers": "My Prayers",
+    "tabTestimonies": "My Testimonies",
+    "tabCommunity": "Notices & Events",
+    "tabResources": "Library & Gallery",
+    "kpiMyPrayers": "My Requests",
+    "kpiPastoralReplies": "Pastoral Replies",
+    "kpiMyTestimonies": "My Testimonies",
+    "kpiEventsNotices": "Notices & Events",
+    "recentPrayersTitle": "Recent Prayers & Replies",
+    "viewAll": "View all",
+    "emptyPrayers": "You have not submitted any prayer requests with this account yet.",
+    "submitPrayerBtn": "New Prayer Request",
+    "pastoralReplyBadge": "Pastoral Reply",
+    "liveNoticesTitle": "Live Church Notices",
+    "noAnnouncements": "No active announcements at this time.",
+    "prayerLinkedNote": "Requests submitted here are linked to your account so you can track status and read pastoral responses.",
+    "emptyTestimonies": "You have not submitted any testimonies with this account yet.",
+    "sermonsAvailable": "messages available",
+    "booksAvailable": "PDF books available",
+    "ministriesDesc": "Discover all 7 ministries and opportunities to serve.",
+    "transparencyDesc": "View the congregation's aggregated financial summary.",
+    "galleryHeading": "Published Ministry Gallery",
+    "galleryBadge": "Ministry Gallery"
   }
 }

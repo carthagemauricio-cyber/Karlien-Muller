@@ -14,6 +14,11 @@ import { BookCategory, DigitalBook } from '../types';
 import { useChurchStore } from '../store';
 import { isSafePdfUrl, isSafeUrl } from '../lib/imageUtils';
 import { resolvePdfBlobUrl } from '../lib/firebase';
+import {
+  downloadFileCrossPlatform,
+  sanitizeDownloadFilename,
+  useIsMobileBrowser,
+} from '../lib/downloadUtils';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { SmartImage } from '../components/SmartImage';
@@ -28,61 +33,20 @@ function formatFileSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-async function triggerPdfDownload(book: DigitalBook, fallbackTitle: string): Promise<void> {
-  if (!isSafePdfUrl(book.pdfUrl)) return;
-  const cleanTitle = fallbackTitle
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9._-]+/g, '_')
-    .slice(0, 60);
-  const downloadName = book.fileName?.trim() || `${cleanTitle || 'livro'}.pdf`;
-
-  const resolvedUrl = await resolvePdfBlobUrl(book.pdfUrl);
-
-  if (resolvedUrl.startsWith('blob:')) {
-    const link = document.createElement('a');
-    link.href = resolvedUrl;
-    link.download = downloadName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    return;
+async function triggerPdfDownload(
+  book: DigitalBook,
+  fallbackTitle: string,
+  preResolvedUrl?: string
+): Promise<'downloaded' | 'opened'> {
+  if (!isSafePdfUrl(book.pdfUrl)) {
+    throw new Error('download/invalid-url');
   }
-
-  let isSameOrigin = false;
-  try {
-    isSameOrigin = new URL(resolvedUrl, window.location.href).origin === window.location.origin;
-  } catch {
-    isSameOrigin = false;
-  }
-
-  if (isSameOrigin) {
-    try {
-      const response = await fetch(resolvedUrl);
-      if (!response.ok) throw new Error('Fetch failed');
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = downloadName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-      return;
-    } catch {
-      // Fall through to anchor download
-    }
-  }
-
-  const link = document.createElement('a');
-  link.href = resolvedUrl;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.download = downloadName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const downloadName = sanitizeDownloadFilename(
+    book.fileName?.trim() || fallbackTitle || 'livro',
+    'pdf'
+  );
+  const resolvedUrl = preResolvedUrl || (await resolvePdfBlobUrl(book.pdfUrl));
+  return downloadFileCrossPlatform(resolvedUrl, downloadName, 'application/pdf');
 }
 
 export const LibraryPage: React.FC = () => {
@@ -90,6 +54,7 @@ export const LibraryPage: React.FC = () => {
   const { books, loadingPublic } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
 
+  const isMobileBrowser = useIsMobileBrowser();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | BookCategory>('all');
   const [previewBook, setPreviewBook] = useState<DigitalBook | null>(null);
@@ -161,10 +126,15 @@ export const LibraryPage: React.FC = () => {
   const getBookDescription = (book: DigitalBook) =>
     getLocalizedField(lang, book.descriptionPt, book.descriptionEn);
 
-  const handleDownload = async (book: DigitalBook) => {
+  const handleDownload = async (book: DigitalBook, preResolved?: string) => {
     setDownloadingId(book.id);
     try {
-      await triggerPdfDownload(book, getBookTitle(book));
+      const outcome = await triggerPdfDownload(book, getBookTitle(book), preResolved);
+      toast.success(
+        outcome === 'downloaded'
+          ? t('library.downloadStarted')
+          : t('library.openedExternal')
+      );
     } catch {
       toast.error(t('common.system_error'));
     } finally {
@@ -210,7 +180,7 @@ export const LibraryPage: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('library.searchPlaceholder')}
-              className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
             />
           </div>
 
@@ -219,7 +189,7 @@ export const LibraryPage: React.FC = () => {
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'all' | BookCategory)}
               aria-label={t('library.allCategories')}
-              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
             >
               <option value="all">{t('library.allCategories')}</option>
               {(Object.keys(categoryLabels) as BookCategory[]).map((cat) => (
@@ -437,15 +407,61 @@ export const LibraryPage: React.FC = () => {
 
               <div className="rounded-2xl overflow-hidden border border-ivory-200 bg-ivory-100">
                 {loadingPreview ? (
-                  <div className="w-full h-[50vh] sm:h-[58vh] flex items-center justify-center text-sm text-espresso-600">
-                    {t('common.loading')}
+                  <div className="w-full h-[40vh] sm:h-[58vh] flex flex-col items-center justify-center gap-3 text-sm text-espresso-600 px-6 text-center">
+                    <div className="w-7 h-7 rounded-full border-2 border-champagne-600 border-t-transparent animate-spin" />
+                    <span>{t('common.loading')}</span>
                   </div>
                 ) : resolvedPreviewUrl ? (
-                  <iframe
-                    src={resolvedPreviewUrl}
-                    title={getBookTitle(previewBook)}
-                    className="w-full h-[50vh] sm:h-[58vh]"
-                  />
+                  isMobileBrowser ? (
+                    <div className="p-6 sm:p-8 flex flex-col items-center justify-center text-center space-y-5 bg-ivory-50">
+                      <div className="w-14 h-14 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+                        <FileText size={28} />
+                      </div>
+                      <div className="space-y-1.5 max-w-md">
+                        <p className="font-semibold text-base text-espresso-900 break-words">
+                          {previewBook.fileName || getBookTitle(previewBook)}
+                        </p>
+                        {formatFileSize(previewBook.fileSizeBytes) && (
+                          <p className="text-xs font-mono-tabular text-espresso-500">
+                            PDF · {formatFileSize(previewBook.fileSizeBytes)}
+                          </p>
+                        )}
+                        <p className="text-xs sm:text-sm text-espresso-600 leading-relaxed pt-1">
+                          {t('library.mobilePdfViewerNote')}
+                        </p>
+                      </div>
+                      <div className="w-full max-w-sm flex flex-col sm:flex-row gap-3">
+                        <a
+                          href={resolvedPreviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-sm font-semibold transition-colors"
+                        >
+                          <ExternalLink size={16} />
+                          <span>{t('library.openNewTab')}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(previewBook, resolvedPreviewUrl)}
+                          disabled={downloadingId === previewBook.id}
+                          className="flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm font-semibold transition-colors disabled:opacity-60"
+                        >
+                          <Download size={16} />
+                          <span>
+                            {downloadingId === previewBook.id
+                              ? t('common.loading')
+                              : t('library.downloadBtn')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <iframe
+                      src={resolvedPreviewUrl}
+                      title={getBookTitle(previewBook)}
+                      className="w-full h-[50vh] sm:h-[58vh]"
+                    />
+                  )
                 ) : (
                   <div className="w-full h-[30vh] flex items-center justify-center px-6 text-center text-sm text-espresso-600">
                     {t('library.previewFallbackHint')}
@@ -459,7 +475,7 @@ export const LibraryPage: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 sm:px-7 py-4 border-t border-ivory-200 bg-ivory-50 flex flex-wrap items-center justify-end gap-3">
+            <div className="px-5 sm:px-7 py-4 border-t border-ivory-200 bg-ivory-50 flex flex-wrap items-center justify-end gap-3 pb-safe">
               {resolvedPreviewUrl && (
                 <a
                   href={resolvedPreviewUrl}
@@ -473,12 +489,16 @@ export const LibraryPage: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => handleDownload(previewBook)}
+                onClick={() => handleDownload(previewBook, resolvedPreviewUrl || undefined)}
                 disabled={downloadingId === previewBook.id}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60"
               >
                 <Download size={15} />
-                <span>{t('library.downloadBtn')}</span>
+                <span>
+                  {downloadingId === previewBook.id
+                    ? t('common.loading')
+                    : t('library.downloadBtn')}
+                </span>
               </button>
               <button
                 type="button"

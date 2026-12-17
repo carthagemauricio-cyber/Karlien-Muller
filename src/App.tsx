@@ -17,6 +17,7 @@ import { EventsPage } from './pages/EventsPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { FinancialTransparencyPage } from './pages/FinancialTransparencyPage';
 import { ContactPage } from './pages/ContactPage';
+import { MemberDashboardPage } from './pages/MemberDashboardPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 
 const VALID_SECTIONS: PublicSection[] = [
@@ -31,6 +32,7 @@ const VALID_SECTIONS: PublicSection[] = [
   'testimonies',
   'events',
   'contact',
+  'member',
   'admin',
 ];
 
@@ -82,6 +84,7 @@ const AppShell: React.FC = () => {
       testimonies: `${t('nav.testimonies')} | ${t('brand.shortName')}`,
       events: `${t('nav.events')} | ${t('brand.shortName')}`,
       contact: `${t('nav.contact')} | ${t('brand.shortName')}`,
+      member: `${t('nav.member')} | ${t('brand.shortName')}`,
       admin: `${t('nav.admin')} | ${t('brand.shortName')}`,
     };
     document.title = sectionTitleMap[activeSection] || t('brand.name');
@@ -126,11 +129,16 @@ const AppShell: React.FC = () => {
         {activeSection === 'sermons' && <SermonsPage />}
         {activeSection === 'library' && <LibraryPage />}
         {activeSection === 'transparency' && <FinancialTransparencyPage />}
-        {activeSection === 'prayer' && <PrayerRequestPage />}
+        {activeSection === 'prayer' && (
+          <PrayerRequestPage onNavigate={handleNavigate} />
+        )}
         {activeSection === 'testimonies' && <TestimoniesPage />}
         {activeSection === 'events' && <EventsPage />}
         {activeSection === 'contact' && (
           <ContactPage quotaExceeded={gmpQuotaExceeded} />
+        )}
+        {activeSection === 'member' && (
+          <MemberDashboardPage onNavigate={handleNavigate} />
         )}
         {activeSection === 'admin' && <AdminDashboard />}
       </main>

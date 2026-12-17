@@ -49,6 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
     ...(publicFinanceSummary?.isPublished || hasFinanceAccess
       ? [{ id: 'transparency' as PublicSection, label: t('nav.transparency') }]
       : []),
+    { id: 'member', label: t('nav.member') },
     { id: 'contact', label: t('nav.contact') },
   ];
 
@@ -185,7 +186,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-ivory-200 bg-ivory-50 max-h-[80vh] overflow-y-auto custom-scrollbar">
+        <div className="lg:hidden border-t border-ivory-200 bg-ivory-50 max-h-[82dvh] overflow-y-auto custom-scrollbar pb-safe">
           <div className="px-4 py-4 space-y-1.5">
             <div className="flex items-center justify-between pb-3 mb-2 border-b border-ivory-200">
               <span className="text-xs font-semibold uppercase tracking-wider text-espresso-600">

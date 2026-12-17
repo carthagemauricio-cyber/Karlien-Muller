@@ -60,7 +60,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
             type="button"
             onClick={() => setFilter(tab.id)}
             className={cn(
-              'px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors',
+              'px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold transition-colors',
               filter === tab.id
                 ? 'bg-espresso-900 text-ivory-50'
                 : 'bg-white border border-ivory-200 text-espresso-700 hover:border-champagne-400'
@@ -130,7 +130,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('events')}
-          className="px-5 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 transition-colors shrink-0"
+          className="px-5 py-3 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 transition-colors shrink-0"
         >
           {t('services.eventsLinkBtn')}
         </button>

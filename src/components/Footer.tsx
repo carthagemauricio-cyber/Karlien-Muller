@@ -40,6 +40,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     ...(publicFinanceSummary?.isPublished || hasFinanceAccess
       ? [{ id: 'transparency' as PublicSection, label: t('nav.transparency') }]
       : []),
+    { id: 'member', label: t('nav.member') },
     { id: 'contact', label: t('nav.contact') },
   ];
 
@@ -70,13 +71,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <h3 className="text-xs uppercase tracking-[0.18em] text-champagne-300 font-semibold mb-4">
               {t('footer.navigation')}
             </h3>
-            <ul className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+            <ul className="grid grid-cols-2 gap-y-1.5 gap-x-4 text-sm">
               {links.map((link) => (
                 <li key={link.id}>
                   <button
                     type="button"
                     onClick={() => onNavigate(link.id)}
-                    className="text-ivory-200/85 hover:text-champagne-300 transition-colors text-left"
+                    className="min-h-[40px] flex items-center text-ivory-200/85 hover:text-champagne-300 transition-colors text-left"
                   >
                     {link.label}
                   </button>
@@ -100,14 +101,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </div>
               <div className="flex items-start gap-2.5">
                 <Mail size={16} className="text-champagne-400 shrink-0 mt-0.5" />
-                <span>{siteContent.contactEmail || `[${t('contact.notConfigured')}]`}</span>
+                <span className="break-all">{siteContent.contactEmail || `[${t('contact.notConfigured')}]`}</span>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => onNavigate('admin')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-champagne-400/40 text-champagne-200 hover:bg-champagne-500/10 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-lg border border-champagne-400/40 text-champagne-200 hover:bg-champagne-500/10 text-xs font-semibold transition-colors"
             >
               <ShieldCheck size={14} />
               <span>{t('footer.adminLink')}</span>

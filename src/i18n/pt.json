@@ -17,6 +17,7 @@
     "transparency": "Transparência Financeira",
     "contact": "Contacto",
     "more": "Comunidade",
+    "member": "Área de Membros",
     "admin": "Administração",
     "ctaPrayer": "Peça Oração",
     "menu": "Menu",
@@ -46,7 +47,8 @@
     "permission_error": "Permissão insuficiente. Inicie sessão como administrador autorizado.",
     "quota_error": "Limite diário da base de dados atingido. Tente novamente amanhã.",
     "system_error": "Ocorreu um erro ao comunicar com a base de dados.",
-    "backHome": "Voltar ao Início"
+    "backHome": "Voltar ao Início",
+    "close": "Fechar"
   },
   "home": {
     "ctaExplore": "Conheça o Ministério",
@@ -152,7 +154,10 @@
     "promiseTitle": "Compromisso Pastoral",
     "promise1": "Os pedidos de oração não são exibidos publicamente no site.",
     "promise2": "Apenas administradores e intercessores autorizados têm acesso confidencial no painel seguro.",
-    "promise3": "Se deixar telefone opcional, a equipa pastoral poderá contactá-lo caso solicite acompanhamento."
+    "promise3": "Se deixar telefone opcional, a equipa pastoral poderá contactá-lo caso solicite acompanhamento.",
+    "submitErrorRetry": "Não foi possível enviar o seu pedido neste momento. Verifique a ligação à internet e tente novamente.",
+    "signedInTrackBanner": "A sua conta está ligada. Pode acompanhar este pedido e receber respostas pastorais na Área de Membros.",
+    "optionalSignInHint": "Deseja acompanhar o estado e receber respostas pastorais no telemóvel? Inicie sessão como membro antes ou depois de enviar."
   },
   "testimonies": {
     "eyebrow": "Obras de Deus",
@@ -281,7 +286,11 @@
     "libraryPdfTooLarge": "O ficheiro PDF excede o limite de 15 MB para carregamento directo. Comprima o PDF ou forneça um link HTTPS.",
     "libraryPdfStoredHint": "[Ficheiro PDF carregado na Biblioteca]",
     "libraryCoverStoredHint": "[Imagem de capa original guardada sem cortes]",
-    "libraryStorageError": "Não foi possível guardar o ficheiro. Verifique a sua ligação e tente novamente."
+    "libraryStorageError": "Não foi possível guardar o ficheiro. Verifique a sua ligação e tente novamente.",
+    "prayerReplySavedLabel": "Resposta Pastoral Guardada",
+    "prayerReplyLabel": "Resposta / Mensagem Pastoral ao Membro",
+    "prayerReplyPlaceholder": "Escreva uma palavra de encorajamento ou resposta pastoral (visível para o membro na Área de Membros)...",
+    "prayerReplySendBtn": "Enviar Resposta Pastoral"
   },
   "library": {
     "eyebrow": "Edificação e Estudo",
@@ -305,7 +314,10 @@
     "downloadBtn": "Transferir",
     "openNewTab": "Abrir PDF em Nova Aba",
     "closePreview": "Fechar Pré-visualização",
-    "previewFallbackHint": "Se o leitor incorporado não abrir no seu telemóvel Android, utilize o botão acima para abrir ou transferir o PDF directamente."
+    "previewFallbackHint": "Se o leitor incorporado não abrir no seu telemóvel Android, utilize o botão acima para abrir ou transferir o PDF directamente.",
+    "downloadStarted": "A transferência do PDF foi iniciada. Verifique as transferências do seu dispositivo.",
+    "openedExternal": "PDF aberto numa nova aba ou leitor externo.",
+    "mobilePdfViewerNote": "Nos navegadores Android e telemóveis, a leitura de PDFs é mais rápida e fiável ao abrir ou transferir o ficheiro directamente."
   },
   "finance": {
     "title": "Fundos da Igreja | Gestão Financeira",
@@ -480,5 +492,44 @@
   },
   "maps": {
     "quotaExceededBanner": "A cota diária do Google Maps foi atingida ou a chave necessita de activação. A vista tabular de endereço permanece disponível."
+  },
+  "member": {
+    "eyebrow": "Comunhão & Acompanhamento",
+    "signInTitle": "Área de Membros",
+    "signInDesc": "Inicie sessão com a sua conta Google para acompanhar os seus pedidos de oração, receber respostas pastorais, gerir os seus testemunhos e aceder aos comunicados em tempo real.",
+    "signInBtn": "Entrar com Google na Área de Membros",
+    "publicQuickAccess": "Acesso Rápido da Congregação",
+    "quickSermonsDesc": "Assista e leia mensagens de reavivamento, cura e libertação.",
+    "quickLibraryDesc": "Transfira livros e estudos bíblicos em PDF para o seu telemóvel.",
+    "quickServicesDesc": "Consulte dias, horários e locais dos cultos semanais.",
+    "quickPrayerDesc": "Envie o seu pedido de oração com sigilo pastoral.",
+    "memberBadge": "Membro Registado",
+    "adminRoleBadge": "Liderança / Administração",
+    "liveSyncLabel": "Sincronizado em tempo real",
+    "welcomeHeading": "Paz do Senhor, {{name}}",
+    "tabOverview": "Resumo",
+    "tabPrayers": "Minhas Orações",
+    "tabTestimonies": "Meus Testemunhos",
+    "tabCommunity": "Avisos e Eventos",
+    "tabResources": "Biblioteca e Galeria",
+    "kpiMyPrayers": "Meus Pedidos",
+    "kpiPastoralReplies": "Respostas Pastorais",
+    "kpiMyTestimonies": "Meus Testemunhos",
+    "kpiEventsNotices": "Avisos e Eventos",
+    "recentPrayersTitle": "Últimos Pedidos e Respostas",
+    "viewAll": "Ver tudo",
+    "emptyPrayers": "Ainda não enviou pedidos de oração com esta conta.",
+    "submitPrayerBtn": "Novo Pedido de Oração",
+    "pastoralReplyBadge": "Resposta Pastoral",
+    "liveNoticesTitle": "Comunicados em Tempo Real",
+    "noAnnouncements": "Sem comunicados activos neste momento.",
+    "prayerLinkedNote": "Os pedidos enviados aqui ficam associados à sua conta para acompanhar o estado e ler respostas pastorais.",
+    "emptyTestimonies": "Ainda não submeteu testemunhos com esta conta.",
+    "sermonsAvailable": "mensagens disponíveis",
+    "booksAvailable": "livros em PDF disponíveis",
+    "ministriesDesc": "Conheça as 7 frentes ministeriais e formas de servir.",
+    "transparencyDesc": "Consulte o resumo financeiro agregado da congregação.",
+    "galleryHeading": "Galeria Publicada do Ministério",
+    "galleryBadge": "Galeria do Ministério"
   }
 }

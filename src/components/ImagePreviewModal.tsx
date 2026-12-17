@@ -9,8 +9,10 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { resolveMediaAssetUrl } from '../lib/firebase';
 import { formatAspectRatio, formatBytes, isSafeUrl } from '../lib/imageUtils';
+import { downloadFileCrossPlatform, sanitizeDownloadFilename } from '../lib/downloadUtils';
 
 export interface PreviewImagePayload {
   url: string;
@@ -40,6 +42,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [downloading, setDownloading] = useState(false);
   const [naturalDims, setNaturalDims] = useState<{ width: number; height: number } | null>(
     null
   );
@@ -190,7 +193,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.max(50, z - 25))}
-                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
                 aria-label="Diminuir zoom"
               >
                 <ZoomOut size={15} />
@@ -201,7 +204,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(300, z + 25))}
-                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
                 aria-label="Aumentar zoom"
               >
                 <ZoomIn size={15} />
@@ -209,7 +212,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom(100)}
-                className="p-2 rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-ivory-200 hover:bg-ivory-100 text-espresso-800"
                 aria-label="Repor zoom a 100%"
               >
                 <RotateCcw size={15} />
@@ -300,19 +303,34 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {resolvedUrl && !failed && (
               <>
-                <a
-                  href={resolvedUrl}
-                  download={image.fileName || 'imagem-ministerio'}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900"
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={async () => {
+                    setDownloading(true);
+                    try {
+                      const ext = image.contentType?.split('/')[1] || 'jpg';
+                      const targetName = sanitizeDownloadFilename(
+                        image.fileName || image.title || 'imagem-ministerio',
+                        ext
+                      );
+                      await downloadFileCrossPlatform(resolvedUrl, targetName, image.contentType);
+                    } catch {
+                      toast.error('Não foi possível transferir a imagem.');
+                    } finally {
+                      setDownloading(false);
+                    }
+                  }}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900 disabled:opacity-60"
                 >
                   <Download size={14} />
-                  <span>Transferir Original</span>
-                </a>
+                  <span>{downloading ? 'A transferir...' : 'Transferir Original'}</span>
+                </button>
                 <a
                   href={resolvedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900"
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 bg-white hover:bg-ivory-100 text-xs font-semibold text-espresso-900"
                 >
                   <ExternalLink size={14} />
                   <span>Abrir Original</span>
@@ -322,7 +340,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold hover:bg-espresso-800"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold hover:bg-espresso-800"
             >
               Fechar
             </button>

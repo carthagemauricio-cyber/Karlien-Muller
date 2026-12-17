@@ -92,7 +92,9 @@ interface ChurchContextValue {
   events: ChurchEvent[];
   approvedTestimonies: Testimony[];
   allTestimonies: Testimony[];
+  myTestimonies: Testimony[];
   prayerRequests: PrayerRequest[];
+  myPrayerRequests: PrayerRequest[];
   adminUsers: AdminUserRecord[];
   books: DigitalBook[];
   mediaAssets: MediaAsset[];
@@ -156,6 +158,11 @@ interface ChurchContextValue {
     id: string,
     status: PrayerRequestStatus,
     adminNotes?: string
+  ) => Promise<void>;
+  replyToPrayerRequest: (
+    id: string,
+    adminResponse: string,
+    status?: PrayerRequestStatus
   ) => Promise<void>;
   deletePrayerRequest: (id: string) => Promise<void>;
   submitTestimony: (payload: {
@@ -348,7 +355,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [approvedTestimonies, setApprovedTestimonies] = useState<Testimony[]>([]);
 
   const [allTestimonies, setAllTestimonies] = useState<Testimony[]>([]);
+  const [myTestimonies, setMyTestimonies] = useState<Testimony[]>([]);
   const [prayerRequests, setPrayerRequests] = useState<PrayerRequest[]>([]);
+  const [myPrayerRequests, setMyPrayerRequests] = useState<PrayerRequest[]>([]);
   const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
   const [books, setBooks] = useState<DigitalBook[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
@@ -414,22 +423,47 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       try {
         const ownerDocRef = doc(db, 'admins', activeUser.uid);
         const ownerSnap = await runWithFreshAuthRetry(() => getDoc(ownerDocRef));
-        if (!ownerSnap.exists() && activeUser.email) {
-          await runWithFreshAuthRetry(() =>
-            setDoc(
-              ownerDocRef,
-              stripUndefined({
-                uid: activeUser.uid,
-                email: activeUser.email.slice(0, 180),
-                displayName: activeUser.displayName?.trim()
-                  ? activeUser.displayName.trim().slice(0, 160)
-                  : undefined,
-                role: 'super_admin',
-                financeAccess: true,
-                createdAt: serverTimestamp(),
-              })
-            )
-          );
+        if (activeUser.email) {
+          const cleanEmail = activeUser.email.slice(0, 180);
+          const cleanDisplayName = activeUser.displayName?.trim()
+            ? activeUser.displayName.trim().slice(0, 160)
+            : undefined;
+          if (!ownerSnap.exists()) {
+            await runWithFreshAuthRetry(() =>
+              setDoc(
+                ownerDocRef,
+                stripUndefined({
+                  uid: activeUser.uid,
+                  email: cleanEmail,
+                  displayName: cleanDisplayName,
+                  role: 'super_admin',
+                  financeAccess: true,
+                  createdAt: serverTimestamp(),
+                })
+              )
+            );
+          } else {
+            const ownerData = ownerSnap.data() as Partial<AdminUserRecord> & { createdAt?: unknown };
+            if (
+              ownerData.role !== 'super_admin' ||
+              ownerData.financeAccess !== true ||
+              ownerData.email !== cleanEmail
+            ) {
+              await runWithFreshAuthRetry(() =>
+                setDoc(
+                  ownerDocRef,
+                  stripUndefined({
+                    uid: ownerData.uid || activeUser.uid,
+                    email: cleanEmail,
+                    displayName: cleanDisplayName || ownerData.displayName,
+                    role: 'super_admin',
+                    financeAccess: true,
+                    createdAt: ownerData.createdAt || serverTimestamp(),
+                  })
+                )
+              );
+            }
+          }
         }
       } catch {
         // Bootstrap rule still grants access via verified token email
@@ -662,8 +696,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       const prayers = prayerSnap.docs
         .map((d) => {
-          const raw = d.data() as PrayerRequest;
-          return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+          const raw = d.data() as Record<string, unknown>;
+          return {
+            ...(raw as unknown as PrayerRequest),
+            id: asString(raw.id, d.id),
+            createdAt: timestampToIso(raw.createdAt),
+            updatedAt: timestampToIso(raw.updatedAt),
+            respondedAt: timestampToIso(raw.respondedAt),
+          };
         })
         .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
       setPrayerRequests(prayers);
@@ -702,20 +742,321 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [authReady, isAdmin, isBootstrapAdmin]);
 
+  // Real-time Firestore listener for institutional site content
   useEffect(() => {
-    refreshPublicData();
-  }, [refreshPublicData]);
+    const unsub = onSnapshot(
+      doc(db, 'site_content', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          setHasFirestoreSeed(true);
+          const data = snap.data() as Record<string, unknown>;
+          setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
+        }
+        setLoadingPublic(false);
+      },
+      () => {
+        setLoadingPublic(false);
+      }
+    );
+    return () => unsub();
+  }, []);
 
+  // Real-time Firestore listeners for ministries, schedules, announcements, sermons, events, and books
+  useEffect(() => {
+    const useAdminQueries = authReady && isAdmin;
+
+    const minQuery = useAdminQueries
+      ? query(collection(db, 'ministries'), limit(50))
+      : query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25));
+
+    const schedQuery = useAdminQueries
+      ? query(collection(db, 'church_schedules'), limit(100))
+      : query(collection(db, 'church_schedules'), where('isPublished', '==', true), limit(50));
+
+    const annQuery = useAdminQueries
+      ? query(collection(db, 'announcements'), limit(100))
+      : query(collection(db, 'announcements'), where('isActive', '==', true), limit(30));
+
+    const sermonQuery = useAdminQueries
+      ? query(collection(db, 'sermons'), limit(100))
+      : query(collection(db, 'sermons'), where('isPublished', '==', true), limit(60));
+
+    const eventQuery = useAdminQueries
+      ? query(collection(db, 'events'), limit(100))
+      : query(collection(db, 'events'), where('isPublished', '==', true), limit(40));
+
+    const bookQuery = useAdminQueries
+      ? query(collection(db, 'books'), limit(150))
+      : query(collection(db, 'books'), where('isPublished', '==', true), limit(100));
+
+    const unsubMinistries = onSnapshot(
+      minQuery,
+      (snap) => {
+        if (!snap.empty || hasFirestoreSeed) {
+          setMinistries(
+            snap.docs
+              .map((d) => d.data() as Ministry)
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          );
+        }
+      },
+      () => undefined
+    );
+
+    const unsubSchedules = onSnapshot(
+      schedQuery,
+      (snap) => {
+        if (!snap.empty || hasFirestoreSeed) {
+          setSchedules(
+            snap.docs
+              .map((d) => d.data() as ChurchSchedule)
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          );
+        }
+      },
+      () => undefined
+    );
+
+    const unsubAnnouncements = onSnapshot(
+      annQuery,
+      (snap) => {
+        if (!snap.empty || hasFirestoreSeed) {
+          setAnnouncements(
+            snap.docs
+              .map((d) => d.data() as Announcement)
+              .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''))
+          );
+        }
+      },
+      () => undefined
+    );
+
+    const unsubSermons = onSnapshot(
+      sermonQuery,
+      (snap) => {
+        if (!snap.empty || hasFirestoreSeed) {
+          setSermons(
+            snap.docs
+              .map((d) => d.data() as Sermon)
+              .sort((a, b) => Number(b.featured) - Number(a.featured))
+          );
+        }
+      },
+      () => undefined
+    );
+
+    const unsubEvents = onSnapshot(
+      eventQuery,
+      (snap) => {
+        if (!snap.empty || hasFirestoreSeed) {
+          setEvents(
+            snap.docs
+              .map((d) => d.data() as ChurchEvent)
+              .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
+          );
+        }
+      },
+      () => undefined
+    );
+
+    const unsubBooks = onSnapshot(
+      bookQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => {
+            const raw = d.data() as DigitalBook;
+            return {
+              ...raw,
+              createdAt: timestampToIso(raw.createdAt),
+              updatedAt: timestampToIso(raw.updatedAt),
+            };
+          })
+          .sort((a, b) => {
+            const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+            if (featDiff !== 0) return featDiff;
+            return (b.createdAt || '').localeCompare(a.createdAt || '');
+          });
+        setBooks(list);
+      },
+      () => undefined
+    );
+
+    return () => {
+      unsubMinistries();
+      unsubSchedules();
+      unsubAnnouncements();
+      unsubSermons();
+      unsubEvents();
+      unsubBooks();
+    };
+  }, [authReady, isAdmin, hasFirestoreSeed]);
+
+  // Real-time Firestore listeners for testimonies (public approved + admin moderation + member own submissions)
   useEffect(() => {
     if (authReady && isAdmin) {
-      refreshAdminData();
-    } else if (authReady) {
-      setPrayerRequests([]);
-      setAllTestimonies([]);
-      setAdminUsers([]);
-      setBooks((prev) => prev.filter((b) => b.isPublished));
+      const adminTestQuery = query(collection(db, 'testimonies'), limit(150));
+      const unsub = onSnapshot(
+        adminTestQuery,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => {
+              const raw = d.data() as Testimony;
+              return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+            })
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setAllTestimonies(list);
+          setApprovedTestimonies(list.filter((t) => t.status === 'approved'));
+          setMyTestimonies(
+            currentUser?.uid ? list.filter((t) => t.submittedByUid === currentUser.uid) : []
+          );
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'testimonies', { rethrow: false });
+        }
+      );
+      return () => unsub();
     }
-  }, [authReady, isAdmin, refreshAdminData]);
+
+    setAllTestimonies([]);
+    const approvedQuery = query(
+      collection(db, 'testimonies'),
+      where('status', '==', 'approved'),
+      limit(60)
+    );
+    const unsubApproved = onSnapshot(
+      approvedQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => {
+            const raw = d.data() as Testimony;
+            return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+          })
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        setApprovedTestimonies(list);
+      },
+      () => undefined
+    );
+
+    let unsubOwn: (() => void) | undefined;
+    if (authReady && currentUser?.uid) {
+      const ownQuery = query(
+        collection(db, 'testimonies'),
+        where('submittedByUid', '==', currentUser.uid),
+        limit(50)
+      );
+      unsubOwn = onSnapshot(
+        ownQuery,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => {
+              const raw = d.data() as Testimony;
+              return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+            })
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setMyTestimonies(list);
+        },
+        () => undefined
+      );
+    } else {
+      setMyTestimonies([]);
+    }
+
+    return () => {
+      unsubApproved();
+      if (unsubOwn) unsubOwn();
+    };
+  }, [authReady, isAdmin, currentUser?.uid]);
+
+  // Real-time Firestore listener for prayer requests & pastoral replies (admin inbox + member own requests)
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (isAdmin) {
+      const adminPrayerQuery = query(collection(db, 'prayer_requests'), limit(150));
+      const unsub = onSnapshot(
+        adminPrayerQuery,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as PrayerRequest),
+                id: asString(raw.id, d.id),
+                createdAt: timestampToIso(raw.createdAt),
+                updatedAt: timestampToIso(raw.updatedAt),
+                respondedAt: timestampToIso(raw.respondedAt),
+              };
+            })
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setPrayerRequests(list);
+          setMyPrayerRequests(
+            currentUser?.uid ? list.filter((p) => p.submittedByUid === currentUser.uid) : []
+          );
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'prayer_requests', { rethrow: false });
+        }
+      );
+      return () => unsub();
+    }
+
+    setPrayerRequests([]);
+    if (currentUser?.uid) {
+      const memberPrayerQuery = query(
+        collection(db, 'prayer_requests'),
+        where('submittedByUid', '==', currentUser.uid),
+        limit(100)
+      );
+      const unsubOwn = onSnapshot(
+        memberPrayerQuery,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as PrayerRequest),
+                id: asString(raw.id, d.id),
+                createdAt: timestampToIso(raw.createdAt),
+                updatedAt: timestampToIso(raw.updatedAt),
+                respondedAt: timestampToIso(raw.respondedAt),
+              };
+            })
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setMyPrayerRequests(list);
+        },
+        (error) => {
+          handleFirestoreError(error, OperationType.LIST, 'prayer_requests/member', {
+            silentToast: true,
+            rethrow: false,
+          });
+        }
+      );
+      return () => unsubOwn();
+    }
+
+    setMyPrayerRequests([]);
+    return undefined;
+  }, [authReady, isAdmin, currentUser?.uid]);
+
+  // Real-time or on-demand admin registry for bootstrap super admin
+  useEffect(() => {
+    if (authReady && isAdmin) {
+      if (isBootstrapAdmin) {
+        getDocs(query(collection(db, 'admins'), limit(50)))
+          .then((snap) => {
+            setAdminUsers(
+              snap.docs.map((d) => {
+                const raw = d.data() as AdminUserRecord;
+                return { ...raw, createdAt: timestampToIso(raw.createdAt) };
+              })
+            );
+          })
+          .catch(() => undefined);
+      }
+    } else if (authReady) {
+      setAdminUsers([]);
+    }
+  }, [authReady, isAdmin, isBootstrapAdmin]);
 
   // Real-time Firestore listener for MediaAssets across Admin Dashboard and Member/Public Views
   useEffect(() => {
@@ -1576,6 +1917,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }) => {
     const id = makeId('prayer');
     try {
+      const activeUser = auth.currentUser;
       const docData = stripUndefined({
         id,
         fullName: payload.fullName.trim().slice(0, 160),
@@ -1583,12 +1925,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         requestText: payload.requestText.trim().slice(0, 3000),
         consentAccepted: true,
         status: 'pending',
+        submittedByUid: activeUser?.uid || undefined,
+        submittedByEmail: activeUser?.email ? activeUser.email.slice(0, 180) : undefined,
         createdAt: serverTimestamp(),
       });
       await setDoc(doc(db, 'prayer_requests', id), docData);
-      if (isAdmin) {
-        await refreshAdminData();
-      }
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `prayer_requests/${id}`);
     }
@@ -1608,7 +1949,35 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updates.adminNotes = adminNotes.slice(0, 1000);
       }
       await runWithFreshAuthRetry(() => updateDoc(doc(db, 'prayer_requests', id), updates));
-      await refreshAdminData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`);
+    }
+  };
+
+  const replyToPrayerRequest = async (
+    id: string,
+    adminResponse: string,
+    status?: PrayerRequestStatus
+  ) => {
+    const cleanResponse = adminResponse.trim().slice(0, 2000);
+    if (!cleanResponse) return;
+    try {
+      const activeUser = await ensureFreshAdminToken(false);
+      const actorEmail = (
+        activeUser?.email ||
+        currentUser?.email ||
+        BOOTSTRAP_ADMIN_EMAIL
+      ).slice(0, 180);
+      const updates: Record<string, unknown> = {
+        adminResponse: cleanResponse,
+        respondedAt: serverTimestamp(),
+        respondedByEmail: actorEmail,
+        updatedAt: serverTimestamp(),
+      };
+      if (status !== undefined) {
+        updates.status = status;
+      }
+      await runWithFreshAuthRetry(() => updateDoc(doc(db, 'prayer_requests', id), updates));
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`);
     }
@@ -1617,7 +1986,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deletePrayerRequest = async (id: string) => {
     try {
       await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'prayer_requests', id)));
-      await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `prayer_requests/${id}`);
     }
@@ -1631,6 +1999,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }) => {
     const id = makeId('testimony');
     try {
+      const activeUser = auth.currentUser;
       const docData = stripUndefined({
         id,
         authorName: payload.authorName.trim().slice(0, 160),
@@ -1638,12 +2007,10 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         titlePt: payload.titlePt.trim().slice(0, 200),
         storyPt: payload.storyPt.trim().slice(0, 3500),
         status: 'pending',
+        submittedByUid: activeUser?.uid || undefined,
         createdAt: serverTimestamp(),
       });
       await setDoc(doc(db, 'testimonies', id), docData);
-      if (isAdmin) {
-        await refreshAdminData();
-      }
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `testimonies/${id}`);
     }
@@ -2109,63 +2476,70 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
-  // Explicit admin action to initialize institutional base docs (<= 10 docs per batch)
+  // Explicit admin action to initialize missing institutional base docs safely without overwriting existing records
   const initializeMinistryDefaults = async () => {
+    let stagePath = 'initialize_defaults/site_content/main';
     try {
-      await runWithFreshAuthRetry(async () => {
-        // Batch 1: site_content + 7 ministries (8 docs)
-        const batch1 = writeBatch(db);
-        batch1.set(
-          doc(db, 'site_content', 'main'),
-          stripUndefined({
-            ...DEFAULT_SITE_CONTENT,
-            updatedAt: serverTimestamp(),
-          })
-        );
-        for (const m of DEFAULT_MINISTRIES) {
-          batch1.set(
-            doc(db, 'ministries', m.id),
+      await ensureFreshAdminToken(true);
+
+      const siteRef = doc(db, 'site_content', 'main');
+      const siteSnap = await runWithFreshAuthRetry(() => getDoc(siteRef));
+      if (!siteSnap.exists()) {
+        await runWithFreshAuthRetry(() =>
+          setDoc(
+            siteRef,
             stripUndefined({
-              ...m,
+              ...DEFAULT_SITE_CONTENT,
               updatedAt: serverTimestamp(),
             })
-          );
-        }
-        await batch1.commit();
+          )
+        );
+      }
 
-        // Batch 2: schedules + announcements + sermons + events (7 docs)
-        const batch2 = writeBatch(db);
-        for (const s of DEFAULT_SCHEDULES) {
-          batch2.set(
-            doc(db, 'church_schedules', s.id),
-            stripUndefined({ ...s, updatedAt: serverTimestamp() })
-          );
+      const seedMissingCollectionDocs = async <T extends { id: string }>(
+        collectionName: string,
+        items: T[]
+      ) => {
+        stagePath = `initialize_defaults/${collectionName}`;
+        const missingItems: T[] = [];
+        for (const item of items) {
+          const snap = await runWithFreshAuthRetry(() =>
+            getDoc(doc(db, collectionName, item.id))
+          ).catch(() => null);
+          if (!snap?.exists()) {
+            missingItems.push(item);
+          }
         }
-        for (const a of DEFAULT_ANNOUNCEMENTS) {
-          batch2.set(
-            doc(db, 'announcements', a.id),
-            stripUndefined({ ...a, updatedAt: serverTimestamp() })
-          );
+
+        // Keep <= 2 docs per batch so cumulative Firestore rule evaluations stay well below limits
+        for (let i = 0; i < missingItems.length; i += 2) {
+          const chunk = missingItems.slice(i, i + 2);
+          await runWithFreshAuthRetry(async () => {
+            const batch = writeBatch(db);
+            for (const entry of chunk) {
+              batch.set(
+                doc(db, collectionName, entry.id),
+                stripUndefined({
+                  ...entry,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+            await batch.commit();
+          });
         }
-        for (const sr of DEFAULT_SERMONS) {
-          batch2.set(
-            doc(db, 'sermons', sr.id),
-            stripUndefined({ ...sr, updatedAt: serverTimestamp() })
-          );
-        }
-        for (const ev of DEFAULT_EVENTS) {
-          batch2.set(
-            doc(db, 'events', ev.id),
-            stripUndefined({ ...ev, updatedAt: serverTimestamp() })
-          );
-        }
-        await batch2.commit();
-      });
+      };
+
+      await seedMissingCollectionDocs('ministries', DEFAULT_MINISTRIES);
+      await seedMissingCollectionDocs('church_schedules', DEFAULT_SCHEDULES);
+      await seedMissingCollectionDocs('announcements', DEFAULT_ANNOUNCEMENTS);
+      await seedMissingCollectionDocs('sermons', DEFAULT_SERMONS);
+      await seedMissingCollectionDocs('events', DEFAULT_EVENTS);
 
       setHasFirestoreSeed(true);
       await refreshAdminData();
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'initialize_defaults');
+      handleFirestoreError(error, OperationType.WRITE, stagePath);
     }
   };
 
@@ -2179,7 +2553,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       events,
       approvedTestimonies,
       allTestimonies,
+      myTestimonies,
       prayerRequests,
+      myPrayerRequests,
       adminUsers,
       books,
       mediaAssets,
@@ -2217,6 +2593,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       deleteMediaAsset,
       submitPrayerRequest,
       updatePrayerRequestStatus,
+      replyToPrayerRequest,
       deletePrayerRequest,
       submitTestimony,
       updateTestimony,
@@ -2240,7 +2617,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       events,
       approvedTestimonies,
       allTestimonies,
+      myTestimonies,
       prayerRequests,
+      myPrayerRequests,
       adminUsers,
       books,
       mediaAssets,

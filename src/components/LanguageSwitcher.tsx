@@ -35,7 +35,7 @@ export const LanguageSwitcher: React.FC<{
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={currentLang === 'pt' ? 'Idioma: Português (Moçambique)' : 'Language: English'}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-ivory-200 bg-white text-espresso-900 hover:border-champagne-400 hover:bg-champagne-100/50 transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[40px]"
+        className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-ivory-200 bg-white text-espresso-900 hover:border-champagne-400 hover:bg-champagne-100/50 transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px]"
       >
         <Globe size={15} className="text-champagne-600 shrink-0" />
         <span>{currentLang === 'pt' ? '🇲🇿 PT' : '🇺🇸 EN'}</span>
@@ -56,7 +56,7 @@ export const LanguageSwitcher: React.FC<{
             type="button"
             onClick={() => changeLanguage('pt')}
             className={cn(
-              'w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-lg transition-colors text-left',
+              'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
               currentLang === 'pt'
                 ? 'bg-champagne-100 text-espresso-900 font-semibold'
                 : 'text-espresso-700 hover:bg-ivory-100'
@@ -72,7 +72,7 @@ export const LanguageSwitcher: React.FC<{
             type="button"
             onClick={() => changeLanguage('en')}
             className={cn(
-              'w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-lg transition-colors text-left',
+              'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
               currentLang === 'en'
                 ? 'bg-champagne-100 text-espresso-900 font-semibold'
                 : 'text-espresso-700 hover:bg-ivory-100'

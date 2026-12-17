@@ -24,16 +24,22 @@ service cloud.firestore {
     }
 
     function isVerifiedEmail() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn()
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true;
     }
 
-    function isBootstrapAdmin() {
-      return isVerifiedEmail()
+    function isBootstrapEmail() {
+      return ('email' in request.auth.token)
         && request.auth.token.email is string
         && (
           request.auth.token.email == 'carthagemauricio@gmail.com' ||
           request.auth.token.email.lower() == 'carthagemauricio@gmail.com'
         );
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedEmail() && isBootstrapEmail();
     }
 
     function adminDocExists() {
@@ -46,17 +52,17 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedEmail() && (
-        isBootstrapAdmin() ||
-        (adminDocExists() && adminDocData().role in ['admin', 'super_admin'])
+        isBootstrapEmail() ||
+        (adminDocExists() && ('role' in adminDocData()) && adminDocData().role in ['admin', 'super_admin'])
       );
     }
 
     function isFinanceManager() {
       return isVerifiedEmail() && (
-        isBootstrapAdmin() ||
+        isBootstrapEmail() ||
         (
           adminDocExists() && (
-            adminDocData().role in ['super_admin', 'treasurer'] ||
+            ('role' in adminDocData() && adminDocData().role in ['super_admin', 'treasurer']) ||
             ('financeAccess' in adminDocData() && adminDocData().financeAccess == true)
           )
         )
@@ -64,15 +70,17 @@ service cloud.firestore {
     }
 
     function isOptionalString(data, key, maxLen) {
-      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+      let val = data.get(key, '');
+      return val is string && val.size() <= maxLen;
     }
 
     function isOptionalBool(data, key) {
-      return !(key in data) || (data[key] is bool);
+      return data.get(key, false) is bool;
     }
 
     function isOptionalNumber(data, key) {
-      return !(key in data) || (data[key] is int || data[key] is float);
+      let val = data.get(key, 0);
+      return val is int || val is float;
     }
 
     function isOptionalTimestamp(data, key) {
@@ -80,6 +88,55 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints ---
+    function isValidSiteContentCore(data) {
+      return data.sloganPt is string && data.sloganPt.size() >= 1 && data.sloganPt.size() <= 160
+        && data.sloganEn is string && data.sloganEn.size() >= 1 && data.sloganEn.size() <= 160
+        && data.heroTitlePt is string && data.heroTitlePt.size() >= 1 && data.heroTitlePt.size() <= 200
+        && data.heroTitleEn is string && data.heroTitleEn.size() >= 1 && data.heroTitleEn.size() <= 200
+        && isOptionalString(data, 'heroSubtitlePt', 800)
+        && isOptionalString(data, 'heroSubtitleEn', 800)
+        && isOptionalString(data, 'welcomeTitlePt', 200)
+        && isOptionalString(data, 'welcomeTitleEn', 200)
+        && isOptionalString(data, 'welcomeMessagePt', 2500)
+        && isOptionalString(data, 'welcomeMessageEn', 2500)
+        && isOptionalString(data, 'leadershipTitlePt', 200)
+        && isOptionalString(data, 'leadershipTitleEn', 200)
+        && isOptionalString(data, 'leadershipMessagePt', 2500)
+        && isOptionalString(data, 'leadershipMessageEn', 2500);
+    }
+
+    function isValidSiteContentAbout(data) {
+      return isOptionalString(data, 'aboutHistoryPt', 4000)
+        && isOptionalString(data, 'aboutHistoryEn', 4000)
+        && isOptionalString(data, 'aboutMissionPt', 1500)
+        && isOptionalString(data, 'aboutMissionEn', 1500)
+        && isOptionalString(data, 'aboutVisionPt', 1500)
+        && isOptionalString(data, 'aboutVisionEn', 1500)
+        && isOptionalString(data, 'aboutValuesPt', 2500)
+        && isOptionalString(data, 'aboutValuesEn', 2500)
+        && isOptionalString(data, 'aboutObjectivesPt', 2500)
+        && isOptionalString(data, 'aboutObjectivesEn', 2500)
+        && isOptionalString(data, 'leadershipTeamPt', 2500)
+        && isOptionalString(data, 'leadershipTeamEn', 2500);
+    }
+
+    function isValidSiteContentContact(data) {
+      return isOptionalString(data, 'contactPhone', 80)
+        && isOptionalString(data, 'contactWhatsApp', 80)
+        && isOptionalString(data, 'contactEmail', 160)
+        && isOptionalString(data, 'contactAddressPt', 300)
+        && isOptionalString(data, 'contactAddressEn', 300)
+        && isOptionalNumber(data, 'mapLat')
+        && isOptionalNumber(data, 'mapLng')
+        && isOptionalString(data, 'socialFacebook', 300)
+        && isOptionalString(data, 'socialInstagram', 300)
+        && isOptionalString(data, 'socialYoutube', 300)
+        && isOptionalString(data, 'heroImageUrl', 250000)
+        && isOptionalString(data, 'leadershipImageUrl', 250000)
+        && isOptionalString(data, 'logoImageUrl', 250000)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidSiteContent(data) {
       return data.keys().hasAll(['sloganPt', 'sloganEn', 'heroTitlePt', 'heroTitleEn', 'updatedAt'])
         && data.keys().hasOnly([
@@ -94,46 +151,9 @@ service cloud.firestore {
           'socialFacebook', 'socialInstagram', 'socialYoutube',
           'heroImageUrl', 'leadershipImageUrl', 'logoImageUrl', 'updatedAt'
         ])
-        && data.sloganPt is string && data.sloganPt.size() >= 1 && data.sloganPt.size() <= 160
-        && data.sloganEn is string && data.sloganEn.size() >= 1 && data.sloganEn.size() <= 160
-        && data.heroTitlePt is string && data.heroTitlePt.size() >= 1 && data.heroTitlePt.size() <= 200
-        && data.heroTitleEn is string && data.heroTitleEn.size() >= 1 && data.heroTitleEn.size() <= 200
-        && isOptionalString(data, 'heroSubtitlePt', 800)
-        && isOptionalString(data, 'heroSubtitleEn', 800)
-        && isOptionalString(data, 'welcomeTitlePt', 200)
-        && isOptionalString(data, 'welcomeTitleEn', 200)
-        && isOptionalString(data, 'welcomeMessagePt', 2500)
-        && isOptionalString(data, 'welcomeMessageEn', 2500)
-        && isOptionalString(data, 'leadershipTitlePt', 200)
-        && isOptionalString(data, 'leadershipTitleEn', 200)
-        && isOptionalString(data, 'leadershipMessagePt', 2500)
-        && isOptionalString(data, 'leadershipMessageEn', 2500)
-        && isOptionalString(data, 'aboutHistoryPt', 4000)
-        && isOptionalString(data, 'aboutHistoryEn', 4000)
-        && isOptionalString(data, 'aboutMissionPt', 1500)
-        && isOptionalString(data, 'aboutMissionEn', 1500)
-        && isOptionalString(data, 'aboutVisionPt', 1500)
-        && isOptionalString(data, 'aboutVisionEn', 1500)
-        && isOptionalString(data, 'aboutValuesPt', 2500)
-        && isOptionalString(data, 'aboutValuesEn', 2500)
-        && isOptionalString(data, 'aboutObjectivesPt', 2500)
-        && isOptionalString(data, 'aboutObjectivesEn', 2500)
-        && isOptionalString(data, 'leadershipTeamPt', 2500)
-        && isOptionalString(data, 'leadershipTeamEn', 2500)
-        && isOptionalString(data, 'contactPhone', 80)
-        && isOptionalString(data, 'contactWhatsApp', 80)
-        && isOptionalString(data, 'contactEmail', 160)
-        && isOptionalString(data, 'contactAddressPt', 300)
-        && isOptionalString(data, 'contactAddressEn', 300)
-        && isOptionalNumber(data, 'mapLat')
-        && isOptionalNumber(data, 'mapLng')
-        && isOptionalString(data, 'socialFacebook', 300)
-        && isOptionalString(data, 'socialInstagram', 300)
-        && isOptionalString(data, 'socialYoutube', 300)
-        && isOptionalString(data, 'heroImageUrl', 250000)
-        && isOptionalString(data, 'leadershipImageUrl', 250000)
-        && isOptionalString(data, 'logoImageUrl', 250000)
-        && data.updatedAt is timestamp;
+        && isValidSiteContentCore(data)
+        && isValidSiteContentAbout(data)
+        && isValidSiteContentContact(data);
     }
 
     function isValidMinistry(data) {
@@ -249,7 +269,8 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'fullName', 'requestText', 'consentAccepted', 'status', 'createdAt'])
         && data.keys().hasOnly([
           'id', 'fullName', 'phone', 'requestText', 'consentAccepted',
-          'status', 'adminNotes', 'createdAt', 'updatedAt'
+          'status', 'adminNotes', 'adminResponse', 'respondedAt', 'respondedByEmail',
+          'submittedByUid', 'submittedByEmail', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160
@@ -258,15 +279,20 @@ service cloud.firestore {
         && data.consentAccepted == true
         && data.status in ['pending', 'prayed', 'archived']
         && isOptionalString(data, 'adminNotes', 1000)
+        && isOptionalString(data, 'adminResponse', 2000)
+        && isOptionalTimestamp(data, 'respondedAt')
+        && isOptionalString(data, 'respondedByEmail', 180)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByEmail', 180)
         && data.createdAt is timestamp
-        && (!( 'updatedAt' in data ) || data.updatedAt is timestamp);
+        && isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidTestimony(data) {
       return data.keys().hasAll(['id', 'authorName', 'titlePt', 'storyPt', 'status', 'createdAt'])
         && data.keys().hasOnly([
           'id', 'authorName', 'location', 'titlePt', 'titleEn',
-          'storyPt', 'storyEn', 'status', 'createdAt', 'updatedAt'
+          'storyPt', 'storyEn', 'status', 'submittedByUid', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 160
@@ -276,8 +302,9 @@ service cloud.firestore {
         && data.storyPt is string && data.storyPt.size() >= 10 && data.storyPt.size() <= 3500
         && isOptionalString(data, 'storyEn', 3500)
         && data.status in ['pending', 'approved', 'rejected']
+        && isOptionalString(data, 'submittedByUid', 128)
         && data.createdAt is timestamp
-        && (!( 'updatedAt' in data ) || data.updatedAt is timestamp);
+        && isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidAdminUser(data) {
@@ -542,18 +569,18 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
-    // Institutional Content (singleton 'main' + public institutional docs)
+    // Institutional Content (singleton 'main')
     match /site_content/{docId} {
       allow get: if isValidId(docId);
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(docId) && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
-      allow update: if isAdmin() && isValidId(docId) && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
+      allow create: if isAdmin() && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(docId) && docId == 'main' && isValidSiteContent(incoming()) && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
     // Seven Ministries
     match /ministries/{ministryId} {
-      allow get: if isValidId(ministryId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(ministryId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(ministryId) && isValidMinistry(incoming()) && incoming().id == ministryId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
@@ -562,7 +589,7 @@ service cloud.firestore {
 
     // Church Service & Prayer Schedules
     match /church_schedules/{scheduleId} {
-      allow get: if isValidId(scheduleId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(scheduleId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(scheduleId) && isValidSchedule(incoming()) && incoming().id == scheduleId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
@@ -571,7 +598,7 @@ service cloud.firestore {
 
     // Announcements (public reads active announcements, admin reads all)
     match /announcements/{announcementId} {
-      allow get: if isValidId(announcementId) && (existing().isActive == true || isAdmin());
+      allow get: if isValidId(announcementId) && ((resource != null && existing().isActive == true) || isAdmin());
       allow list: if existing().isActive == true || isAdmin();
       allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().id == announcementId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
@@ -580,7 +607,7 @@ service cloud.firestore {
 
     // Sermons & Bible Teachings
     match /sermons/{sermonId} {
-      allow get: if isValidId(sermonId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(sermonId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(sermonId) && isValidSermon(incoming()) && incoming().id == sermonId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
@@ -589,23 +616,31 @@ service cloud.firestore {
 
     // Upcoming Church Events
     match /events/{eventId} {
-      allow get: if isValidId(eventId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(eventId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && (!('id' in existing()) || incoming().id == existing().id) && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(eventId);
     }
 
-    // Confidential Prayer Requests (PII isolated: public create pending only, admin read/update/delete)
+    // Confidential Prayer Requests (PII isolated: public create pending only; signed-in members read only their own; admin read/reply/update/delete)
     match /prayer_requests/{requestId} {
-      allow get: if isValidId(requestId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid);
       allow create: if isValidId(requestId)
         && isValidPrayerRequest(incoming())
         && incoming().id == requestId
         && incoming().status == 'pending'
         && !('adminNotes' in incoming())
+        && !('adminResponse' in incoming())
+        && !('respondedAt' in incoming())
+        && !('respondedByEmail' in incoming())
         && !('updatedAt' in incoming())
+        && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
+        && (!('submittedByEmail' in incoming()) || (isSignedIn() && ('submittedByUid' in incoming()) && incoming().submittedByUid == request.auth.uid))
         && incoming().createdAt == request.time;
       allow update: if isAdmin()
         && isValidId(requestId)
@@ -613,19 +648,33 @@ service cloud.firestore {
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+        && (
+          !('respondedAt' in incoming()) ||
+          (('respondedAt' in existing()) && incoming().respondedAt == existing().respondedAt) ||
+          incoming().respondedAt == request.time
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'adminResponse', 'respondedAt', 'respondedByEmail', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(requestId);
     }
 
-    // Moderated Testimonies (Public read/list ONLY when approved; public create pending only)
+    // Moderated Testimonies (Public read/list ONLY when approved or own signed-in pending/rejected submission; public create pending only)
     match /testimonies/{testimonyId} {
-      allow get: if isValidId(testimonyId) && (existing().status == 'approved' || isAdmin());
-      allow list: if existing().status == 'approved' || isAdmin();
+      allow get: if isValidId(testimonyId) && (
+        (resource != null && existing().status == 'approved') ||
+        isAdmin() ||
+        (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if existing().status == 'approved'
+        || isAdmin()
+        || (isSignedIn() && existing().submittedByUid == request.auth.uid);
       allow create: if isValidId(testimonyId)
         && isValidTestimony(incoming())
         && incoming().id == testimonyId
         && incoming().status == 'pending'
         && !('updatedAt' in incoming())
+        && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
         && incoming().createdAt == request.time;
       allow update: if isAdmin()
         && isValidId(testimonyId)
@@ -648,7 +697,7 @@ service cloud.firestore {
 
     // Biblioteca Digital Books (Public read/list ONLY when published; Admin-only create/update/delete)
     match /books/{bookId} {
-      allow get: if isValidId(bookId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(bookId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isAdmin() && isValidId(bookId) && isValidBook(incoming()) && incoming().id == bookId && (!('id' in existing()) || incoming().id == existing().id) && ((!('createdAt' in existing()) && incoming().createdAt == request.time) || incoming().createdAt == existing().createdAt) && incoming().updatedAt == request.time;
@@ -657,7 +706,7 @@ service cloud.firestore {
 
     // Digital Library PDF File Metadata (Public reads when published; Admin manages all)
     match /book_files/{fileId} {
-      allow get: if isValidId(fileId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(fileId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin() && isValidId(fileId) && isValidBookFile(incoming()) && incoming().id == fileId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
       allow update: if isAdmin()
@@ -673,15 +722,15 @@ service cloud.firestore {
       match /chunks/{chunkId} {
         allow get: if isValidId(fileId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true);
         allow list: if isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true;
-        allow create: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming());
-        allow update: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && exists(/databases/$(database)/documents/book_files/$(fileId)) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
+        allow create: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && exists(/databases/$(database)/documents/book_files/$(fileId));
+        allow update: if isAdmin() && isValidId(fileId) && isValidId(chunkId) && isValidBookFileChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/book_files/$(fileId));
         allow delete: if isAdmin() && isValidId(fileId) && isValidId(chunkId);
       }
     }
 
     // Original-Resolution Media Assets & Gallery (Public/Members read published only; any authorized admin manages all statuses)
     match /media_assets/{assetId} {
-      allow get: if isValidId(assetId) && (existing().isPublished == true || isAdmin());
+      allow get: if isValidId(assetId) && ((resource != null && existing().isPublished == true) || isAdmin());
       allow list: if existing().isPublished == true || isAdmin();
       allow create: if isAdmin()
         && isValidId(assetId)
@@ -707,8 +756,8 @@ service cloud.firestore {
       match /chunks/{chunkId} {
         allow get: if isValidId(assetId) && isValidId(chunkId) && (isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true);
         allow list: if isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true;
-        allow create: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && exists(/databases/$(database)/documents/media_assets/$(assetId)) && isValidMediaAssetChunk(incoming());
-        allow update: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && exists(/databases/$(database)/documents/media_assets/$(assetId)) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']);
+        allow create: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && exists(/databases/$(database)/documents/media_assets/$(assetId));
+        allow update: if isAdmin() && isValidId(assetId) && isValidId(chunkId) && isValidMediaAssetChunk(incoming()) && incoming().index == existing().index && incoming().diff(existing()).affectedKeys().hasOnly(['data']) && exists(/databases/$(database)/documents/media_assets/$(assetId));
         allow delete: if isAdmin() && isValidId(assetId) && isValidId(chunkId);
       }
     }
@@ -791,8 +840,8 @@ service cloud.firestore {
         allow create: if isFinanceManager()
           && isValidId(fileId)
           && isValidId(chunkId)
-          && exists(/databases/$(database)/documents/finance_files/$(fileId))
-          && isValidFinanceFileChunk(incoming());
+          && isValidFinanceFileChunk(incoming())
+          && exists(/databases/$(database)/documents/finance_files/$(fileId));
         allow update: if false;
         allow delete: if isFinanceManager() && isValidId(fileId) && isValidId(chunkId);
       }

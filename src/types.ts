@@ -10,6 +10,7 @@ export type PublicSection =
   | 'library'
   | 'transparency'
   | 'contact'
+  | 'member'
   | 'admin';
 
 export interface SiteContent {
@@ -154,8 +155,14 @@ export interface PrayerRequest {
   requestText: string;
   consentAccepted: boolean;
   status: PrayerRequestStatus;
+  submittedByUid?: string;
+  submittedByEmail?: string;
   adminNotes?: string;
+  adminResponse?: string;
+  respondedAt?: string;
+  respondedByEmail?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export type TestimonyStatus = 'pending' | 'approved' | 'rejected';
@@ -169,6 +176,7 @@ export interface Testimony {
   storyPt: string;
   storyEn?: string;
   status: TestimonyStatus;
+  submittedByUid?: string;
   createdAt?: string;
 }
 

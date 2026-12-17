@@ -487,7 +487,7 @@ export const AdminMediaManager: React.FC = () => {
   }, [sectionSlots, filter, searchQuery, healthMap]);
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500';
+    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500';
   const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-espresso-700 mb-1';
 
   return (
@@ -743,14 +743,14 @@ export const AdminMediaManager: React.FC = () => {
                     clearPendingUpload();
                     setShowUploader(false);
                   }}
-                  className="px-4 py-2.5 rounded-xl border border-ivory-300 text-sm font-semibold"
+                  className="px-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-300 text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={uploading || !pendingFile}
-                  className="px-6 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
+                  className="px-6 py-2.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 disabled:opacity-60"
                 >
                   {uploading
                     ? `A guardar (${uploadProgress}%)...`
@@ -785,7 +785,7 @@ export const AdminMediaManager: React.FC = () => {
               type="button"
               onClick={() => setFilter(tab.id)}
               className={cn(
-                'px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors',
+                'px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                 filter === tab.id
                   ? 'bg-espresso-900 text-ivory-50'
                   : 'bg-ivory-50 border border-ivory-200 text-espresso-700 hover:border-champagne-400'
@@ -806,7 +806,7 @@ export const AdminMediaManager: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Pesquisar por título, ficheiro ou autor..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-ivory-200 bg-ivory-50 text-xs sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+            className="w-full pl-9 pr-3.5 py-2 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
           />
         </div>
       </div>
@@ -837,7 +837,7 @@ export const AdminMediaManager: React.FC = () => {
             <button
               type="button"
               onClick={() => setEditingAsset(null)}
-              className="p-1.5 rounded-lg hover:bg-ivory-100"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-ivory-100"
             >
               <X size={18} />
             </button>
@@ -888,7 +888,7 @@ export const AdminMediaManager: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-[240px]">
+            <div className="w-full sm:w-auto sm:min-w-[240px]">
               <label className={labelClass}>{t('admin.mediaStatusLabel')}</label>
               <select
                 value={editingAsset.status}
@@ -909,14 +909,14 @@ export const AdminMediaManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingAsset(null)}
-                className="px-4 py-2 rounded-xl border border-ivory-300 text-sm font-semibold"
+                className="px-4 py-2 min-h-[44px] rounded-xl border border-ivory-300 text-sm font-semibold"
               >
                 {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={savingMeta}
-                className="px-5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                className="px-5 py-2 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
               >
                 {savingMeta ? t('common.saving') : t('common.save')}
               </button>

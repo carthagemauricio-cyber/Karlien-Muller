@@ -117,7 +117,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('prayer')}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm font-bold whitespace-nowrap transition-colors shadow-md"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[44px] rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm font-bold whitespace-nowrap transition-colors shadow-md"
                 >
                   <HeartHandshake size={17} />
                   <span>{t('home.ctaPrayer')}</span>
@@ -126,7 +126,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('about')}
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-ivory-50 text-espresso-900 hover:bg-ivory-200 text-sm font-semibold whitespace-nowrap transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[44px] rounded-xl bg-ivory-50 text-espresso-900 hover:bg-ivory-200 text-sm font-semibold whitespace-nowrap transition-colors"
                 >
                   <span>{t('home.ctaExplore')}</span>
                   <ArrowRight size={16} />
@@ -135,7 +135,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('contact')}
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-champagne-400/50 text-ivory-100 hover:bg-champagne-500/15 text-sm font-semibold whitespace-nowrap transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[44px] rounded-xl border border-champagne-400/50 text-ivory-100 hover:bg-champagne-500/15 text-sm font-semibold whitespace-nowrap transition-colors"
                 >
                   <PhoneCall size={15} className="text-champagne-300" />
                   <span>{t('home.ctaContact')}</span>
@@ -316,7 +316,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('ministries')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:border-champagne-500 transition-colors shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:border-champagne-500 transition-colors shrink-0"
           >
             <span>{t('home.viewAllMinistries')}</span>
             <ArrowRight size={15} />
@@ -478,7 +478,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('prayer')}
-            className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm sm:text-base font-bold transition-colors shrink-0 shadow-md"
+            className="inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[48px] rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-sm sm:text-base font-bold transition-colors shrink-0 shadow-md"
           >
             <HeartHandshake size={18} />
             <span>{t('home.prayerBannerBtn')}</span>

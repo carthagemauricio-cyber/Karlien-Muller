@@ -72,6 +72,11 @@ import {
   mapMonthlySeriesForCharts,
   mapYearlySeriesForCharts,
 } from './FinanceCharts';
+import {
+  downloadFileCrossPlatform,
+  sanitizeDownloadFilename,
+  useIsMobileBrowser,
+} from '../lib/downloadUtils';
 import { cn } from '../lib/utils';
 
 type FinanceSubTab =
@@ -133,6 +138,7 @@ function makeEmptyForm(type: FinanceTransactionType): TransactionFormState {
 export const AdminFinanceManager: React.FC = () => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const isMobileBrowser = useIsMobileBrowser();
 
   const {
     currentUser,
@@ -374,7 +380,7 @@ export const AdminFinanceManager: React.FC = () => {
   }, [financeTransactions, reportType, reportDate, reportMonth, reportYear, reportQuarter, lang, t]);
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500';
+    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500 min-h-[44px]';
   const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-espresso-700 mb-1';
 
   const openNewForm = (type: FinanceTransactionType) => {
@@ -906,14 +912,14 @@ export const AdminFinanceManager: React.FC = () => {
       </div>
 
       {/* Sub-Navigation */}
-      <div className="flex flex-wrap gap-2 print:hidden">
+      <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1 print:hidden">
         {subTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
             className={cn(
-              'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors',
+              'inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] shrink-0 rounded-xl text-xs sm:text-sm font-semibold transition-colors',
               subTab === tab.id
                 ? 'bg-champagne-600 text-white'
                 : 'bg-white border border-ivory-200 text-espresso-700 hover:border-champagne-400'
@@ -1014,7 +1020,7 @@ export const AdminFinanceManager: React.FC = () => {
                   {formatMonthKeyLabel(metrics.currentMonthKey, lang)}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
                   <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
                     {t('finance.ledger.typeIncome')}
@@ -1066,7 +1072,7 @@ export const AdminFinanceManager: React.FC = () => {
                   {metrics.currentYearKey}
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5">
                   <p className="text-[11px] uppercase tracking-wider text-espresso-500 font-semibold">
                     {t('finance.ledger.typeIncome')}
@@ -1216,7 +1222,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => void handleOpenDetails(tx)}
                         title={t('finance.actions.details')}
-                        className="p-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
                       >
                         <History size={15} />
                       </button>
@@ -1224,7 +1230,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                         title={t('finance.actions.receiptPdf')}
-                        className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1235,7 +1241,7 @@ export const AdminFinanceManager: React.FC = () => {
                             type="button"
                             onClick={() => openEditForm(tx)}
                             title={t('finance.actions.edit')}
-                            className="p-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
                           >
                             <Pencil size={15} />
                           </button>
@@ -1246,7 +1252,7 @@ export const AdminFinanceManager: React.FC = () => {
                               setReverseReason('');
                             }}
                             title={t('finance.actions.reverse')}
-                            className="p-2 rounded-lg text-red-700 hover:bg-red-50"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-red-700 hover:bg-red-50"
                           >
                             <RotateCcw size={15} />
                           </button>
@@ -1360,7 +1366,7 @@ export const AdminFinanceManager: React.FC = () => {
                           type="button"
                           onClick={() => void handleViewAttachment(tx)}
                           title={t('finance.actions.viewAttachment')}
-                          className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-champagne-100 text-espresso-900 text-xs font-semibold hover:bg-champagne-200"
+                          className="inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-3 rounded-lg bg-champagne-100 text-espresso-900 text-xs font-semibold hover:bg-champagne-200"
                         >
                           <Paperclip size={14} />
                         </button>
@@ -1369,7 +1375,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => void handleOpenDetails(tx)}
                         title={t('finance.actions.details')}
-                        className="p-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
                       >
                         <History size={15} />
                       </button>
@@ -1377,7 +1383,7 @@ export const AdminFinanceManager: React.FC = () => {
                         type="button"
                         onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                         title={t('finance.actions.voucherPdf')}
-                        className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
+                        className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 text-xs font-semibold"
                       >
                         <FileText size={14} />
                         <span>PDF</span>
@@ -1388,7 +1394,7 @@ export const AdminFinanceManager: React.FC = () => {
                             type="button"
                             onClick={() => openEditForm(tx)}
                             title={t('finance.actions.edit')}
-                            className="p-2 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
                           >
                             <Pencil size={15} />
                           </button>
@@ -1399,7 +1405,7 @@ export const AdminFinanceManager: React.FC = () => {
                               setReverseReason('');
                             }}
                             title={t('finance.actions.reverse')}
-                            className="p-2 rounded-lg text-red-700 hover:bg-red-50"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-red-700 hover:bg-red-50"
                           >
                             <RotateCcw size={15} />
                           </button>
@@ -1627,7 +1633,72 @@ export const AdminFinanceManager: React.FC = () => {
             </div>
           </div>
 
-          <div className="sacred-surface rounded-3xl overflow-hidden">
+          {/* Mobile Ledger Cards */}
+          <div className="md:hidden space-y-3">
+            {filteredLedger.length === 0 ? (
+              <div className="sacred-surface rounded-2xl p-6 text-center text-sm text-espresso-500">
+                {t('finance.ledger.empty')}
+              </div>
+            ) : (
+              filteredLedger.map((tx) => (
+                <div
+                  key={tx.id}
+                  className={cn(
+                    'sacred-surface rounded-2xl p-4 space-y-2.5',
+                    tx.status === 'reversed' && 'opacity-70'
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-xs font-mono-tabular text-espresso-500">
+                        <span className="font-bold text-espresso-900">{tx.referenceCode}</span> ·{' '}
+                        {formatYmdDisplay(tx.transactionDate, lang)}
+                      </p>
+                      <p className="text-sm font-semibold text-espresso-900 break-words">
+                        {tx.description}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'font-mono-tabular text-sm font-bold shrink-0',
+                        tx.type === 'income' ? 'text-emerald-700' : 'text-red-700'
+                      )}
+                    >
+                      {tx.type === 'income' ? '+' : '-'}
+                      {formatMzn(tx.amountMzn, lang)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-espresso-600 pt-1 border-t border-ivory-200/70">
+                    <span>
+                      {getFinanceCategoryLabel(tx.category, lang)} ·{' '}
+                      {getPaymentMethodLabel(tx.paymentMethod, lang)}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenDetails(tx)}
+                        title={t('finance.actions.details')}
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800"
+                      >
+                        <History size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
+                        title="PDF"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 rounded-lg bg-ivory-100 hover:bg-ivory-200 text-espresso-800 font-semibold"
+                      >
+                        <FileText size={14} />
+                        <span>PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block sacred-surface rounded-3xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs sm:text-sm">
                 <thead>
@@ -1706,17 +1777,17 @@ export const AdminFinanceManager: React.FC = () => {
                               type="button"
                               onClick={() => void handleOpenDetails(tx)}
                               title={t('finance.actions.details')}
-                              className="p-1.5 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-ivory-100 text-espresso-700"
                             >
-                              <History size={14} />
+                              <History size={15} />
                             </button>
                             <button
                               type="button"
                               onClick={() => setPdfPreview(generateTransactionVoucherPdf(tx, lang))}
                               title="PDF"
-                              className="p-1.5 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg hover:bg-ivory-100 text-espresso-700"
                             >
-                              <FileText size={14} />
+                              <FileText size={15} />
                             </button>
                           </div>
                         </td>
@@ -2341,17 +2412,20 @@ export const AdminFinanceManager: React.FC = () => {
 
       {/* MODAL 3: PDF RECEIPT / REPORT PREVIEW */}
       {pdfPreview && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-3xl max-w-5xl w-full h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-ivory-200">
-              <p className="font-semibold text-sm text-espresso-900 truncate">
+        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+          <div className="bg-white rounded-3xl max-w-5xl w-full h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-ivory-200">
+              <p className="font-semibold text-sm text-espresso-900 truncate min-w-0 flex-1">
                 {pdfPreview.fileName}
               </p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => pdfPreview.download()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
+                  onClick={() => {
+                    pdfPreview.download();
+                    toast.success(t('library.downloadStarted'));
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
                 >
                   <Download size={14} />
                   <span>{t('finance.actions.downloadPdf')}</span>
@@ -2360,7 +2434,7 @@ export const AdminFinanceManager: React.FC = () => {
                   href={pdfPreview.blobUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-ivory-300 text-xs font-semibold text-espresso-900 hover:bg-ivory-100"
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-ivory-300 text-xs font-semibold text-espresso-900 hover:bg-ivory-100"
                 >
                   <ExternalLink size={14} />
                   <span>{t('finance.actions.openNewTab')}</span>
@@ -2371,44 +2445,100 @@ export const AdminFinanceManager: React.FC = () => {
                     URL.revokeObjectURL(pdfPreview.blobUrl);
                     setPdfPreview(null);
                   }}
-                  className="p-2 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-100 text-espresso-700"
+                  aria-label={t('common.close')}
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
-            <iframe
-              src={pdfPreview.blobUrl}
-              title={pdfPreview.fileName}
-              className="flex-1 w-full bg-ivory-50"
-            />
+            {isMobileBrowser ? (
+              <div className="flex-1 bg-ivory-50 p-6 flex flex-col items-center justify-center text-center gap-5">
+                <div className="w-16 h-16 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+                  <FileText size={32} />
+                </div>
+                <div className="space-y-2 max-w-md">
+                  <h4 className="font-display text-xl font-bold text-espresso-900 break-words">
+                    {pdfPreview.fileName}
+                  </h4>
+                  <p className="text-sm text-espresso-600 leading-relaxed">
+                    {t('library.mobilePdfViewerNote')}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pdfPreview.download();
+                      toast.success(t('library.downloadStarted'));
+                    }}
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                  >
+                    <Download size={16} />
+                    <span>{t('finance.actions.downloadPdf')}</span>
+                  </button>
+                  <a
+                    href={pdfPreview.blobUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-ivory-300 bg-white text-espresso-900 text-sm font-semibold"
+                  >
+                    <ExternalLink size={16} />
+                    <span>{t('finance.actions.openNewTab')}</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <iframe
+                src={pdfPreview.blobUrl}
+                title={pdfPreview.fileName}
+                className="flex-1 w-full bg-ivory-50"
+              />
+            )}
           </div>
         </div>
       )}
 
       {/* MODAL 4: ATTACHMENT PREVIEW */}
       {attachmentPreview && (
-        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-ivory-200">
-              <p className="font-semibold text-sm text-espresso-900 truncate">
+        <div className="fixed inset-0 z-50 bg-espresso-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+          <div className="bg-white rounded-3xl max-w-4xl w-full h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-ivory-200">
+              <p className="font-semibold text-sm text-espresso-900 truncate min-w-0 flex-1">
                 {attachmentPreview.fileName}
               </p>
-              <div className="flex items-center gap-2">
-                <a
-                  href={attachmentPreview.url}
-                  download={attachmentPreview.fileName}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ext = attachmentPreview.contentType.includes('png')
+                      ? 'png'
+                      : attachmentPreview.contentType.includes('webp')
+                        ? 'webp'
+                        : attachmentPreview.contentType.startsWith('image/')
+                          ? 'jpg'
+                          : 'pdf';
+                    const outcome = await downloadFileCrossPlatform(
+                      attachmentPreview.url,
+                      sanitizeDownloadFilename(attachmentPreview.fileName, ext),
+                      attachmentPreview.contentType
+                    );
+                    if (outcome === 'downloaded') {
+                      toast.success(t('library.downloadStarted'));
+                    } else {
+                      toast.success(t('library.openedExternal'));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-xs font-semibold"
                 >
                   <Download size={14} />
                   <span>{t('library.downloadBtn')}</span>
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={() => setAttachmentPreview(null)}
-                  className="p-2 rounded-lg hover:bg-ivory-100"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-ivory-100 text-espresso-700"
+                  aria-label={t('common.close')}
                 >
                   <X size={18} />
                 </button>
@@ -2419,13 +2549,31 @@ export const AdminFinanceManager: React.FC = () => {
                 <img
                   src={attachmentPreview.url}
                   alt={attachmentPreview.fileName}
-                  className="max-w-full max-h-[72vh] object-contain rounded-xl"
+                  className="max-w-full max-h-[72dvh] object-contain rounded-xl"
                 />
+              ) : isMobileBrowser ? (
+                <div className="p-6 flex flex-col items-center justify-center text-center gap-5 max-w-md">
+                  <div className="w-16 h-16 rounded-2xl bg-champagne-100 text-champagne-700 flex items-center justify-center">
+                    <FileText size={32} />
+                  </div>
+                  <p className="text-sm text-espresso-600 leading-relaxed">
+                    {t('library.mobilePdfViewerNote')}
+                  </p>
+                  <a
+                    href={attachmentPreview.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold"
+                  >
+                    <ExternalLink size={16} />
+                    <span>{t('finance.actions.openNewTab')}</span>
+                  </a>
+                </div>
               ) : (
                 <iframe
                   src={attachmentPreview.url}
                   title={attachmentPreview.fileName}
-                  className="w-full h-[72vh] rounded-xl bg-white"
+                  className="w-full h-[72dvh] rounded-xl bg-white"
                 />
               )}
             </div>

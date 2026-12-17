@@ -167,6 +167,11 @@
         "consentAccepted": { "type": "boolean" },
         "status": { "type": "string", "enum": ["pending", "prayed", "archived"] },
         "adminNotes": { "type": "string", "maxLength": 1000 },
+        "adminResponse": { "type": "string", "maxLength": 2000 },
+        "respondedAt": { "type": "string", "format": "date-time" },
+        "respondedByEmail": { "type": "string", "maxLength": 180 },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByEmail": { "type": "string", "maxLength": 180 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -185,6 +190,7 @@
         "storyPt": { "type": "string", "maxLength": 3500 },
         "storyEn": { "type": "string", "maxLength": 3500 },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -445,11 +451,11 @@
     },
     "/prayer_requests/{requestId}": {
       "schema": { "$ref": "#/entities/PrayerRequest" },
-      "description": "Confidential prayer requests (public create, admin-only read/manage)."
+      "description": "Confidential prayer requests (public create; signed-in members read only their own; admins read/reply/manage all)."
     },
     "/testimonies/{testimonyId}": {
       "schema": { "$ref": "#/entities/Testimony" },
-      "description": "Testimonies (public create pending, public read approved only, admin moderation)."
+      "description": "Testimonies (public create pending; public read approved; signed-in authors read own status; admin moderation)."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

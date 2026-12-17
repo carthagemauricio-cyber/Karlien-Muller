@@ -133,6 +133,7 @@ export const AdminDashboard: React.FC = () => {
     deleteBook,
     uploadMediaAsset,
     updatePrayerRequestStatus,
+    replyToPrayerRequest,
     deletePrayerRequest,
     updateTestimony,
     deleteTestimony,
@@ -167,8 +168,9 @@ export const AdminDashboard: React.FC = () => {
   const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
   // Testimony editing
   const [editingTestimony, setEditingTestimony] = useState<Testimony | null>(null);
-  // Prayer filter
+  // Prayer filter & pastoral replies
   const [prayerFilter, setPrayerFilter] = useState<'all' | PrayerRequestStatus>('all');
+  const [prayerReplyDrafts, setPrayerReplyDrafts] = useState<Record<string, string>>({});
   // Add admin / treasurer form
   const [newAdminUid, setNewAdminUid] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
@@ -352,15 +354,15 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500';
+    'w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500 min-h-[44px]';
   const labelClass = 'block text-xs font-semibold uppercase tracking-wider text-espresso-700 mb-1';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
       {/* Admin Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-ivory-200">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-700">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-700 truncate">
             {currentUser.email}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-espresso-900 mt-1">
@@ -372,7 +374,7 @@ export const AdminDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => signOutAdmin()}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-ivory-300 bg-white text-sm font-semibold text-espresso-900 hover:bg-ivory-100 self-start sm:self-auto"
         >
           <LogOut size={16} />
           <span>{t('admin.signOutBtn')}</span>
@@ -393,7 +395,7 @@ export const AdminDashboard: React.FC = () => {
             type="button"
             disabled={saving}
             onClick={handleInitDefaults}
-            className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 shrink-0 disabled:opacity-60"
+            className="px-5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800 shrink-0 disabled:opacity-60"
           >
             {saving ? t('common.saving') : t('admin.initBtn')}
           </button>
@@ -401,14 +403,14 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              'inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors',
+              'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-colors',
               activeTab === tab.id
                 ? 'bg-espresso-900 text-ivory-50'
                 : 'bg-white border border-ivory-200 text-espresso-700 hover:border-champagne-400'
@@ -2487,7 +2489,7 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 onClick={() => setPrayerFilter(f.id)}
                 className={cn(
-                  'px-3.5 py-2 rounded-xl text-xs font-semibold',
+                  'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold',
                   prayerFilter === f.id
                     ? 'bg-espresso-900 text-ivory-50'
                     : 'bg-white border border-ivory-200 text-espresso-700'
@@ -2501,95 +2503,161 @@ export const AdminDashboard: React.FC = () => {
           <div className="space-y-4">
             {prayerRequests
               .filter((p) => prayerFilter === 'all' || p.status === prayerFilter)
-              .map((req) => (
-                <div key={req.id} className="sacred-surface rounded-2xl p-6 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold text-base text-espresso-900">
-                        {req.fullName}
-                      </h3>
-                      <p className="text-xs text-espresso-500">
-                        {req.phone ? `${req.phone} · ` : ''}
-                        {req.createdAt?.slice(0, 10)}
-                      </p>
+              .map((req) => {
+                const replyValue =
+                  prayerReplyDrafts[req.id] !== undefined
+                    ? prayerReplyDrafts[req.id]
+                    : req.adminResponse || '';
+                return (
+                  <div key={req.id} className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-base text-espresso-900">
+                          {req.fullName}
+                        </h3>
+                        <p className="text-xs text-espresso-500 break-all">
+                          {req.phone ? `${req.phone} · ` : ''}
+                          {req.submittedByEmail ? `${req.submittedByEmail} · ` : ''}
+                          {req.createdAt?.slice(0, 10)}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-champagne-700 shrink-0">
+                        {req.status === 'pending'
+                          ? t('admin.statusPending')
+                          : req.status === 'prayed'
+                            ? t('admin.statusPrayed')
+                            : t('admin.statusArchived')}
+                      </span>
                     </div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-champagne-700">
-                      {req.status === 'pending'
-                        ? t('admin.statusPending')
-                        : req.status === 'prayed'
-                          ? t('admin.statusPrayed')
-                          : t('admin.statusArchived')}
-                    </span>
-                  </div>
 
-                  <p className="text-sm text-espresso-800 leading-relaxed whitespace-pre-line">
-                    {req.requestText}
-                  </p>
+                    <p className="text-sm text-espresso-800 leading-relaxed whitespace-pre-line">
+                      {req.requestText}
+                    </p>
 
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {req.status !== 'prayed' && (
-                      <button
-                        type="button"
-                        disabled={busyActionId === `prayed_${req.id}`}
-                        onClick={async () => {
-                          setBusyActionId(`prayed_${req.id}`);
-                          try {
-                            await updatePrayerRequestStatus(req.id, 'prayed');
-                            toast.success(t('admin.savedSuccess'));
-                          } catch {
-                            // Handled via handleFirestoreError
-                          } finally {
-                            setBusyActionId(null);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
-                      >
-                        <Check size={14} />
-                        <span>{t('admin.markPrayed')}</span>
-                      </button>
+                    {req.adminResponse && (
+                      <div className="rounded-xl bg-champagne-100/70 border border-champagne-300 p-3.5 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-champagne-800">
+                          {t('admin.prayerReplySavedLabel')}
+                          {req.respondedByEmail ? ` · ${req.respondedByEmail}` : ''}
+                          {req.respondedAt ? ` · ${req.respondedAt.slice(0, 10)}` : ''}
+                        </p>
+                        <p className="text-sm text-espresso-900 leading-relaxed whitespace-pre-line">
+                          {req.adminResponse}
+                        </p>
+                      </div>
                     )}
-                    {req.status !== 'archived' && (
-                      <button
-                        type="button"
-                        disabled={busyActionId === `arch_${req.id}`}
-                        onClick={async () => {
-                          setBusyActionId(`arch_${req.id}`);
-                          try {
-                            await updatePrayerRequestStatus(req.id, 'archived');
-                            toast.success(t('admin.savedSuccess'));
-                          } catch {
-                            // Handled via handleFirestoreError
-                          } finally {
-                            setBusyActionId(null);
-                          }
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
-                      >
-                        {t('admin.archive')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busyActionId === `del_prayer_${req.id}`}
-                      onClick={async () => {
-                        setBusyActionId(`del_prayer_${req.id}`);
-                        try {
-                          await deletePrayerRequest(req.id);
-                          toast.success(t('admin.deletedSuccess'));
-                        } catch {
-                          // Handled via handleFirestoreError
-                        } finally {
-                          setBusyActionId(null);
+
+                    <div className="rounded-xl bg-ivory-50 border border-ivory-200 p-3.5 space-y-2.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-espresso-700">
+                        {t('admin.prayerReplyLabel')}
+                      </label>
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        value={replyValue}
+                        onChange={(e) =>
+                          setPrayerReplyDrafts((prev) => ({
+                            ...prev,
+                            [req.id]: e.target.value,
+                          }))
                         }
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
-                    >
-                      <Trash2 size={14} />
-                      <span>{t('common.delete')}</span>
-                    </button>
+                        placeholder={t('admin.prayerReplyPlaceholder')}
+                        className={inputClass}
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={
+                            busyActionId === `reply_${req.id}` || !replyValue.trim()
+                          }
+                          onClick={async () => {
+                            setBusyActionId(`reply_${req.id}`);
+                            try {
+                              await replyToPrayerRequest(
+                                req.id,
+                                replyValue,
+                                req.status === 'pending' ? 'prayed' : req.status
+                              );
+                              toast.success(t('admin.savedSuccess'));
+                            } catch {
+                              // Handled via handleFirestoreError
+                            } finally {
+                              setBusyActionId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-lg bg-champagne-600 text-white text-xs font-semibold hover:bg-champagne-700 disabled:opacity-50"
+                        >
+                          <Check size={14} />
+                          <span>{t('admin.prayerReplySendBtn')}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {req.status !== 'prayed' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === `prayed_${req.id}`}
+                          onClick={async () => {
+                            setBusyActionId(`prayed_${req.id}`);
+                            try {
+                              await updatePrayerRequestStatus(req.id, 'prayed');
+                              toast.success(t('admin.savedSuccess'));
+                            } catch {
+                              // Handled via handleFirestoreError
+                            } finally {
+                              setBusyActionId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-espresso-900 text-ivory-50 text-xs font-semibold disabled:opacity-60"
+                        >
+                          <Check size={14} />
+                          <span>{t('admin.markPrayed')}</span>
+                        </button>
+                      )}
+                      {req.status !== 'archived' && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === `arch_${req.id}`}
+                          onClick={async () => {
+                            setBusyActionId(`arch_${req.id}`);
+                            try {
+                              await updatePrayerRequestStatus(req.id, 'archived');
+                              toast.success(t('admin.savedSuccess'));
+                            } catch {
+                              // Handled via handleFirestoreError
+                            } finally {
+                              setBusyActionId(null);
+                            }
+                          }}
+                          className="px-3.5 min-h-[44px] rounded-lg bg-ivory-100 text-espresso-800 text-xs font-semibold disabled:opacity-60"
+                        >
+                          {t('admin.archive')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyActionId === `del_prayer_${req.id}`}
+                        onClick={async () => {
+                          setBusyActionId(`del_prayer_${req.id}`);
+                          try {
+                            await deletePrayerRequest(req.id);
+                            toast.success(t('admin.deletedSuccess'));
+                          } catch {
+                            // Handled via handleFirestoreError
+                          } finally {
+                            setBusyActionId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-3.5 min-h-[44px] rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                      >
+                        <Trash2 size={14} />
+                        <span>{t('common.delete')}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </div>
       )}

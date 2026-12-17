@@ -97,7 +97,7 @@ export const SermonsPage: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('sermons.searchPlaceholder')}
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className="w-full pl-10 pr-4 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
             />
           </div>
 
@@ -105,7 +105,7 @@ export const SermonsPage: React.FC = () => {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value as 'all' | SermonCategory)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
             >
               <option value="all">{t('sermons.allCategories')}</option>
               {(Object.keys(categoryLabels) as SermonCategory[]).map((cat) => (
@@ -120,7 +120,7 @@ export const SermonsPage: React.FC = () => {
             <select
               value={mediaFilter}
               onChange={(e) => setMediaFilter(e.target.value as 'all' | SermonMediaType)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-ivory-200 bg-ivory-50 text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
+              className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-ivory-200 bg-ivory-50 text-base sm:text-sm text-espresso-900 focus:outline-none focus:border-champagne-500"
             >
               <option value="all">{t('sermons.mediaAll')}</option>
               <option value="video">{t('sermons.mediaVideo')}</option>
@@ -178,13 +178,13 @@ export const SermonsPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-ivory-200 flex items-center justify-between gap-3">
+              <div className="pt-4 border-t border-ivory-200 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-espresso-500">{sermon.date}</span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveSermon(sermon)}
-                    className="px-3.5 py-2 rounded-lg bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold transition-colors"
+                    className="px-3.5 py-2 min-h-[44px] rounded-lg bg-ivory-100 hover:bg-champagne-200 text-espresso-900 text-xs font-semibold transition-colors"
                   >
                     {t('sermons.readStudy')}
                   </button>
@@ -193,7 +193,7 @@ export const SermonsPage: React.FC = () => {
                       href={sermon.mediaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-xs font-semibold transition-colors"
+                      className="inline-flex items-center gap-1 px-3.5 py-2 min-h-[44px] rounded-lg bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-xs font-semibold transition-colors"
                     >
                       <span>{t('sermons.watchOrListen')}</span>
                       <ExternalLink size={13} />
@@ -208,17 +208,17 @@ export const SermonsPage: React.FC = () => {
 
       {activeSermon && (
         <div
-          className="fixed inset-0 z-50 bg-espresso-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-espresso-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-3xl border border-ivory-200 max-w-2xl w-full max-h-[85vh] overflow-y-auto p-7 sm:p-9 space-y-5 shadow-2xl">
+          <div className="bg-white rounded-3xl border border-ivory-200 max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-9 pb-safe space-y-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-champagne-700">
                   {categoryLabels[activeSermon.category]}
                 </p>
-                <h2 className="font-display text-3xl font-bold text-espresso-900 mt-1">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-espresso-900 mt-1">
                   {getLocalizedField(lang, activeSermon.titlePt, activeSermon.titleEn)}
                 </h2>
               </div>
@@ -226,7 +226,7 @@ export const SermonsPage: React.FC = () => {
                 type="button"
                 onClick={() => setActiveSermon(null)}
                 aria-label={t('sermons.closeReader')}
-                className="p-2 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-ivory-100 text-espresso-700 shrink-0"
               >
                 <X size={20} />
               </button>
@@ -250,13 +250,13 @@ export const SermonsPage: React.FC = () => {
               {getLocalizedField(lang, activeSermon.summaryPt, activeSermon.summaryEn)}
             </p>
 
-            <div className="pt-4 flex justify-end gap-3">
+            <div className="pt-4 flex flex-wrap justify-end gap-3">
               {activeSermon.mediaUrl && isSafeUrl(activeSermon.mediaUrl) && (
                 <a
                   href={activeSermon.mediaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-champagne-500 text-espresso-900 font-semibold text-sm hover:bg-champagne-400 transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-champagne-500 text-espresso-900 font-semibold text-sm hover:bg-champagne-400 transition-colors"
                 >
                   <span>{t('sermons.watchOrListen')}</span>
                   <ExternalLink size={15} />
@@ -265,7 +265,7 @@ export const SermonsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveSermon(null)}
-                className="px-5 py-2.5 rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800"
+                className="px-5 py-2.5 min-h-[44px] rounded-xl bg-espresso-900 text-ivory-50 text-sm font-semibold hover:bg-espresso-800"
               >
                 {t('sermons.closeReader')}
               </button>
