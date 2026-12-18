@@ -18,7 +18,7 @@ import { MinistryLogo } from '../components/MinistryLogo';
 import { BurningTreeAccent } from '../components/BurningTreeAccent';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
-import { BUNDLED_IMAGES, getDefaultMinistryImage } from '../data/defaults';
+import { BUNDLED_IMAGES } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
 
@@ -30,7 +30,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const { t, i18n } = useTranslation();
   const {
     siteContent,
-    ministries,
     announcements,
     schedules,
     sermons,
@@ -77,12 +76,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   );
 
   const activeAnnouncements = announcements.filter((a) => a.isActive).slice(0, 3);
-  const publishedMinistries = ministries.filter((m) => m.isPublished);
   const publishedSchedules = schedules.filter((s) => s.isPublished);
   const publishedSermons = sermons.filter((s) => s.isPublished);
   const publishedEvents = events.filter((e) => e.isPublished);
 
-  const featuredMinistries = publishedMinistries.slice(0, 4);
   const featuredSermons = publishedSermons.filter((s) => s.featured).slice(0, 2);
   const nextEvents = publishedEvents.slice(0, 2);
   const homeTestimonies = approvedTestimonies.slice(0, 2);
@@ -110,7 +107,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           aria-hidden="true"
         />
 
-        {/* Official Church Logo Background Watermark (Preserved asset, 9% opacity, unstretched object-contain) */}
+        {/* Official Church Logo Background Watermark (feathered circular blend) */}
         <div
           className="pointer-events-none select-none absolute inset-0 flex items-center justify-center lg:justify-end lg:pr-14 overflow-hidden"
           aria-hidden="true"
@@ -118,7 +115,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <MinistryLogo
             logoImageUrl={siteContent.logoImageUrl}
             variant="watermark"
-            className="w-[270px] h-[270px] sm:w-[370px] sm:h-[370px] lg:w-[490px] lg:h-[490px] opacity-[0.09] drop-shadow-2xl"
+            tone="dark-bg"
+            className="w-[270px] h-[270px] sm:w-[370px] sm:h-[370px] lg:w-[490px] lg:h-[490px] opacity-[0.11] drop-shadow-2xl"
           />
         </div>
 
@@ -185,9 +183,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         <div className="relative z-10 bg-white text-[#102A43] border-t border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-0 md:divide-x divide-slate-200">
-              <div className="md:pr-8 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#087F5B]" aria-hidden="true" />
+              <div className="md:pr-8 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-[2px] w-5 bg-[#087F5B]" aria-hidden="true" />
                   <h2 className="font-display text-2xl font-bold text-[#102A43]">
                     {t('home.triadRevivalTitle')}
                   </h2>
@@ -196,9 +194,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   {t('home.triadRevivalDesc')}
                 </p>
               </div>
-              <div className="md:px-8 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#13B981]" aria-hidden="true" />
+              <div className="md:px-8 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-[2px] w-5 bg-[#13B981]" aria-hidden="true" />
                   <h2 className="font-display text-2xl font-bold text-[#102A43]">
                     {t('home.triadHealingTitle')}
                   </h2>
@@ -207,9 +205,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   {t('home.triadHealingDesc')}
                 </p>
               </div>
-              <div className="md:pl-8 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-[#0756B8]" aria-hidden="true" />
+              <div className="md:pl-8 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-[2px] w-5 bg-[#0756B8]" aria-hidden="true" />
                   <h2 className="font-display text-2xl font-bold text-[#102A43]">
                     {t('home.triadDeliveranceTitle')}
                   </h2>
@@ -237,7 +235,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('events')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[44px]"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight size={15} />
@@ -296,7 +294,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('about')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F5B] hover:text-[#102A43] transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F5B] hover:text-[#102A43] transition-colors min-h-[44px]"
           >
             <span>{t('common.learnMore')}</span>
             <ArrowRight size={15} />
@@ -337,7 +335,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       {/* LEADERSHIP WELCOME MESSAGE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="sacred-surface rounded-3xl overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
             <div className="lg:col-span-5 bg-slate-100 p-3 sm:p-4 lg:p-6 flex items-center justify-center">
               <SmartImage
                 src={leadershipImage}
@@ -368,7 +366,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('about')}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[40px]"
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[44px]"
                 >
                   <span>{t('home.leadershipReadAbout')}</span>
                   <ArrowRight size={16} />
@@ -376,66 +374,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* FEATURED MINISTRY ACTIVITIES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#0756B8] mb-1.5">
-              {t('home.featuredMinistriesEyebrow')}
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#102A43]">
-              {t('home.featuredMinistriesTitle')}
-            </h2>
-            <p className="text-sm sm:text-base text-[#334E68] mt-2">
-              {t('home.featuredMinistriesSubtitle')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('ministries')}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-white text-sm font-semibold text-[#102A43] hover:border-[#087F5B] hover:text-[#087F5B] transition-colors shrink-0"
-          >
-            <span>{t('home.viewAllMinistries')}</span>
-            <ArrowRight size={15} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {featuredMinistries.map((m) => (
-            <div
-              key={m.id}
-              onClick={() => onNavigate('ministries')}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && onNavigate('ministries')}
-              className="group sacred-surface rounded-2xl overflow-hidden cursor-pointer hover:border-[#087F5B]/50 hover:shadow-md transition-all flex flex-col"
-            >
-              <div className="bg-slate-100 border-b border-slate-200 overflow-hidden">
-                <SmartImage
-                  src={m.imageUrl}
-                  fallbackSrc={getDefaultMinistryImage(m.slug)}
-                  alt={getLocalizedField(lang, m.namePt, m.nameEn)}
-                  imgClassName="max-h-[340px] group-hover:scale-[1.02] transition-transform duration-500"
-                />
-              </div>
-              <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-display text-xl font-bold text-[#102A43]">
-                    {getLocalizedField(lang, m.namePt, m.nameEn)}
-                  </h3>
-                  <p className="text-sm text-[#334E68] mt-1.5 line-clamp-3">
-                    {getLocalizedField(lang, m.descriptionPt, m.descriptionEn)}
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#087F5B] pt-2">
-                  {t('common.learnMore')} <ArrowRight size={13} />
-                </span>
-              </div>
-            </div>
-          ))}
         </div>
       </section>
 
@@ -455,7 +393,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate('services')}
-                className="text-sm font-semibold text-[#0756B8] hover:text-[#102A43] min-h-[40px]"
+                className="text-sm font-semibold text-[#0756B8] hover:text-[#102A43] min-h-[44px]"
               >
                 {t('common.viewAll')}
               </button>
@@ -507,7 +445,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => onNavigate('sermons')}
-                className="text-sm font-semibold text-[#087F5B] hover:text-[#102A43] min-h-[40px]"
+                className="text-sm font-semibold text-[#087F5B] hover:text-[#102A43] min-h-[44px]"
               >
                 {t('common.viewAll')}
               </button>
@@ -555,7 +493,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <button
             type="button"
             onClick={() => onNavigate('testimonies')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0756B8] hover:text-[#102A43] transition-colors min-h-[44px]"
           >
             <span>{t('common.viewAll')}</span>
             <ArrowRight size={15} />
@@ -619,6 +557,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       {/* PRAYER CTA BAND */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#087F5B] via-[#07688D] to-[#0756B8] text-white p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8 border border-[#D6A84F]/45 shadow-xl">
+          <div
+            className="pointer-events-none select-none absolute -right-8 top-1/2 -translate-y-1/2 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <MinistryLogo
+              logoImageUrl={siteContent.logoImageUrl}
+              variant="watermark"
+              tone="dark-bg"
+              className="w-56 h-56 sm:w-72 sm:h-72 opacity-[0.09]"
+            />
+          </div>
           <div className="space-y-3 max-w-2xl relative z-10">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#D6A84F]">
               {slogan}

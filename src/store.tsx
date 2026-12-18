@@ -69,7 +69,6 @@ import {
   MediaAssetSection,
   MediaAssetStatus,
   MemberProfile,
-  Ministry,
   PaymentMethod,
   PrayerRequest,
   PrayerRequestStatus,
@@ -82,7 +81,6 @@ import {
 import {
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_EVENTS,
-  DEFAULT_MINISTRIES,
   DEFAULT_SCHEDULES,
   DEFAULT_SERMONS,
   DEFAULT_SITE_CONTENT,
@@ -90,7 +88,6 @@ import {
 
 interface ChurchContextValue {
   siteContent: SiteContent;
-  ministries: Ministry[];
   schedules: ChurchSchedule[];
   announcements: Announcement[];
   sermons: Sermon[];
@@ -123,8 +120,6 @@ interface ChurchContextValue {
   refreshPublicData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
   saveSiteContent: (content: SiteContent) => Promise<void>;
-  saveMinistry: (ministry: Ministry) => Promise<void>;
-  deleteMinistry: (id: string) => Promise<void>;
   saveSchedule: (schedule: ChurchSchedule) => Promise<void>;
   deleteSchedule: (id: string) => Promise<void>;
   saveAnnouncement: (announcement: Announcement) => Promise<void>;
@@ -398,7 +393,6 @@ function sanitizePermissions(raw: unknown): AdminSectionPermission[] {
 
 export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
-  const [ministries, setMinistries] = useState<Ministry[]>(DEFAULT_MINISTRIES);
   const [schedules, setSchedules] = useState<ChurchSchedule[]>(DEFAULT_SCHEDULES);
   const [announcements, setAnnouncements] = useState<Announcement[]>(DEFAULT_ANNOUNCEMENTS);
   const [sermons, setSermons] = useState<Sermon[]>(DEFAULT_SERMONS);
@@ -458,13 +452,40 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const authCheckSeqRef = React.useRef(0);
+  const inFlightEvalRef = React.useRef<{
+    uid: string | null;
+    promise: Promise<boolean>;
+  } | null>(null);
 
-  const evaluateUserAdminState = useCallback(async (user: User | null, forceRefresh = false) => {
+  const evaluateUserAdminState = useCallback((user: User | null, forceRefresh = false): Promise<boolean> => {
+    const targetUid = user?.uid ?? null;
+    if (!forceRefresh && inFlightEvalRef.current && inFlightEvalRef.current.uid === targetUid) {
+      return inFlightEvalRef.current.promise;
+    }
+
     const seq = ++authCheckSeqRef.current;
 
-    if (!user) {
-      if (authCheckSeqRef.current === seq) {
-        setCurrentUser(null);
+    const promise = (async (): Promise<boolean> => {
+      if (!user) {
+        if (authCheckSeqRef.current === seq) {
+          setCurrentUser(null);
+          setIsListedAdmin(false);
+          setIsListedFinanceUser(false);
+          setAdminRole(null);
+          setAdminStatus('active');
+          setAdminPermissions([]);
+          setIsAccountDisabled(false);
+          setAuthReady(true);
+        }
+        return false;
+      }
+
+      const activeUser = (await ensureFreshAdminToken(forceRefresh)) || user;
+      if (authCheckSeqRef.current !== seq) return false;
+
+      setCurrentUser(activeUser);
+
+      if (!activeUser.emailVerified) {
         setIsListedAdmin(false);
         setIsListedFinanceUser(false);
         setAdminRole(null);
@@ -472,179 +493,174 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAdminPermissions([]);
         setIsAccountDisabled(false);
         setAuthReady(true);
+        return false;
       }
-      return false;
-    }
 
-    const activeUser = (await ensureFreshAdminToken(forceRefresh)) || user;
-    if (authCheckSeqRef.current !== seq) return false;
+      const isOwner =
+        activeUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
 
-    setCurrentUser(activeUser);
-
-    if (!activeUser.emailVerified) {
-      setIsListedAdmin(false);
-      setIsListedFinanceUser(false);
-      setAdminRole(null);
-      setAdminStatus('active');
-      setAdminPermissions([]);
-      setIsAccountDisabled(false);
-      setAuthReady(true);
-      return false;
-    }
-
-    const isOwner =
-      activeUser.email?.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
-
-    if (isOwner) {
-      setIsListedAdmin(true);
-      setIsListedFinanceUser(true);
-      setAdminRole('super_admin');
-      setAdminStatus('active');
-      setAdminPermissions([...ALL_ADMIN_SECTION_PERMISSIONS]);
-      setIsAccountDisabled(false);
-      setAuthReady(true);
-      try {
-        const ownerDocRef = doc(db, 'admins', activeUser.uid);
-        const ownerSnap = await runWithFreshAuthRetry(() => getDoc(ownerDocRef));
-        if (activeUser.email) {
-          const cleanEmail = activeUser.email.slice(0, 180);
-          const cleanDisplayName = activeUser.displayName?.trim()
-            ? activeUser.displayName.trim().slice(0, 160)
-            : undefined;
-          if (!ownerSnap.exists()) {
-            await runWithFreshAuthRetry(() =>
-              setDoc(
-                ownerDocRef,
-                stripUndefined({
-                  uid: activeUser.uid,
-                  email: cleanEmail,
-                  displayName: cleanDisplayName,
-                  role: 'super_admin',
-                  status: 'active',
-                  permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
-                  financeAccess: true,
-                  createdAt: serverTimestamp(),
-                  updatedAt: serverTimestamp(),
-                })
-              )
-            );
-          } else {
-            const ownerData = ownerSnap.data() as Partial<AdminUserRecord> & { createdAt?: unknown };
-            const hasValidCreatedAt = isFirestoreTimestampValue(ownerData.createdAt);
-            if (
-              ownerData.role !== 'super_admin' ||
-              ownerData.status !== 'active' ||
-              ownerData.financeAccess !== true ||
-              ownerData.email !== cleanEmail ||
-              !hasValidCreatedAt
-            ) {
+      if (isOwner) {
+        setIsListedAdmin(true);
+        setIsListedFinanceUser(true);
+        setAdminRole('super_admin');
+        setAdminStatus('active');
+        setAdminPermissions([...ALL_ADMIN_SECTION_PERMISSIONS]);
+        setIsAccountDisabled(false);
+        setAuthReady(true);
+        try {
+          const ownerDocRef = doc(db, 'admins', activeUser.uid);
+          const ownerSnap = await runWithFreshAuthRetry(() => getDoc(ownerDocRef));
+          if (activeUser.email) {
+            const cleanEmail = activeUser.email.slice(0, 180);
+            const cleanDisplayName = activeUser.displayName?.trim()
+              ? activeUser.displayName.trim().slice(0, 160)
+              : undefined;
+            if (!ownerSnap.exists()) {
               await runWithFreshAuthRetry(() =>
-                hasValidCreatedAt
-                  ? updateDoc(
-                      ownerDocRef,
-                      stripUndefined({
-                        email: cleanEmail,
-                        displayName: cleanDisplayName || ownerData.displayName,
-                        role: 'super_admin',
-                        status: 'active',
-                        permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
-                        financeAccess: true,
-                        updatedAt: serverTimestamp(),
-                      })
-                    )
-                  : setDoc(
-                      ownerDocRef,
-                      stripUndefined({
-                        uid: ownerData.uid || activeUser.uid,
-                        email: cleanEmail,
-                        displayName: cleanDisplayName || ownerData.displayName,
-                        role: 'super_admin',
-                        status: 'active',
-                        permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
-                        financeAccess: true,
-                        createdAt: serverTimestamp(),
-                        updatedAt: serverTimestamp(),
-                      })
-                    )
+                setDoc(
+                  ownerDocRef,
+                  stripUndefined({
+                    uid: activeUser.uid,
+                    email: cleanEmail,
+                    displayName: cleanDisplayName,
+                    role: 'super_admin',
+                    status: 'active',
+                    permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
+                    financeAccess: true,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  })
+                )
               );
+            } else {
+              const ownerData = ownerSnap.data() as Partial<AdminUserRecord> & { createdAt?: unknown };
+              const hasValidCreatedAt = isFirestoreTimestampValue(ownerData.createdAt);
+              if (
+                ownerData.role !== 'super_admin' ||
+                ownerData.status !== 'active' ||
+                ownerData.financeAccess !== true ||
+                ownerData.email !== cleanEmail ||
+                ownerData.uid !== activeUser.uid ||
+                !hasValidCreatedAt
+              ) {
+                await runWithFreshAuthRetry(() =>
+                  hasValidCreatedAt
+                    ? updateDoc(
+                        ownerDocRef,
+                        stripUndefined({
+                          email: cleanEmail,
+                          displayName: cleanDisplayName || ownerData.displayName,
+                          role: 'super_admin',
+                          status: 'active',
+                          permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
+                          financeAccess: true,
+                          updatedAt: serverTimestamp(),
+                        })
+                      )
+                    : setDoc(
+                        ownerDocRef,
+                        stripUndefined({
+                          uid: activeUser.uid,
+                          email: cleanEmail,
+                          displayName: cleanDisplayName || ownerData.displayName,
+                          role: 'super_admin',
+                          status: 'active',
+                          permissions: [...ALL_ADMIN_SECTION_PERMISSIONS],
+                          financeAccess: true,
+                          createdAt: serverTimestamp(),
+                          updatedAt: serverTimestamp(),
+                        })
+                      )
+                );
+              }
             }
           }
+        } catch {
+          // Bootstrap rule still grants access via verified token email
         }
-      } catch {
-        // Bootstrap rule still grants access via verified token email
+        return true;
       }
-      return true;
-    }
 
-    try {
-      const adminSnap = await runWithFreshAuthRetry(() =>
-        getDoc(doc(db, 'admins', activeUser.uid))
-      );
-      if (authCheckSeqRef.current !== seq) return false;
-      if (!adminSnap.exists()) {
-        setIsListedAdmin(false);
-        setIsListedFinanceUser(false);
-        setAdminRole(null);
-        setAdminStatus('active');
-        setAdminPermissions([]);
-        setIsAccountDisabled(false);
-        setAuthReady(true);
-        return false;
-      }
-      const record = adminSnap.data() as Partial<AdminUserRecord>;
-      const status: AdminStatus = record.status === 'inactive' ? 'inactive' : 'active';
-      const role: AdminRole =
-        record.role === 'super_admin' ||
-        record.role === 'treasurer' ||
-        record.role === 'editor'
-          ? record.role
-          : 'admin';
-      const permissions =
-        role === 'super_admin' || role === 'admin'
-          ? [...ALL_ADMIN_SECTION_PERMISSIONS]
-          : sanitizePermissions(record.permissions);
+      try {
+        const adminSnap = await runWithFreshAuthRetry(() =>
+          getDoc(doc(db, 'admins', activeUser.uid))
+        );
+        if (authCheckSeqRef.current !== seq) return false;
+        if (!adminSnap.exists()) {
+          setIsListedAdmin(false);
+          setIsListedFinanceUser(false);
+          setAdminRole(null);
+          setAdminStatus('active');
+          setAdminPermissions([]);
+          setIsAccountDisabled(false);
+          setAuthReady(true);
+          return false;
+        }
+        const record = adminSnap.data() as Partial<AdminUserRecord>;
+        const status: AdminStatus = record.status === 'inactive' ? 'inactive' : 'active';
+        const role: AdminRole =
+          record.role === 'super_admin' ||
+          record.role === 'treasurer' ||
+          record.role === 'editor'
+            ? record.role
+            : 'admin';
+        const permissions =
+          role === 'super_admin' || role === 'admin'
+            ? [...ALL_ADMIN_SECTION_PERMISSIONS]
+            : sanitizePermissions(record.permissions);
 
-      if (status === 'inactive') {
-        setIsListedAdmin(false);
-        setIsListedFinanceUser(false);
+        if (status === 'inactive') {
+          setIsListedAdmin(false);
+          setIsListedFinanceUser(false);
+          setAdminRole(role);
+          setAdminStatus('inactive');
+          setAdminPermissions([]);
+          setIsAccountDisabled(true);
+          setAuthReady(true);
+          return false;
+        }
+
+        const contentAdmin =
+          role === 'super_admin' ||
+          role === 'admin' ||
+          (role === 'editor' && permissions.some((p) => p !== 'finance'));
+        const financeAdmin =
+          role === 'super_admin' ||
+          role === 'treasurer' ||
+          Boolean(record.financeAccess) ||
+          (role === 'editor' && permissions.includes('finance'));
+
+        setIsListedAdmin(contentAdmin);
+        setIsListedFinanceUser(financeAdmin);
         setAdminRole(role);
-        setAdminStatus('inactive');
-        setAdminPermissions([]);
-        setIsAccountDisabled(true);
-        setAuthReady(true);
-        return false;
-      }
-
-      const contentAdmin =
-        role === 'super_admin' ||
-        role === 'admin' ||
-        (role === 'editor' && permissions.some((p) => p !== 'finance'));
-      const financeAdmin =
-        role === 'super_admin' ||
-        role === 'treasurer' ||
-        Boolean(record.financeAccess) ||
-        (role === 'editor' && permissions.includes('finance'));
-
-      setIsListedAdmin(contentAdmin);
-      setIsListedFinanceUser(financeAdmin);
-      setAdminRole(role);
-      setAdminStatus('active');
-      setAdminPermissions(permissions);
-      setIsAccountDisabled(false);
-      setAuthReady(true);
-      return contentAdmin || financeAdmin;
-    } catch {
-      if (authCheckSeqRef.current === seq) {
-        setIsListedAdmin(false);
-        setIsListedFinanceUser(false);
-        setAdminRole(null);
         setAdminStatus('active');
-        setAdminPermissions([]);
+        setAdminPermissions(permissions);
         setIsAccountDisabled(false);
         setAuthReady(true);
+        return contentAdmin || financeAdmin;
+      } catch {
+        if (authCheckSeqRef.current === seq) {
+          setIsListedAdmin(false);
+          setIsListedFinanceUser(false);
+          setAdminRole(null);
+          setAdminStatus('active');
+          setAdminPermissions([]);
+          setIsAccountDisabled(false);
+          setAuthReady(true);
+        }
+        return false;
       }
-      return false;
-    }
+    })();
+
+    const tracked = { uid: targetUid, promise };
+    inFlightEvalRef.current = tracked;
+    void promise.finally(() => {
+      if (inFlightEvalRef.current?.promise === promise) {
+        inFlightEvalRef.current = null;
+      }
+    });
+
+    return promise;
   }, []);
 
   useEffect(() => {
@@ -655,7 +671,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [evaluateUserAdminState]);
 
   const recheckAdminSession = useCallback(async () => {
-    setAuthReady(false);
     return evaluateUserAdminState(auth.currentUser, true);
   }, [evaluateUserAdminState]);
 
@@ -664,7 +679,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const [
         siteSnap,
-        minSnap,
         schedSnap,
         annSnap,
         sermonSnap,
@@ -673,9 +687,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bookSnap,
       ] = await Promise.all([
         getDoc(doc(db, 'site_content', 'main')).catch(() => null),
-        getDocs(query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25))).catch(
-          () => null
-        ),
         getDocs(
           query(collection(db, 'church_schedules'), where('isPublished', '==', true), limit(50))
         ).catch(() => null),
@@ -701,13 +712,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setHasFirestoreSeed(true);
         const data = siteSnap.data() as Record<string, unknown>;
         setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
-      }
-
-      if (minSnap && (!minSnap.empty || isSeeded)) {
-        const list = minSnap.docs
-          .map((d) => d.data() as Ministry)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setMinistries(list);
       }
 
       if (schedSnap && (!schedSnap.empty || isSeeded)) {
@@ -775,9 +779,20 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const refreshAdminData = useCallback(async () => {
     if (!authReady || (!isAdmin && !hasFinanceAccess)) return;
+    let firstErr: unknown = null;
+    let firstFailedPath: string | null = null;
+
+    const guardQuery = <T,>(promise: Promise<T>, path: string): Promise<T | null> =>
+      promise.catch((err) => {
+        if (!firstErr) {
+          firstErr = err;
+          firstFailedPath = path;
+        }
+        return null;
+      });
+
     try {
       const canContent = hasSectionAccess('content');
-      const canMin = hasSectionAccess('ministries');
       const canSched = hasSectionAccess('schedules');
       const canEvents = hasSectionAccess('events');
       const canSermons = hasSectionAccess('sermons');
@@ -786,9 +801,10 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const canLibrary = hasSectionAccess('library');
       const canMembers = hasSectionAccess('members');
 
+      await ensureFreshAdminToken(false);
+
       const [
         siteSnap,
-        minSnap,
         schedSnap,
         annSnap,
         sermonSnap,
@@ -798,33 +814,77 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bookSnap,
         adminsSnap,
         membersSnap,
-      ] = await runWithFreshAuthRetry(() =>
-        Promise.all([
-          getDoc(doc(db, 'site_content', 'main')).catch(() => null),
-          canMin ? getDocs(query(collection(db, 'ministries'), limit(50))) : Promise.resolve(null),
-          canSched
-            ? getDocs(query(collection(db, 'church_schedules'), limit(100)))
-            : Promise.resolve(null),
-          canEvents
-            ? getDocs(query(collection(db, 'announcements'), limit(100)))
-            : Promise.resolve(null),
-          canSermons ? getDocs(query(collection(db, 'sermons'), limit(100))) : Promise.resolve(null),
-          canEvents ? getDocs(query(collection(db, 'events'), limit(100))) : Promise.resolve(null),
-          canPrayers
-            ? getDocs(query(collection(db, 'prayer_requests'), limit(150)))
-            : Promise.resolve(null),
-          canTestimonies
-            ? getDocs(query(collection(db, 'testimonies'), limit(150)))
-            : Promise.resolve(null),
-          canLibrary ? getDocs(query(collection(db, 'books'), limit(150))) : Promise.resolve(null),
-          isSuperAdmin
-            ? getDocs(query(collection(db, 'admins'), limit(50)))
-            : Promise.resolve(null),
-          canMembers
-            ? getDocs(query(collection(db, 'members'), limit(250)))
-            : Promise.resolve(null),
-        ])
-      );
+      ] = await Promise.all([
+        getDoc(doc(db, 'site_content', 'main')).catch(() => null),
+        canSched
+          ? guardQuery(
+              runWithFreshAuthRetry(() =>
+                getDocs(query(collection(db, 'church_schedules'), limit(100)))
+              ),
+              'church_schedules'
+            )
+          : Promise.resolve(null),
+        canEvents
+          ? guardQuery(
+              runWithFreshAuthRetry(() =>
+                getDocs(query(collection(db, 'announcements'), limit(100)))
+              ),
+              'announcements'
+            )
+          : Promise.resolve(null),
+        canSermons
+          ? guardQuery(
+              runWithFreshAuthRetry(() => getDocs(query(collection(db, 'sermons'), limit(100)))),
+              'sermons'
+            )
+          : Promise.resolve(null),
+        canEvents
+          ? guardQuery(
+              runWithFreshAuthRetry(() => getDocs(query(collection(db, 'events'), limit(100)))),
+              'events'
+            )
+          : Promise.resolve(null),
+        canPrayers
+          ? guardQuery(
+              runWithFreshAuthRetry(() =>
+                getDocs(query(collection(db, 'prayer_requests'), limit(150)))
+              ),
+              'prayer_requests'
+            )
+          : Promise.resolve(null),
+        canTestimonies
+          ? guardQuery(
+              runWithFreshAuthRetry(() =>
+                getDocs(query(collection(db, 'testimonies'), limit(150)))
+              ),
+              'testimonies'
+            )
+          : Promise.resolve(null),
+        canLibrary
+          ? guardQuery(
+              runWithFreshAuthRetry(() => getDocs(query(collection(db, 'books'), limit(150)))),
+              'books'
+            )
+          : Promise.resolve(null),
+        isSuperAdmin
+          ? guardQuery(
+              runWithFreshAuthRetry(() => getDocs(query(collection(db, 'admins'), limit(50)))),
+              'admins'
+            )
+          : Promise.resolve(null),
+        canMembers
+          ? guardQuery(
+              runWithFreshAuthRetry(() => getDocs(query(collection(db, 'members'), limit(250)))),
+              'members'
+            )
+          : Promise.resolve(null),
+      ]);
+
+      if (firstErr) {
+        handleFirestoreError(firstErr, OperationType.LIST, firstFailedPath || 'admin_dashboard', {
+          rethrow: false,
+        });
+      }
 
       const isSeeded = Boolean(siteSnap && siteSnap.exists());
       if (isSeeded && siteSnap && canContent) {
@@ -833,13 +893,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setSiteContent(pickSiteContent(siteData, timestampToIso(siteData.updatedAt)));
       }
 
-      if (minSnap && (!minSnap.empty || isSeeded)) {
-        setMinistries(
-          minSnap.docs
-            .map((d) => d.data() as Ministry)
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-        );
-      }
       if (schedSnap && (!schedSnap.empty || isSeeded)) {
         setSchedules(
           schedSnap.docs
@@ -953,17 +1006,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => unsub();
   }, []);
 
-  // Real-time Firestore listeners for ministries, schedules, announcements, sermons, events, and books
+  // Real-time Firestore listeners for schedules, announcements, sermons, events, and books
   useEffect(() => {
-    const canMin = hasSectionAccess('ministries');
     const canSched = hasSectionAccess('schedules');
     const canEvents = hasSectionAccess('events');
     const canSermons = hasSectionAccess('sermons');
     const canLibrary = hasSectionAccess('library');
-
-    const minQuery = canMin
-      ? query(collection(db, 'ministries'), limit(50))
-      : query(collection(db, 'ministries'), where('isPublished', '==', true), limit(25));
 
     const schedQuery = canSched
       ? query(collection(db, 'church_schedules'), limit(100))
@@ -984,20 +1032,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const bookQuery = canLibrary
       ? query(collection(db, 'books'), limit(150))
       : query(collection(db, 'books'), where('isPublished', '==', true), limit(100));
-
-    const unsubMinistries = onSnapshot(
-      minQuery,
-      (snap) => {
-        if (!snap.empty || hasFirestoreSeed) {
-          setMinistries(
-            snap.docs
-              .map((d) => d.data() as Ministry)
-              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-          );
-        }
-      },
-      () => undefined
-    );
 
     const unsubSchedules = onSnapshot(
       schedQuery,
@@ -1078,7 +1112,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
 
     return () => {
-      unsubMinistries();
       unsubSchedules();
       unsubAnnouncements();
       unsubSermons();
@@ -1311,7 +1344,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const isMediaOp =
       hasSectionAccess('media') ||
       hasSectionAccess('content') ||
-      hasSectionAccess('ministries') ||
       hasSectionAccess('events') ||
       hasSectionAccess('library');
 
@@ -1613,78 +1645,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setHasFirestoreSeed(true);
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'site_content/main');
-    }
-  };
-
-  const saveMinistry = async (ministry: Ministry) => {
-    const id = ministry.id || makeId('ministry');
-    const prev = ministries.find((m) => m.id === id);
-    try {
-      const namePt = ministry.namePt.trim().slice(0, 160);
-      const descriptionPt = ministry.descriptionPt.trim().slice(0, 2000);
-      const activitiesPt = (ministry.activitiesPt || '').trim().slice(0, 1500);
-      const leaderPlaceholderPt = (ministry.leaderPlaceholderPt || '').trim().slice(0, 200);
-      const schedulePlaceholderPt = (ministry.schedulePlaceholderPt || '').trim().slice(0, 200);
-
-      const nameEn = resolveEnglishFromPortuguese(namePt, prev?.namePt, prev?.nameEn).slice(0, 160);
-      const descriptionEn = resolveEnglishFromPortuguese(
-        descriptionPt,
-        prev?.descriptionPt,
-        prev?.descriptionEn
-      ).slice(0, 2000);
-      const activitiesEn = resolveEnglishFromPortuguese(
-        activitiesPt,
-        prev?.activitiesPt,
-        prev?.activitiesEn
-      ).slice(0, 1500);
-      const leaderPlaceholderEn = resolveEnglishFromPortuguese(
-        leaderPlaceholderPt,
-        prev?.leaderPlaceholderPt,
-        prev?.leaderPlaceholderEn
-      ).slice(0, 200);
-      const schedulePlaceholderEn = resolveEnglishFromPortuguese(
-        schedulePlaceholderPt,
-        prev?.schedulePlaceholderPt,
-        prev?.schedulePlaceholderEn
-      ).slice(0, 200);
-
-      const payload = stripUndefined({
-        id,
-        slug: (ministry.slug.trim() || id).slice(0, 80),
-        order:
-          Number.isFinite(Number(ministry.order)) && Number(ministry.order) > 0
-            ? Number(ministry.order)
-            : 1,
-        namePt,
-        nameEn,
-        descriptionPt,
-        descriptionEn,
-        activitiesPt,
-        activitiesEn,
-        leaderPlaceholderPt,
-        leaderPlaceholderEn,
-        schedulePlaceholderPt,
-        schedulePlaceholderEn,
-        imageUrl: (ministry.imageUrl || '').trim().slice(0, 250000),
-        isPublished: Boolean(ministry.isPublished),
-        updatedAt: serverTimestamp(),
-      });
-      await runWithFreshAuthRetry(() => setDoc(doc(db, 'ministries', id), payload));
-      if (ministry.isPublished) {
-        await syncMediaAssetPublishedForUrl(ministry.imageUrl, true);
-      }
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `ministries/${id}`);
-    }
-  };
-
-  const deleteMinistry = async (id: string) => {
-    try {
-      await runWithFreshAuthRetry(() => deleteDoc(doc(db, 'ministries', id)));
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `ministries/${id}`);
     }
   };
 
@@ -2455,15 +2415,40 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         effectiveRole === 'treasurer' ||
         (effectiveRole === 'editor' && nextPermissions.includes('finance')) ||
         Boolean(updates.financeAccess);
-      await runWithFreshAuthRetry(() =>
-        updateDoc(doc(db, 'admins', uid), {
-          role: effectiveRole,
-          status: effectiveStatus,
-          permissions: nextPermissions,
-          financeAccess: grantedFinance,
-          updatedAt: serverTimestamp(),
-        })
-      );
+      const adminRef = doc(db, 'admins', uid);
+      await runWithFreshAuthRetry(async () => {
+        const existingSnap = await getDoc(adminRef).catch(() => null);
+        const existingCreatedAt = existingSnap?.exists()
+          ? existingSnap.data()?.createdAt
+          : undefined;
+        const hasValidCreatedAt = isFirestoreTimestampValue(existingCreatedAt);
+        if (existingSnap?.exists() && hasValidCreatedAt) {
+          await updateDoc(adminRef, {
+            role: effectiveRole,
+            status: effectiveStatus,
+            permissions: nextPermissions,
+            financeAccess: grantedFinance,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(
+            adminRef,
+            stripUndefined({
+              uid,
+              email: target.email.toLowerCase().slice(0, 180),
+              displayName: target.displayName?.trim()
+                ? target.displayName.trim().slice(0, 160)
+                : undefined,
+              role: effectiveRole,
+              status: effectiveStatus,
+              permissions: nextPermissions,
+              financeAccess: grantedFinance,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+        }
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `admins/${uid}`);
     }
@@ -2954,7 +2939,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       };
 
-      await seedMissingCollectionDocs('ministries', DEFAULT_MINISTRIES);
       await seedMissingCollectionDocs('church_schedules', DEFAULT_SCHEDULES);
       await seedMissingCollectionDocs('announcements', DEFAULT_ANNOUNCEMENTS);
       await seedMissingCollectionDocs('sermons', DEFAULT_SERMONS);
@@ -2970,7 +2954,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const value = useMemo<ChurchContextValue>(
     () => ({
       siteContent,
-      ministries,
       schedules,
       announcements,
       sermons,
@@ -3003,8 +2986,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       refreshPublicData,
       refreshAdminData,
       saveSiteContent,
-      saveMinistry,
-      deleteMinistry,
       saveSchedule,
       deleteSchedule,
       saveAnnouncement,
@@ -3044,7 +3025,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }),
     [
       siteContent,
-      ministries,
       schedules,
       announcements,
       sermons,

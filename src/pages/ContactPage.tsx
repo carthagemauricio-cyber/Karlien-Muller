@@ -74,7 +74,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                         href={whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#087F5B] hover:text-[#0756B8]"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 -ml-3 rounded-xl text-xs font-bold text-[#087F5B] hover:bg-[#E6F5F0] hover:text-[#0756B8] transition-colors"
                       >
                         <span>{t('contact.whatsappAction')}</span>
                         <ExternalLink size={12} />
@@ -101,7 +101,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                 {siteContent.contactPhone ? (
                   <a
                     href={`tel:${siteContent.contactPhone.replace(/[^0-9+]/g, '')}`}
-                    className="text-base font-semibold text-[#102A43] hover:text-[#0756B8] font-mono-tabular"
+                    className="inline-flex items-center min-h-[44px] text-base font-semibold text-[#102A43] hover:text-[#0756B8] font-mono-tabular"
                   >
                     {siteContent.contactPhone}
                   </a>

@@ -7,7 +7,6 @@
   "nav": {
     "home": "Início",
     "about": "Sobre Nós",
-    "ministries": "Ministérios",
     "services": "Cultos",
     "sermons": "Sermões",
     "prayer": "Pedidos de Oração",
@@ -54,10 +53,6 @@
     "ctaExplore": "Conheça o Ministério",
     "ctaPrayer": "Peça Oração",
     "ctaContact": "Contacte-nos",
-    "featuredMinistriesEyebrow": "Áreas de Actuação",
-    "featuredMinistriesTitle": "Ministérios em Destaque",
-    "featuredMinistriesSubtitle": "Serviço cristão dedicado à edificação espiritual, oração intercessória e cuidado pastoral.",
-    "viewAllMinistries": "Explorar os 7 Ministérios",
     "announcementsEyebrow": "Comunicados Oficiais",
     "announcementsTitle": "Últimos Anúncios da Congregação",
     "noAnnouncements": "Nenhum anúncio publicado neste momento. Os administradores podem publicar avisos no Painel Administrativo.",
@@ -87,14 +82,6 @@
     "valuesTitle": "Valores Cristãos Fundamentais",
     "objectivesTitle": "Objectivos Ministeriais",
     "leadershipTitle": "Liderança e Equipa Pastoral"
-  },
-  "ministries": {
-    "eyebrow": "Corpo de Cristo em Acção",
-    "title": "Nossos Ministérios",
-    "subtitle": "Sete frentes ministeriais que expressam o amor, o poder restaurador e o ensino bíblico da nossa congregação.",
-    "activitiesLabel": "Actividades Principais",
-    "leaderLabel": "Coordenação",
-    "scheduleLabel": "Encontros"
   },
   "services": {
     "eyebrow": "Adoração e Comunhão",
@@ -198,7 +185,7 @@
   "contact": {
     "eyebrow": "Fale Connosco",
     "title": "Contacto e Localização",
-    "subtitle": "Estamos disponíveis para acolher, orar e esclarecer qualquer informação sobre os cultos e ministérios.",
+    "subtitle": "Estamos disponíveis para acolher, orar e esclarecer qualquer informação sobre os cultos e actividades da igreja.",
     "whatsapp": "WhatsApp",
     "whatsappAction": "Conversar no WhatsApp",
     "phone": "Telefone",
@@ -232,7 +219,6 @@
     "initBtn": "Inicializar Dados Base no Firestore",
     "tabOverview": "Resumo",
     "tabContent": "Conteúdo e Imagens",
-    "tabMinistries": "7 Ministérios",
     "tabSchedules": "Horários e Cultos",
     "tabSermons": "Sermões",
     "tabEvents": "Eventos e Anúncios",
@@ -250,7 +236,7 @@
     "deletedSuccess": "Registo eliminado com sucesso.",
     "uploadImage": "Carregar Imagem",
     "imageUrlLabel": "URL da Imagem ou Ficheiro Carregado",
-    "bilingualHint": "Campos bilingues: preencha em Português (padrão) e em Inglês para alternância completa no site.",
+    "bilingualHint": "Escreva apenas em Português (Moçambique): o sistema guarda e traduz automaticamente para Inglês quando os visitantes alternam o idioma.",
     "approve": "Aprovar e Publicar",
     "reject": "Rejeitar",
     "markPrayed": "Marcar como Orado",
@@ -586,7 +572,6 @@
     "emptyTestimonies": "Ainda não submeteu testemunhos com esta conta.",
     "sermonsAvailable": "mensagens disponíveis",
     "booksAvailable": "livros em PDF disponíveis",
-    "ministriesDesc": "Conheça as 7 frentes ministeriais e formas de servir.",
     "transparencyDesc": "Consulte o resumo financeiro agregado da congregação.",
     "galleryHeading": "Galeria Publicada do Ministério",
     "galleryBadge": "Galeria do Ministério"

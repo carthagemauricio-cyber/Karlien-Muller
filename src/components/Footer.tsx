@@ -30,7 +30,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   const links: { id: PublicSection; label: string }[] = [
     { id: 'home', label: t('nav.home') },
     { id: 'about', label: t('nav.about') },
-    { id: 'ministries', label: t('nav.ministries') },
     { id: 'services', label: t('nav.services') },
     { id: 'sermons', label: t('nav.sermons') },
     { id: 'library', label: t('nav.library') },
@@ -58,6 +57,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         className="pointer-events-none absolute -bottom-32 left-0 w-96 h-96 rounded-full bg-[#087F5B]/15 blur-3xl"
         aria-hidden="true"
       />
+      <div
+        className="pointer-events-none select-none absolute -right-12 bottom-0 flex items-center justify-center overflow-hidden"
+        aria-hidden="true"
+      >
+        <MinistryLogo
+          logoImageUrl={siteContent.logoImageUrl}
+          variant="watermark"
+          tone="dark-bg"
+          className="w-64 h-64 sm:w-80 sm:h-80 opacity-[0.06]"
+        />
+      </div>
 
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
@@ -90,7 +100,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate(link.id)}
-                    className="min-h-[40px] flex items-center text-slate-200 hover:text-[#13B981] transition-colors text-left"
+                    className="min-h-[44px] flex items-center text-slate-200 hover:text-[#13B981] transition-colors text-left"
                   >
                     {link.label}
                   </button>

@@ -1,7 +1,6 @@
 export type PublicSection =
   | 'home'
   | 'about'
-  | 'ministries'
   | 'services'
   | 'sermons'
   | 'prayer'
@@ -55,24 +54,6 @@ export interface SiteContent {
   leadershipImageUrl: string;
   logoImageUrl: string;
   updatedAt?: string;
-}
-
-export interface Ministry {
-  id: string;
-  slug: string;
-  order: number;
-  namePt: string;
-  nameEn: string;
-  descriptionPt: string;
-  descriptionEn: string;
-  activitiesPt: string;
-  activitiesEn: string;
-  leaderPlaceholderPt: string;
-  leaderPlaceholderEn: string;
-  schedulePlaceholderPt: string;
-  schedulePlaceholderEn: string;
-  imageUrl?: string;
-  isPublished: boolean;
 }
 
 export type ScheduleCategory = 'weekly' | 'prayer' | 'special';
@@ -188,7 +169,6 @@ export type AdminStatus = 'active' | 'inactive';
 export type AdminSectionPermission =
   | 'content'
   | 'media'
-  | 'ministries'
   | 'schedules'
   | 'sermons'
   | 'library'
@@ -201,7 +181,6 @@ export type AdminSectionPermission =
 export const ALL_ADMIN_SECTION_PERMISSIONS: readonly AdminSectionPermission[] = [
   'content',
   'media',
-  'ministries',
   'schedules',
   'sermons',
   'library',

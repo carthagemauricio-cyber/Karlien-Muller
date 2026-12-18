@@ -100,7 +100,7 @@ export const TestimoniesPage: React.FC = () => {
                 return (
                   <article
                     key={item.id}
-                    className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-4 border-l-4 border-l-[#087F5B]"
+                    className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-4 border-t-2 border-t-[#087F5B]/70 hover:border-[#087F5B]/40 transition-colors"
                   >
                     <Quote size={24} className="text-[#D6A84F]" />
                     <h3 className="font-display text-2xl font-bold text-[#102A43]">

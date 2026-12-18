@@ -638,7 +638,7 @@ export const AdminFinanceManager: React.FC = () => {
           <button
             type="button"
             onClick={() => setFormState(null)}
-            className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
             aria-label={t('common.cancel')}
           >
             <X size={18} />
@@ -1497,7 +1497,7 @@ export const AdminFinanceManager: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterFrom')}
                 </label>
                 <input
@@ -1508,7 +1508,7 @@ export const AdminFinanceManager: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterTo')}
                 </label>
                 <input
@@ -1519,7 +1519,7 @@ export const AdminFinanceManager: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterMonth')}
                 </label>
                 <select
@@ -1536,7 +1536,7 @@ export const AdminFinanceManager: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterYear')}
                 </label>
                 <select
@@ -1553,7 +1553,7 @@ export const AdminFinanceManager: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterType')}
                 </label>
                 <select
@@ -1569,7 +1569,7 @@ export const AdminFinanceManager: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterCategory')}
                 </label>
                 <select
@@ -1588,7 +1588,7 @@ export const AdminFinanceManager: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                <label className="block text-[11px] font-semibold text-[#334E68] mb-1">
                   {t('finance.ledger.filterMethod')}
                 </label>
                 <select

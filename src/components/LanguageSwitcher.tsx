@@ -19,8 +19,17 @@ export const LanguageSwitcher: React.FC<{
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const changeLanguage = (lang: 'pt' | 'en') => {
@@ -34,8 +43,10 @@ export const LanguageSwitcher: React.FC<{
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
         aria-label={currentLang === 'pt' ? 'Idioma: Português (Moçambique)' : 'Language: English'}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-[#102A43] hover:border-[#0756B8]/50 hover:bg-slate-50 transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px]"
+        className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white text-[#102A43] hover:border-[#0756B8]/50 hover:bg-slate-50 transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px]"
       >
         <Globe size={15} className="text-[#087F5B] shrink-0" />
         <span>{currentLang === 'pt' ? '🇲🇿 PT' : '🇺🇸 EN'}</span>
@@ -51,7 +62,10 @@ export const LanguageSwitcher: React.FC<{
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-52 origin-top-right bg-white rounded-xl border border-slate-200 shadow-xl z-50 p-1.5">
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 w-52 origin-top-right bg-white rounded-xl border border-slate-200 shadow-xl z-50 p-1.5"
+        >
           <button
             type="button"
             onClick={() => changeLanguage('pt')}

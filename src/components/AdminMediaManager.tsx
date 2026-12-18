@@ -24,7 +24,6 @@ import {
   MediaAsset,
   MediaAssetSection,
   MediaAssetStatus,
-  Ministry,
 } from '../types';
 import { useChurchStore } from '../store';
 import { getStorageErrorCode, verifyImageLoadable } from '../lib/firebase';
@@ -71,7 +70,7 @@ interface SectionImageSlot {
 const SECTION_LABELS: Record<MediaAssetSection, string> = {
   gallery: 'Galeria do Ministério',
   event: 'Eventos e Cartazes',
-  ministry: 'Ministérios',
+  ministry: 'Actividades da Igreja',
   library: 'Capas da Biblioteca',
   institutional: 'Institucional / Logo / Liderança',
 };
@@ -96,18 +95,17 @@ export const AdminMediaManager: React.FC = () => {
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
   const {
     siteContent,
-    ministries,
     events,
     books,
     mediaAssets,
     saveSiteContent,
-    saveMinistry,
     saveEvent,
     saveBook,
     uploadMediaAsset,
     updateMediaAssetMeta,
     setMediaAssetStatus,
     deleteMediaAsset,
+    hasSectionAccess,
   } = useChurchStore();
 
   const [filter, setFilter] = useState<MediaFilter>('all');
@@ -147,102 +145,108 @@ export const AdminMediaManager: React.FC = () => {
   const [healthMap, setHealthMap] = useState<Record<string, HealthStatus>>({});
   const [scanningAll, setScanningAll] = useState(false);
 
+  const canManageInstitutionalSlots = hasSectionAccess('content');
+  const canManageEventSlots = hasSectionAccess('events');
+  const canManageLibrarySlots = hasSectionAccess('library');
+
   const sectionSlots = useMemo<SectionImageSlot[]>(() => {
-    const slots: SectionImageSlot[] = [
-      {
-        key: 'site_logo',
-        sectionLabel: 'Institucional',
-        recordTitle: 'Logo Oficial do Ministério',
-        url: siteContent.logoImageUrl || '',
-        isPublished: true,
-        sectionType: 'institutional',
-        onReplaceUrl: async (nextUrl) => {
-          await saveSiteContent({ ...siteContent, logoImageUrl: nextUrl });
-        },
-      },
-      {
-        key: 'site_hero',
-        sectionLabel: 'Institucional',
-        recordTitle: 'Imagem Principal (Hero)',
-        url: siteContent.heroImageUrl || '',
-        isPublished: true,
-        sectionType: 'institutional',
-        onReplaceUrl: async (nextUrl) => {
-          await saveSiteContent({ ...siteContent, heroImageUrl: nextUrl });
-        },
-        onClearUrl: async () => {
-          await saveSiteContent({ ...siteContent, heroImageUrl: '' });
-        },
-      },
-      {
-        key: 'site_leadership',
-        sectionLabel: 'Institucional',
-        recordTitle: 'Foto da Liderança Pastoral',
-        url: siteContent.leadershipImageUrl || '',
-        isPublished: true,
-        sectionType: 'institutional',
-        onReplaceUrl: async (nextUrl) => {
-          await saveSiteContent({ ...siteContent, leadershipImageUrl: nextUrl });
-        },
-        onClearUrl: async () => {
-          await saveSiteContent({ ...siteContent, leadershipImageUrl: '' });
-        },
-      },
-    ];
+    const slots: SectionImageSlot[] = [];
 
-    ministries.forEach((m: Ministry) => {
-      slots.push({
-        key: `min_${m.id}`,
-        sectionLabel: 'Ministério',
-        recordTitle: getLocalizedField(lang, m.namePt, m.nameEn),
-        url: m.imageUrl || '',
-        isPublished: m.isPublished,
-        sectionType: 'ministry',
-        onReplaceUrl: async (nextUrl) => {
-          await saveMinistry({ ...m, imageUrl: nextUrl });
+    if (canManageInstitutionalSlots) {
+      slots.push(
+        {
+          key: 'site_logo',
+          sectionLabel: 'Institucional',
+          recordTitle: 'Logo Oficial do Ministério',
+          url: siteContent.logoImageUrl || '',
+          isPublished: true,
+          sectionType: 'institutional',
+          onReplaceUrl: async (nextUrl) => {
+            await saveSiteContent({ ...siteContent, logoImageUrl: nextUrl });
+          },
         },
-        onClearUrl: async () => {
-          await saveMinistry({ ...m, imageUrl: '' });
+        {
+          key: 'site_hero',
+          sectionLabel: 'Institucional',
+          recordTitle: 'Imagem Principal (Hero)',
+          url: siteContent.heroImageUrl || '',
+          isPublished: true,
+          sectionType: 'institutional',
+          onReplaceUrl: async (nextUrl) => {
+            await saveSiteContent({ ...siteContent, heroImageUrl: nextUrl });
+          },
+          onClearUrl: async () => {
+            await saveSiteContent({ ...siteContent, heroImageUrl: '' });
+          },
         },
-      });
-    });
+        {
+          key: 'site_leadership',
+          sectionLabel: 'Institucional',
+          recordTitle: 'Foto da Liderança Pastoral',
+          url: siteContent.leadershipImageUrl || '',
+          isPublished: true,
+          sectionType: 'institutional',
+          onReplaceUrl: async (nextUrl) => {
+            await saveSiteContent({ ...siteContent, leadershipImageUrl: nextUrl });
+          },
+          onClearUrl: async () => {
+            await saveSiteContent({ ...siteContent, leadershipImageUrl: '' });
+          },
+        }
+      );
+    }
 
-    events.forEach((ev: ChurchEvent) => {
-      slots.push({
-        key: `ev_${ev.id}`,
-        sectionLabel: 'Evento',
-        recordTitle: getLocalizedField(lang, ev.titlePt, ev.titleEn),
-        url: ev.imageUrl || '',
-        isPublished: ev.isPublished,
-        sectionType: 'event',
-        onReplaceUrl: async (nextUrl) => {
-          await saveEvent({ ...ev, imageUrl: nextUrl });
-        },
-        onClearUrl: async () => {
-          await saveEvent({ ...ev, imageUrl: '' });
-        },
+    if (canManageEventSlots) {
+      events.forEach((ev: ChurchEvent) => {
+        slots.push({
+          key: `ev_${ev.id}`,
+          sectionLabel: 'Evento',
+          recordTitle: getLocalizedField(lang, ev.titlePt, ev.titleEn),
+          url: ev.imageUrl || '',
+          isPublished: ev.isPublished,
+          sectionType: 'event',
+          onReplaceUrl: async (nextUrl) => {
+            await saveEvent({ ...ev, imageUrl: nextUrl });
+          },
+          onClearUrl: async () => {
+            await saveEvent({ ...ev, imageUrl: '' });
+          },
+        });
       });
-    });
+    }
 
-    books.forEach((b: DigitalBook) => {
-      slots.push({
-        key: `book_${b.id}`,
-        sectionLabel: 'Capa de Livro',
-        recordTitle: getLocalizedField(lang, b.titlePt, b.titleEn),
-        url: b.coverImageUrl || '',
-        isPublished: b.isPublished,
-        sectionType: 'library',
-        onReplaceUrl: async (nextUrl) => {
-          await saveBook({ ...b, coverImageUrl: nextUrl });
-        },
-        onClearUrl: async () => {
-          await saveBook({ ...b, coverImageUrl: '', coverStoragePath: '' });
-        },
+    if (canManageLibrarySlots) {
+      books.forEach((b: DigitalBook) => {
+        slots.push({
+          key: `book_${b.id}`,
+          sectionLabel: 'Capa de Livro',
+          recordTitle: getLocalizedField(lang, b.titlePt, b.titleEn),
+          url: b.coverImageUrl || '',
+          isPublished: b.isPublished,
+          sectionType: 'library',
+          onReplaceUrl: async (nextUrl) => {
+            await saveBook({ ...b, coverImageUrl: nextUrl });
+          },
+          onClearUrl: async () => {
+            await saveBook({ ...b, coverImageUrl: '', coverStoragePath: '' });
+          },
+        });
       });
-    });
+    }
 
     return slots;
-  }, [siteContent, ministries, events, books, lang]);
+  }, [
+    canManageInstitutionalSlots,
+    canManageEventSlots,
+    canManageLibrarySlots,
+    siteContent,
+    events,
+    books,
+    lang,
+    saveSiteContent,
+    saveEvent,
+    saveBook,
+  ]);
 
   const clearPendingUpload = () => {
     if (pendingPreviewUrl) {
@@ -594,7 +598,7 @@ export const AdminMediaManager: React.FC = () => {
                 clearPendingUpload();
                 setShowUploader(false);
               }}
-              className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
               aria-label={t('common.cancel')}
             >
               <X size={18} />
@@ -626,7 +630,7 @@ export const AdminMediaManager: React.FC = () => {
                     className="w-full h-auto max-h-80 object-contain block mx-auto"
                   />
                   <div className="p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="text-espresso-700 font-mono-tabular">
+                    <div className="text-[#243B53] font-mono-tabular">
                       {pendingDims && (
                         <span>
                           {pendingDims.width} × {pendingDims.height} px ·{' '}
@@ -634,7 +638,7 @@ export const AdminMediaManager: React.FC = () => {
                         </span>
                       )}
                       {pendingFile && (
-                        <span className="text-espresso-500">
+                        <span className="text-[#486581]">
                           {' '}
                           · {formatBytes(pendingFile.size)}
                         </span>
@@ -696,7 +700,6 @@ export const AdminMediaManager: React.FC = () => {
                 >
                   <option value="gallery">{SECTION_LABELS.gallery} (Exibida em Eventos & Notícias)</option>
                   <option value="event">{SECTION_LABELS.event}</option>
-                  <option value="ministry">{SECTION_LABELS.ministry}</option>
                   <option value="library">{SECTION_LABELS.library}</option>
                   <option value="institutional">{SECTION_LABELS.institutional}</option>
                 </select>
@@ -869,7 +872,6 @@ export const AdminMediaManager: React.FC = () => {
               >
                 <option value="gallery">{SECTION_LABELS.gallery}</option>
                 <option value="event">{SECTION_LABELS.event}</option>
-                <option value="ministry">{SECTION_LABELS.ministry}</option>
                 <option value="library">{SECTION_LABELS.library}</option>
                 <option value="institutional">{SECTION_LABELS.institutional}</option>
               </select>
@@ -1199,7 +1201,7 @@ export const AdminMediaManager: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="px-2 py-1 rounded-lg bg-white text-espresso-800 font-semibold"
+                                className="px-2 py-1 rounded-lg bg-white text-[#102A43] font-semibold"
                               >
                                 Não
                               </button>
@@ -1245,14 +1247,15 @@ export const AdminMediaManager: React.FC = () => {
       )}
 
       {/* Section-Linked Images Across Entire Website */}
-      {(filter === 'all' || filter === 'sections' || filter === 'broken' || filter === 'published') && (
+      {sectionSlots.length > 0 &&
+        (filter === 'all' || filter === 'sections' || filter === 'broken' || filter === 'published') && (
         <section className="space-y-4 pt-4 border-t border-slate-200">
           <div>
             <h3 className="font-display text-2xl font-bold text-[#102A43]">
               Imagens Vinculadas às Secções do Site ({filteredSlots.length})
             </h3>
             <p className="text-xs text-[#486581] mt-0.5">
-              Substitua ou verifique directamente qualquer imagem do Logo, Hero, Liderança, 7 Ministérios, Eventos ou Capas da Biblioteca.
+              Substitua ou verifique directamente qualquer imagem do Logo, Hero, Liderança, Eventos ou Capas da Biblioteca.
             </p>
           </div>
 

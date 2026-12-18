@@ -3,7 +3,6 @@ import enTranslations from '../i18n/en.json';
 import {
   DEFAULT_ANNOUNCEMENTS,
   DEFAULT_EVENTS,
-  DEFAULT_MINISTRIES,
   DEFAULT_SCHEDULES,
   DEFAULT_SERMONS,
   DEFAULT_SITE_CONTENT,
@@ -62,14 +61,6 @@ registerPair(DEFAULT_SITE_CONTENT.aboutValuesPt, DEFAULT_SITE_CONTENT.aboutValue
 registerPair(DEFAULT_SITE_CONTENT.aboutObjectivesPt, DEFAULT_SITE_CONTENT.aboutObjectivesEn);
 registerPair(DEFAULT_SITE_CONTENT.leadershipTeamPt, DEFAULT_SITE_CONTENT.leadershipTeamEn);
 
-for (const m of DEFAULT_MINISTRIES) {
-  registerPair(m.namePt, m.nameEn);
-  registerPair(m.descriptionPt, m.descriptionEn);
-  registerPair(m.activitiesPt, m.activitiesEn);
-  registerPair(m.leaderPlaceholderPt, m.leaderPlaceholderEn);
-  registerPair(m.schedulePlaceholderPt, m.schedulePlaceholderEn);
-}
-
 for (const s of DEFAULT_SCHEDULES) {
   registerPair(s.titlePt, s.titleEn);
   registerPair(s.dayPt, s.dayEn);
@@ -122,7 +113,14 @@ const EXTRA_CHURCH_PAIRS: [string, string][] = [
   ['Culto de Ensino', 'Bible Teaching Service'],
   ['Culto da Família', 'Family Service'],
   ['Culto de Jovens', 'Youth Service'],
+  ['Culto de Cura', 'Healing Service'],
+  ['Culto de Libertação', 'Deliverance Service'],
+  ['Culto de Acção de Graças', 'Thanksgiving Service'],
   ['Vigília de Oração', 'Prayer Vigil'],
+  ['Campanha de Oração', 'Prayer Campaign'],
+  ['Jejum e Oração', 'Fasting and Prayer'],
+  ['Batismo nas Águas', 'Water Baptism'],
+  ['Conferência Anual', 'Annual Conference'],
   ['Escola Bíblica Dominical', 'Sunday Bible School'],
   ['Santa Ceia', 'Holy Communion'],
   ['Estudo Bíblico', 'Bible Study'],
@@ -130,6 +128,10 @@ const EXTRA_CHURCH_PAIRS: [string, string][] = [
   ['Matola, Moçambique', 'Matola, Mozambique'],
   ['Beira, Moçambique', 'Beira, Mozambique'],
   ['Nampula, Moçambique', 'Nampula, Mozambique'],
+  ['Quelimane, Moçambique', 'Quelimane, Mozambique'],
+  ['Tete, Moçambique', 'Tete, Mozambique'],
+  ['Xai-Xai, Moçambique', 'Xai-Xai, Mozambique'],
+  ['Inhambane, Moçambique', 'Inhambane, Mozambique'],
 ];
 
 for (const [pt, en] of EXTRA_CHURCH_PAIRS) {

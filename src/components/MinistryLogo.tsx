@@ -6,6 +6,7 @@ interface MinistryLogoProps {
   logoImageUrl?: string;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'medallion' | 'full-seal' | 'watermark';
+  tone?: 'dark-bg' | 'light-bg';
   className?: string;
 }
 
@@ -13,6 +14,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   logoImageUrl,
   size = 'md',
   variant = 'medallion',
+  tone = 'dark-bg',
   className = '',
 }) => {
   const rawSrc = resolveMediaUrl(logoImageUrl, OFFICIAL_LOGO_PATH);
@@ -39,19 +41,33 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   const isOfficialSeal = rawSrc === OFFICIAL_LOGO_PATH;
 
   if (variant === 'watermark') {
+    const radialMask =
+      tone === 'light-bg'
+        ? 'radial-gradient(circle, rgba(0,0,0,0.92) 48%, rgba(0,0,0,0.35) 72%, transparent 94%)'
+        : 'radial-gradient(circle, rgba(0,0,0,0.95) 45%, rgba(0,0,0,0.4) 70%, transparent 92%)';
+
     if (!imgFailed) {
       return (
         <img
           src={resolvedSrc}
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
-          className={`pointer-events-none select-none object-contain ${className}`}
+          style={{
+            WebkitMaskImage: radialMask,
+            maskImage: radialMask,
+          }}
+          className={`pointer-events-none select-none rounded-full object-cover ${
+            tone === 'light-bg' ? 'mix-blend-multiply grayscale-[20%]' : ''
+          } ${className}`}
         />
       );
     }
 
+    const strokeColor = tone === 'light-bg' ? '#087F5B' : '#FFFFFF';
     return (
       <svg
         viewBox="0 0 100 100"
@@ -60,11 +76,11 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
         aria-hidden="true"
         className={`pointer-events-none select-none ${className}`}
       >
-        <circle cx="50" cy="50" r="46" stroke="#FFFFFF" strokeWidth="2.5" />
+        <circle cx="50" cy="50" r="46" stroke={strokeColor} strokeWidth="2.5" />
         <circle cx="50" cy="50" r="36" stroke="#D6A84F" strokeWidth="1.75" strokeDasharray="160 32" strokeDashoffset="20" />
         <path
           d="M44 76C47 68 47 60 45 52C40 46 34 39 36 29C40 35 43 38 46 39C45 30 48 20 52 15C53 23 56 29 58 34C61 29 64 26 67 24C67 35 61 44 55 52C53 60 53 68 56 76H44Z"
-          fill="#FFFFFF"
+          fill={strokeColor}
         />
       </svg>
     );

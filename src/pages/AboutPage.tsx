@@ -60,7 +60,18 @@ export const AboutPage: React.FC = () => {
 
       <section className="sacred-surface rounded-3xl p-7 sm:p-10 space-y-4 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
-        <div className="flex items-center gap-3 text-[#087F5B]">
+        <div
+          className="pointer-events-none select-none absolute -right-8 -bottom-8 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <MinistryLogo
+            logoImageUrl={siteContent.logoImageUrl}
+            variant="watermark"
+            tone="light-bg"
+            className="w-56 h-56 sm:w-72 sm:h-72 opacity-[0.045]"
+          />
+        </div>
+        <div className="relative z-10 flex items-center gap-3 text-[#087F5B]">
           <div className="w-10 h-10 rounded-xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center shrink-0">
             <Landmark size={20} />
           </div>
@@ -68,7 +79,7 @@ export const AboutPage: React.FC = () => {
             {t('about.historyTitle')}
           </h2>
         </div>
-        <p className="text-base text-[#334E68] leading-relaxed whitespace-pre-line max-w-3xl">
+        <p className="relative z-10 text-base text-[#334E68] leading-relaxed whitespace-pre-line max-w-3xl">
           {history}
         </p>
       </section>
@@ -130,7 +141,7 @@ export const AboutPage: React.FC = () => {
       </section>
 
       <section className="sacred-surface rounded-3xl overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
           <div className="lg:col-span-5 bg-slate-50 p-3 sm:p-4 lg:p-6 flex items-center justify-center border-b lg:border-b-0 lg:border-r border-slate-200">
             <SmartImage
               src={leadershipImage}

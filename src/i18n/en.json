@@ -7,7 +7,6 @@
   "nav": {
     "home": "Home",
     "about": "About Us",
-    "ministries": "Ministries",
     "services": "Services",
     "sermons": "Sermons",
     "prayer": "Prayer Requests",
@@ -54,10 +53,6 @@
     "ctaExplore": "Discover the Ministry",
     "ctaPrayer": "Request Prayer",
     "ctaContact": "Contact Us",
-    "featuredMinistriesEyebrow": "Areas of Service",
-    "featuredMinistriesTitle": "Featured Ministries",
-    "featuredMinistriesSubtitle": "Christian service devoted to spiritual growth, intercessory prayer, and pastoral care.",
-    "viewAllMinistries": "Explore All 7 Ministries",
     "announcementsEyebrow": "Official Notices",
     "announcementsTitle": "Latest Church Announcements",
     "noAnnouncements": "No announcements published at this time. Administrators can publish notices in the Admin Dashboard.",
@@ -87,14 +82,6 @@
     "valuesTitle": "Core Christian Values",
     "objectivesTitle": "Ministry Objectives",
     "leadershipTitle": "Leadership & Pastoral Team"
-  },
-  "ministries": {
-    "eyebrow": "Body of Christ in Action",
-    "title": "Our Ministries",
-    "subtitle": "Seven core ministries expressing the compassion, restoring power, and biblical teaching of our congregation.",
-    "activitiesLabel": "Key Activities",
-    "leaderLabel": "Coordination",
-    "scheduleLabel": "Gatherings"
   },
   "services": {
     "eyebrow": "Worship & Fellowship",
@@ -198,7 +185,7 @@
   "contact": {
     "eyebrow": "Get in Touch",
     "title": "Contact & Location",
-    "subtitle": "We are here to welcome you, pray with you, and answer any questions about our services and ministries.",
+    "subtitle": "We are here to welcome you, pray with you, and answer any questions about our services and church activities.",
     "whatsapp": "WhatsApp",
     "whatsappAction": "Chat on WhatsApp",
     "phone": "Phone",
@@ -232,7 +219,6 @@
     "initBtn": "Initialize Base Templates in Firestore",
     "tabOverview": "Overview",
     "tabContent": "Content & Images",
-    "tabMinistries": "7 Ministries",
     "tabSchedules": "Services & Times",
     "tabSermons": "Sermons",
     "tabEvents": "Events & Notices",
@@ -250,7 +236,7 @@
     "deletedSuccess": "Record deleted successfully.",
     "uploadImage": "Upload Image",
     "imageUrlLabel": "Image URL or Uploaded File",
-    "bilingualHint": "Bilingual fields: fill in Portuguese (default) and English for seamless language switching across the website.",
+    "bilingualHint": "Write in Portuguese only: the platform automatically saves and translates content into English when visitors switch languages.",
     "approve": "Approve & Publish",
     "reject": "Reject",
     "markPrayed": "Mark as Prayed",
@@ -586,7 +572,6 @@
     "emptyTestimonies": "You have not submitted any testimonies with this account yet.",
     "sermonsAvailable": "messages available",
     "booksAvailable": "PDF books available",
-    "ministriesDesc": "Discover all 7 ministries and opportunities to serve.",
     "transparencyDesc": "View the congregation's aggregated financial summary.",
     "galleryHeading": "Published Ministry Gallery",
     "galleryBadge": "Ministry Gallery"

@@ -236,7 +236,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                     // Clipboard unavailable
                   }
                 }}
-                className="shrink-0 inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-lg bg-white border border-slate-300 text-xs font-semibold text-[#102A43]"
+                className="shrink-0 inline-flex items-center gap-1 px-3 min-h-[44px] rounded-lg bg-white border border-slate-300 text-xs font-semibold text-[#102A43]"
               >
                 <Copy size={13} />
                 <span>{t('adminLogin.copyUid')}</span>
@@ -329,9 +329,20 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     <div className="max-w-lg mx-auto px-4 py-10 sm:py-16">
       <div className="sacred-surface rounded-3xl p-6 sm:p-9 space-y-6 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+        <div
+          className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <MinistryLogo
+            logoImageUrl={siteContent.logoImageUrl}
+            variant="watermark"
+            tone="light-bg"
+            className="w-52 h-52 opacity-[0.045]"
+          />
+        </div>
 
         {/* Header with Official Crest */}
-        <div className="text-center space-y-3 pt-1">
+        <div className="relative z-10 text-center space-y-3 pt-1">
           <div className="flex justify-center">
             <MinistryLogo
               logoImageUrl={siteContent.logoImageUrl}
@@ -492,7 +503,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                         ? t('adminLogin.hidePassword')
                         : t('adminLogin.showPassword')
                     }
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -545,11 +556,11 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
           </div>
         )}
 
-        <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3 text-xs text-[#486581]">
+        <div className="relative z-10 pt-3 border-t border-slate-200 flex items-center justify-between gap-3 text-xs text-[#486581]">
           <button
             type="button"
             onClick={() => navigateTo('home')}
-            className="inline-flex items-center gap-1.5 min-h-[40px] font-semibold hover:text-[#102A43]"
+            className="inline-flex items-center gap-1.5 min-h-[44px] font-semibold hover:text-[#102A43]"
           >
             <ArrowLeft size={14} />
             <span>{t('common.backHome')}</span>
@@ -557,7 +568,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
           <button
             type="button"
             onClick={() => navigateTo('member')}
-            className="min-h-[40px] font-bold text-[#0756B8] hover:text-[#087F5B]"
+            className="min-h-[44px] font-bold text-[#0756B8] hover:text-[#087F5B]"
           >
             {t('nav.member')}
           </button>

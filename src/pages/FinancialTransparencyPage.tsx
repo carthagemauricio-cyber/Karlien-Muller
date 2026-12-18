@@ -10,12 +10,13 @@ import {
   mapMonthlySeriesForCharts,
   mapYearlySeriesForCharts,
 } from '../components/FinanceCharts';
+import { MinistryLogo } from '../components/MinistryLogo';
 import { cn } from '../lib/utils';
 
 export const FinancialTransparencyPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
-  const { publicFinanceSummary, hasFinanceAccess } = useChurchStore();
+  const { publicFinanceSummary, hasFinanceAccess, siteContent } = useChurchStore();
 
   const isVisible = Boolean(publicFinanceSummary && publicFinanceSummary.isPublished);
 
@@ -90,11 +91,22 @@ export const FinancialTransparencyPage: React.FC = () => {
           <div className="space-y-8">
             {/* Pastoral Note if provided */}
             {stewardshipNote.trim().length > 0 && (
-              <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-2 border-l-4 border-l-[#D6A84F]">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#93691C]">
+              <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-2 border-t-4 border-t-[#D6A84F] relative overflow-hidden">
+                <div
+                  className="pointer-events-none select-none absolute -right-6 -bottom-6 flex items-center justify-center"
+                  aria-hidden="true"
+                >
+                  <MinistryLogo
+                    logoImageUrl={siteContent.logoImageUrl}
+                    variant="watermark"
+                    tone="light-bg"
+                    className="w-40 h-40 opacity-[0.04]"
+                  />
+                </div>
+                <p className="relative z-10 text-xs font-bold uppercase tracking-[0.18em] text-[#93691C]">
                   {t('brand.shortName')}
                 </p>
-                <p className="text-sm sm:text-base text-[#102A43] leading-relaxed whitespace-pre-line">
+                <p className="relative z-10 text-sm sm:text-base text-[#102A43] leading-relaxed whitespace-pre-line max-w-3xl">
                   {stewardshipNote}
                 </p>
               </div>

@@ -8,7 +8,6 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
 import { AboutPage } from './pages/AboutPage';
-import { MinistriesPage } from './pages/MinistriesPage';
 import { ServicesSchedulePage } from './pages/ServicesSchedulePage';
 import { SermonsPage } from './pages/SermonsPage';
 import { PrayerRequestPage } from './pages/PrayerRequestPage';
@@ -24,7 +23,6 @@ import { AdminLoginPage } from './pages/AdminLoginPage';
 const VALID_SECTIONS: PublicSection[] = [
   'home',
   'about',
-  'ministries',
   'services',
   'sermons',
   'library',
@@ -77,7 +75,6 @@ const AppShell: React.FC = () => {
     const sectionTitleMap: Record<PublicSection, string> = {
       home: t('brand.name'),
       about: `${t('nav.about')} | ${t('brand.shortName')}`,
-      ministries: `${t('nav.ministries')} | ${t('brand.shortName')}`,
       services: `${t('nav.services')} | ${t('brand.shortName')}`,
       sermons: `${t('nav.sermons')} | ${t('brand.shortName')}`,
       library: `${t('nav.library')} | ${t('brand.shortName')}`,
@@ -98,7 +95,10 @@ const AppShell: React.FC = () => {
     if (window.location.hash !== `#${section}`) {
       window.history.pushState(null, '', `#${section}`);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   };
 
   return (
@@ -122,29 +122,30 @@ const AppShell: React.FC = () => {
 
       <Navbar activeSection={activeSection} onNavigate={handleNavigate} />
 
-      <main className="flex-1">
-        {activeSection === 'home' && <HomePage onNavigate={handleNavigate} />}
-        {activeSection === 'about' && <AboutPage />}
-        {activeSection === 'ministries' && <MinistriesPage />}
-        {activeSection === 'services' && (
-          <ServicesSchedulePage onNavigate={handleNavigate} />
-        )}
-        {activeSection === 'sermons' && <SermonsPage />}
-        {activeSection === 'library' && <LibraryPage />}
-        {activeSection === 'transparency' && <FinancialTransparencyPage />}
-        {activeSection === 'prayer' && (
-          <PrayerRequestPage onNavigate={handleNavigate} />
-        )}
-        {activeSection === 'testimonies' && <TestimoniesPage />}
-        {activeSection === 'events' && <EventsPage />}
-        {activeSection === 'contact' && (
-          <ContactPage quotaExceeded={gmpQuotaExceeded} />
-        )}
-        {activeSection === 'member' && (
-          <MemberDashboardPage onNavigate={handleNavigate} />
-        )}
-        {activeSection === 'admin' && <AdminDashboard onNavigate={handleNavigate} />}
-        {activeSection === 'admin-login' && <AdminLoginPage onNavigate={handleNavigate} />}
+      <main className="flex-1 min-w-0">
+        <div key={activeSection} className="page-enter">
+          {activeSection === 'home' && <HomePage onNavigate={handleNavigate} />}
+          {activeSection === 'about' && <AboutPage />}
+          {activeSection === 'services' && (
+            <ServicesSchedulePage onNavigate={handleNavigate} />
+          )}
+          {activeSection === 'sermons' && <SermonsPage />}
+          {activeSection === 'library' && <LibraryPage />}
+          {activeSection === 'transparency' && <FinancialTransparencyPage />}
+          {activeSection === 'prayer' && (
+            <PrayerRequestPage onNavigate={handleNavigate} />
+          )}
+          {activeSection === 'testimonies' && <TestimoniesPage />}
+          {activeSection === 'events' && <EventsPage />}
+          {activeSection === 'contact' && (
+            <ContactPage quotaExceeded={gmpQuotaExceeded} />
+          )}
+          {activeSection === 'member' && (
+            <MemberDashboardPage onNavigate={handleNavigate} />
+          )}
+          {activeSection === 'admin' && <AdminDashboard onNavigate={handleNavigate} />}
+          {activeSection === 'admin-login' && <AdminLoginPage onNavigate={handleNavigate} />}
+        </div>
       </main>
 
       <Footer onNavigate={handleNavigate} />
@@ -158,13 +159,22 @@ export function App() {
       <ChurchProvider>
         <Toaster
           position="top-center"
+          containerStyle={{
+            top: 14,
+            left: 12,
+            right: 12,
+          }}
           toastOptions={{
+            duration: 3600,
             style: {
               background: '#102A43',
               color: '#FFFFFF',
-              borderRadius: '12px',
+              borderRadius: '14px',
               border: '1px solid rgba(214, 168, 79, 0.45)',
+              boxShadow: '0 14px 32px -10px rgba(10, 29, 48, 0.35)',
               fontSize: '14px',
+              maxWidth: 'calc(100vw - 24px)',
+              padding: '12px 16px',
             },
           }}
         />

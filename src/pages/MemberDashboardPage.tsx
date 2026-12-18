@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   Sparkles,
   UserCheck,
-  Users,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useChurchStore } from '../store';
@@ -24,6 +23,7 @@ import { signInAdminWithGoogle, signOutAdmin } from '../lib/firebase';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { MediaAsset, PublicSection } from '../types';
 import { SmartImage } from '../components/SmartImage';
+import { MinistryLogo } from '../components/MinistryLogo';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { cn } from '../lib/utils';
 
@@ -42,6 +42,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
     currentUser,
     isAdmin,
     hasFinanceAccess,
+    siteContent,
     myPrayerRequests,
     myTestimonies,
     announcements,
@@ -159,10 +160,21 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
         <div className="sacred-surface rounded-3xl p-6 sm:p-10 max-w-2xl mx-auto text-center space-y-6 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
-          <div className="w-16 h-16 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
+          <div
+            className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <MinistryLogo
+              logoImageUrl={siteContent.logoImageUrl}
+              variant="watermark"
+              tone="light-bg"
+              className="w-52 h-52 opacity-[0.045]"
+            />
+          </div>
+          <div className="relative z-10 w-16 h-16 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
             <UserCheck size={30} />
           </div>
-          <div className="space-y-2.5">
+          <div className="relative z-10 space-y-2.5">
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
               {t('member.eyebrow')}
             </p>
@@ -176,7 +188,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           <button
             type="button"
             onClick={() => void signInAdminWithGoogle()}
-            className="w-full sm:w-auto px-8 min-h-[48px] py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm"
+            className="relative z-10 w-full sm:w-auto px-8 min-h-[48px] py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm"
           >
             {t('member.signInBtn')}
           </button>
@@ -314,8 +326,19 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       {/* Member Profile Header */}
       <header className="sacred-surface rounded-3xl p-5 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+        <div
+          className="pointer-events-none select-none absolute -right-8 -bottom-10 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <MinistryLogo
+            logoImageUrl={siteContent.logoImageUrl}
+            variant="watermark"
+            tone="light-bg"
+            className="w-48 h-48 opacity-[0.04]"
+          />
+        </div>
 
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="relative z-10 flex items-center gap-4 min-w-0">
           {currentUser.photoURL ? (
             <img
               src={currentUser.photoURL}
@@ -462,7 +485,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 <button
                   type="button"
                   onClick={() => setActiveTab('prayers')}
-                  className="text-xs font-bold text-[#0756B8] hover:underline min-h-[36px]"
+                  className="text-xs font-bold text-[#0756B8] hover:underline min-h-[44px] px-2"
                 >
                   {t('member.viewAll')}
                 </button>
@@ -521,7 +544,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 <button
                   type="button"
                   onClick={() => setActiveTab('community')}
-                  className="text-xs font-bold text-[#0756B8] hover:underline min-h-[36px]"
+                  className="text-xs font-bold text-[#0756B8] hover:underline min-h-[44px] px-2"
                 >
                   {t('member.viewAll')}
                 </button>
@@ -688,7 +711,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               </div>
             ) : (
               myTestimonies.map((item) => (
-                <article key={item.id} className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3 border-l-4 border-l-[#0756B8]">
+                <article key={item.id} className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3 border-t-2 border-t-[#0756B8]/70">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-xl font-bold text-[#102A43]">
                       {getLocalizedField(lang, item.titlePt, item.titleEn)}
@@ -785,7 +808,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               <button
                 type="button"
                 onClick={() => onNavigate('events')}
-                className="text-xs font-bold text-[#0756B8] hover:underline min-h-[36px]"
+                className="text-xs font-bold text-[#0756B8] hover:underline min-h-[44px] px-2"
               >
                 {t('nav.events')}
               </button>
@@ -872,7 +895,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               {schedules.map((sch) => (
                 <div
                   key={sch.id}
-                  className="sacred-surface rounded-2xl p-5 space-y-1.5 border-l-4 border-l-[#087F5B]"
+                  className="sacred-surface rounded-2xl p-5 space-y-1.5 border-t-2 border-t-[#087F5B]/70"
                 >
                   <p className="text-xs font-bold uppercase tracking-wider text-[#087F5B]">
                     {getLocalizedField(lang, sch.dayPt, sch.dayEn)} · {sch.timeLabel}
@@ -893,7 +916,12 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       {/* TAB: SPIRITUAL RESOURCES & GALLERY */}
       {activeTab === 'resources' && (
         <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div
+            className={cn(
+              'grid grid-cols-1 sm:grid-cols-2 gap-4',
+              (publicFinanceSummary?.isPublished || hasFinanceAccess) && 'lg:grid-cols-3'
+            )}
+          >
             <button
               type="button"
               onClick={() => onNavigate('sermons')}
@@ -920,18 +948,6 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               <p className="text-xs text-[#486581]">
                 {books.length} {t('member.booksAvailable')}
               </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('ministries')}
-              className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0756B8]/40 transition-colors space-y-2"
-            >
-              <Users size={22} className="text-[#D6A84F]" />
-              <h3 className="font-display text-xl font-bold text-[#102A43]">
-                {t('nav.ministries')}
-              </h3>
-              <p className="text-xs text-[#486581]">{t('member.ministriesDesc')}</p>
             </button>
 
             {(publicFinanceSummary?.isPublished || hasFinanceAccess) && (

@@ -99,7 +99,7 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
                 <button
                   type="button"
                   onClick={() => onNavigate('member')}
-                  className="px-3.5 min-h-[40px] rounded-xl bg-white border border-[#087F5B]/30 text-xs font-bold text-[#087F5B] hover:bg-slate-50 shrink-0"
+                  className="px-4 min-h-[44px] rounded-xl bg-white border border-[#087F5B]/30 text-xs font-bold text-[#087F5B] hover:bg-slate-50 shrink-0"
                 >
                   {t('nav.member')}
                 </button>
@@ -113,7 +113,7 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
               <button
                 type="button"
                 onClick={() => void signInAdminWithGoogle()}
-                className="px-3.5 min-h-[40px] rounded-xl border border-[#0756B8]/30 bg-white text-xs font-bold text-[#0756B8] hover:bg-slate-50 shrink-0"
+                className="px-4 min-h-[44px] rounded-xl border border-[#0756B8]/30 bg-white text-xs font-bold text-[#0756B8] hover:bg-slate-50 shrink-0"
               >
                 {t('member.signInBtn')}
               </button>

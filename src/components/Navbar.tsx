@@ -1,6 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Menu, ShieldCheck, X } from 'lucide-react';
+import {
+  BookOpen,
+  Calendar,
+  CalendarDays,
+  ChevronDown,
+  Compass,
+  HeartHandshake,
+  Home,
+  Landmark,
+  Library,
+  Menu,
+  MessageSquareQuote,
+  PhoneCall,
+  ShieldCheck,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import { PublicSection } from '../types';
 import { useChurchStore } from '../store';
 import { MinistryLogo } from './MinistryLogo';
@@ -12,6 +28,20 @@ interface NavbarProps {
   activeSection: PublicSection;
   onNavigate: (section: PublicSection) => void;
 }
+
+const NAV_ICONS: Record<string, React.ReactNode> = {
+  home: <Home size={16} />,
+  about: <Compass size={16} />,
+  services: <Calendar size={16} />,
+  sermons: <BookOpen size={16} />,
+  library: <Library size={16} />,
+  events: <CalendarDays size={16} />,
+  testimonies: <MessageSquareQuote size={16} />,
+  prayer: <HeartHandshake size={16} />,
+  transparency: <Landmark size={16} />,
+  member: <UserCheck size={16} />,
+  contact: <PhoneCall size={16} />,
+};
 
 export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => {
   const { t, i18n } = useTranslation();
@@ -29,14 +59,23 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
         setMoreOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMoreOpen(false);
+        setMobileOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const primaryLinks: { id: PublicSection; label: string }[] = [
     { id: 'home', label: t('nav.home') },
     { id: 'about', label: t('nav.about') },
-    { id: 'ministries', label: t('nav.ministries') },
     { id: 'services', label: t('nav.services') },
     { id: 'sermons', label: t('nav.sermons') },
   ];
@@ -70,19 +109,19 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
         className="h-[3px] w-full bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]"
         aria-hidden="true"
       />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] sm:h-[76px] flex items-center justify-between gap-4 sm:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[62px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-6">
         {/* Zone 1: Preserved Official Crest + Single-line Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="flex items-center gap-3 text-left group shrink-0 min-w-0"
+          className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0"
         >
           <MinistryLogo
             logoImageUrl={siteContent.logoImageUrl}
             size="sm"
             variant="medallion"
           />
-          <span className="font-display text-lg sm:text-xl font-bold text-[#102A43] whitespace-nowrap group-hover:text-[#087F5B] transition-colors">
+          <span className="font-display text-base sm:text-xl font-bold text-[#102A43] truncate max-w-[165px] sm:max-w-none whitespace-nowrap group-hover:text-[#087F5B] transition-colors">
             {t('brand.shortName')}
           </span>
         </button>
@@ -112,6 +151,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
             <button
               type="button"
               onClick={() => setMoreOpen((prev) => !prev)}
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
               className={cn(
                 'flex items-center gap-1 py-2 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors',
                 isSecondaryActive
@@ -127,20 +168,26 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
             </button>
 
             {moreOpen && (
-              <div className="absolute left-0 mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50">
+              <div
+                role="menu"
+                className="absolute left-0 mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50"
+              >
                 {secondaryLinks.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleSelect(item.id)}
                     className={cn(
-                      'w-full text-left px-4 py-2.5 text-sm transition-colors',
+                      'w-full flex items-center gap-2.5 text-left px-4 py-2.5 text-sm transition-colors',
                       activeSection === item.id
                         ? 'bg-[#E6F5F0] text-[#087F5B] font-semibold'
                         : 'text-[#102A43] hover:bg-slate-50 hover:text-[#0756B8]'
                     )}
                   >
-                    {item.label}
+                    <span className={activeSection === item.id ? 'text-[#087F5B]' : 'text-[#627D98]'}>
+                      {NAV_ICONS[item.id]}
+                    </span>
+                    <span>{item.label}</span>
                   </button>
                 ))}
                 <div className="my-1 border-t border-slate-200" />
@@ -148,13 +195,13 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                   type="button"
                   onClick={() => handleSelect(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
                   className={cn(
-                    'w-full flex items-center gap-2 text-left px-4 py-2.5 text-sm transition-colors',
+                    'w-full flex items-center gap-2.5 text-left px-4 py-2.5 text-sm transition-colors',
                     activeSection === 'admin' || activeSection === 'admin-login'
                       ? 'bg-[#EBF3FD] text-[#0756B8] font-semibold'
                       : 'text-[#334E68] hover:bg-slate-50'
                   )}
                 >
-                  <ShieldCheck size={15} className="text-[#D6A84F]" />
+                  <ShieldCheck size={16} className="text-[#D6A84F]" />
                   <span>{t('nav.admin')}</span>
                   {(isAdmin || hasFinanceAccess) && (
                     <span className="ml-auto text-xs font-semibold text-[#087F5B]">
@@ -167,9 +214,9 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
           </div>
         </nav>
 
-        {/* Zone 3: Language Switcher + Primary Brand Action / Mobile Trigger */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <LanguageSwitcher compact className="hidden sm:inline-block" />
+        {/* Zone 3: Visible Language Switcher + Primary Brand Action / Mobile Trigger */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <LanguageSwitcher compact />
 
           <button
             type="button"
@@ -182,6 +229,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
             aria-label={mobileOpen ? t('nav.close') : t('nav.menu')}
             className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 bg-white text-[#102A43] hover:bg-slate-50 transition-colors"
           >
@@ -194,11 +242,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
       {mobileOpen && (
         <div className="lg:hidden border-t border-slate-200 bg-white max-h-[82dvh] overflow-y-auto custom-scrollbar pb-safe shadow-lg">
           <div className="px-4 py-4 space-y-1.5">
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-200">
+            <div className="pb-2.5 mb-2 border-b border-slate-200">
               <span className="text-xs font-semibold uppercase tracking-wider text-[#087F5B]">
                 {slogan}
               </span>
-              <LanguageSwitcher compact />
             </div>
 
             {[...primaryLinks, ...secondaryLinks].map((link) => (
@@ -207,12 +254,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 type="button"
                 onClick={() => handleSelect(link.id)}
                 className={cn(
-                  'w-full flex items-center justify-between px-4 py-3 rounded-xl text-left text-base font-medium transition-colors min-h-[44px]',
+                  'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-base font-medium transition-colors min-h-[44px]',
                   activeSection === link.id
                     ? 'bg-[#E6F5F0] text-[#087F5B] font-semibold'
                     : 'text-[#102A43] hover:bg-slate-50'
                 )}
               >
+                <span className={activeSection === link.id ? 'text-[#087F5B]' : 'text-[#627D98]'}>
+                  {NAV_ICONS[link.id]}
+                </span>
                 <span>{link.label}</span>
               </button>
             ))}
@@ -222,7 +272,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 type="button"
                 onClick={() => handleSelect(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
                 className={cn(
-                  'w-full flex items-center gap-2.5 px-4 py-3 rounded-xl text-left text-sm font-medium min-h-[44px]',
+                  'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium min-h-[44px]',
                   activeSection === 'admin' || activeSection === 'admin-login'
                     ? 'bg-[#EBF3FD] text-[#0756B8] font-semibold'
                     : 'text-[#334E68] hover:bg-slate-50'

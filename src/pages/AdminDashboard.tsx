@@ -10,6 +10,7 @@ import {
   EyeOff,
   FileEdit,
   FileText,
+  Globe,
   HeartHandshake,
   Image as ImageIcon,
   KeyRound,
@@ -25,7 +26,6 @@ import {
   Upload,
   UserCheck,
   UserPlus,
-  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -51,7 +51,6 @@ import {
   ChurchSchedule,
   DigitalBook,
   MemberProfile,
-  Ministry,
   PrayerRequestStatus,
   PublicSection,
   Sermon,
@@ -62,6 +61,7 @@ import { ImageField } from '../components/ImageField';
 import { AdminMediaManager } from '../components/AdminMediaManager';
 import { AdminFinanceManager } from '../components/AdminFinanceManager';
 import { SmartImage } from '../components/SmartImage';
+import { MinistryLogo } from '../components/MinistryLogo';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { AdminLoginPage } from './AdminLoginPage';
 import {
@@ -72,16 +72,6 @@ import {
 } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { cn } from '../lib/utils';
-
-function slugifyMinistry(name: string): string {
-  const normalized = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return normalized || `ministry-${Date.now()}`;
-}
 
 function formatBookSize(bytes?: number): string {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '';
@@ -95,7 +85,6 @@ type AdminTab =
   | 'overview'
   | 'content'
   | 'media'
-  | 'ministries'
   | 'schedules'
   | 'sermons'
   | 'library'
@@ -115,7 +104,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
   const {
     siteContent,
-    ministries,
     schedules,
     announcements,
     sermons,
@@ -135,8 +123,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     adminRole,
     hasSectionAccess,
     saveSiteContent,
-    saveMinistry,
-    deleteMinistry,
     saveSchedule,
     deleteSchedule,
     saveAnnouncement,
@@ -168,8 +154,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   const [saving, setSaving] = useState(false);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
 
-  // Ministry editing
-  const [editingMinistry, setEditingMinistry] = useState<Ministry | null>(null);
   // Schedule editing
   const [editingSchedule, setEditingSchedule] = useState<ChurchSchedule | null>(null);
   // Sermon editing
@@ -237,14 +221,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     if (
       hasSectionAccess('media') ||
       hasSectionAccess('content') ||
-      hasSectionAccess('ministries') ||
       hasSectionAccess('events') ||
       hasSectionAccess('library')
     ) {
       list.push({ id: 'media', label: t('admin.tabMedia'), icon: <ImageIcon size={16} /> });
-    }
-    if (hasSectionAccess('ministries')) {
-      list.push({ id: 'ministries', label: t('admin.tabMinistries'), icon: <Users size={16} /> });
     }
     if (hasSectionAccess('schedules')) {
       list.push({ id: 'schedules', label: t('admin.tabSchedules'), icon: <Calendar size={16} /> });
@@ -308,7 +288,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   if (!authReady) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-espresso-600">
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-[#486581]">
         {t('common.loading')}
       </div>
     );
@@ -321,7 +301,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   const sectionPermissionLabels: Record<AdminSectionPermission, string> = {
     content: t('admin.tabContent'),
     media: t('admin.tabMedia'),
-    ministries: t('admin.tabMinistries'),
     schedules: t('admin.tabSchedules'),
     sermons: t('admin.tabSermons'),
     library: t('admin.tabLibrary'),
@@ -385,9 +364,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     ...(hasSectionAccess('media') || hasSectionAccess('content')
       ? [{ label: t('admin.tabMedia'), count: mediaAssets.length, tab: 'media' as AdminTab }]
       : []),
-    ...(hasSectionAccess('ministries')
-      ? [{ label: t('admin.tabMinistries'), count: ministries.length, tab: 'ministries' as AdminTab }]
-      : []),
     ...(hasSectionAccess('schedules')
       ? [{ label: t('admin.tabSchedules'), count: schedules.length, tab: 'schedules' as AdminTab }]
       : []),
@@ -441,13 +417,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
         {/* Desktop SaaS Sidebar Navigation */}
-        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#102A43] text-white rounded-3xl p-4 shadow-xl sticky top-24 max-h-[calc(100dvh-7rem)] border border-white/10">
-          <div className="px-2.5 pt-1 pb-4 border-b border-white/10 space-y-2">
+        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#102A43] text-white rounded-3xl p-4 shadow-xl sticky top-24 max-h-[calc(100dvh-7rem)] border border-white/10 relative overflow-hidden">
+          <div
+            className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
+            aria-hidden="true"
+          >
+            <MinistryLogo
+              logoImageUrl={siteContent.logoImageUrl}
+              variant="watermark"
+              tone="dark-bg"
+              className="w-44 h-44 opacity-[0.06]"
+            />
+          </div>
+          <div className="relative z-10 px-2.5 pt-1 pb-4 border-b border-white/10 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
                 {currentRoleLabel}
               </span>
-              <span className="w-2 h-2 rounded-full bg-[#13B981]" aria-hidden="true" />
             </div>
             <p className="text-xs font-medium text-slate-300 truncate">{currentUser.email}</p>
             <h2 className="font-display text-lg font-bold text-white leading-tight">
@@ -507,8 +493,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         <div className="flex-1 min-w-0 w-full space-y-6">
           {/* Mobile & Tablet Header + Scrollable Tabs */}
           <div className="lg:hidden space-y-4">
-            <div className="rounded-3xl bg-[#102A43] text-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="min-w-0 space-y-1">
+            <div className="relative overflow-hidden rounded-3xl bg-[#102A43] text-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div
+                className="pointer-events-none select-none absolute -right-8 -bottom-10 flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <MinistryLogo
+                  logoImageUrl={siteContent.logoImageUrl}
+                  variant="watermark"
+                  tone="dark-bg"
+                  className="w-40 h-40 opacity-[0.07]"
+                />
+              </div>
+              <div className="relative z-10 min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
                     {currentRoleLabel}
@@ -526,7 +523,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               <button
                 type="button"
                 onClick={() => void signOutAdmin()}
-                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white self-start sm:self-auto"
+                className="relative z-10 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white self-start sm:self-auto"
               >
                 <LogOut size={16} />
                 <span>{t('admin.signOutBtn')}</span>
@@ -566,7 +563,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Desktop Workspace Header Bar */}
-          <div className="hidden lg:flex sacred-surface rounded-3xl p-6 items-center justify-between gap-4 border-l-4 border-l-[#087F5B]">
+          <div className="hidden lg:flex sacred-surface rounded-3xl p-6 items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
                 {activeTabObj?.label || t('admin.title')}
@@ -577,7 +574,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               <p className="text-sm text-[#486581]">{t('admin.subtitle')}</p>
             </div>
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] shrink-0">
-              <span className="w-2 h-2 rounded-full bg-[#13B981]" />
+              <ShieldCheck size={14} className="text-[#087F5B]" />
               <span>{currentRoleLabel}</span>
             </div>
           </div>
@@ -636,11 +633,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           )}
 
       {/* MEDIA & IMAGE MANAGER */}
-      {activeTab === 'media' && hasSectionAccess('media') && <AdminMediaManager />}
+      {activeTab === 'media' &&
+        (hasSectionAccess('media') ||
+          hasSectionAccess('content') ||
+          hasSectionAccess('events') ||
+          hasSectionAccess('library')) && <AdminMediaManager />}
 
       {/* INSTITUTIONAL CONTENT & IMAGES */}
       {activeTab === 'content' && hasSectionAccess('content') && (
         <form onSubmit={handleSaveSiteContent} className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-8">
+          <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/25 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-[#102A43]">
+            <Globe size={17} className="text-[#0756B8] shrink-0 mt-0.5" />
+            <span>{t('admin.bilingualHint')}</span>
+          </div>
           {/* Media */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 border-b border-slate-200">
             <div className="space-y-2">
@@ -716,7 +721,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Welcome & Leadership */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-ivory-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-slate-200">
             <div>
               <label className={labelClass}>Mensagem de Boas-Vindas</label>
               <textarea
@@ -740,7 +745,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* About Us Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-ivory-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-slate-200">
             <div className="md:col-span-2">
               <label className={labelClass}>História do Ministério</label>
               <textarea
@@ -804,7 +809,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Contact & Map */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-ivory-200">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-slate-200">
             <div>
               <label className={labelClass}>Telefone</label>
               <input
@@ -921,225 +926,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             </button>
           </div>
         </form>
-      )}
-
-      {/* MINISTRIES MANAGER */}
-      {activeTab === 'ministries' && hasSectionAccess('ministries') && (
-        <div className="space-y-6">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() =>
-                setEditingMinistry({
-                  id: '',
-                  slug: 'new-ministry',
-                  order: ministries.length + 1,
-                  namePt: '',
-                  nameEn: '',
-                  descriptionPt: '',
-                  descriptionEn: '',
-                  activitiesPt: '',
-                  activitiesEn: '',
-                  leaderPlaceholderPt: '',
-                  leaderPlaceholderEn: '',
-                  schedulePlaceholderPt: '',
-                  schedulePlaceholderEn: '',
-                  imageUrl: '',
-                  isPublished: true,
-                })
-              }
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 shadow-sm"
-            >
-              <Plus size={16} />
-              <span>{t('common.add')}</span>
-            </button>
-          </div>
-
-          {editingMinistry && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!editingMinistry.namePt.trim() || !editingMinistry.descriptionPt.trim()) {
-                  return;
-                }
-                setSaving(true);
-                try {
-                  const ministryToSave: Ministry = {
-                    ...editingMinistry,
-                    slug:
-                      !editingMinistry.id && editingMinistry.slug === 'new-ministry'
-                        ? slugifyMinistry(editingMinistry.namePt)
-                        : editingMinistry.slug,
-                  };
-                  await saveMinistry(ministryToSave);
-                  setEditingMinistry(null);
-                  toast.success(t('admin.savedSuccess'));
-                } catch {
-                  // Toast already surfaced by handleFirestoreError
-                } finally {
-                  setSaving(false);
-                }
-              }}
-              className="sacred-surface rounded-3xl p-6 space-y-5"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <label className={labelClass}>Nome do Ministério *</label>
-                  <input
-                    required
-                    maxLength={160}
-                    value={editingMinistry.namePt}
-                    onChange={(e) =>
-                      setEditingMinistry({ ...editingMinistry, namePt: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className={labelClass}>Descrição *</label>
-                  <textarea
-                    required
-                    rows={3}
-                    maxLength={2000}
-                    value={editingMinistry.descriptionPt}
-                    onChange={(e) =>
-                      setEditingMinistry({ ...editingMinistry, descriptionPt: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className={labelClass}>Actividades</label>
-                  <textarea
-                    rows={2}
-                    maxLength={1500}
-                    value={editingMinistry.activitiesPt}
-                    onChange={(e) =>
-                      setEditingMinistry({ ...editingMinistry, activitiesPt: e.target.value })
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Coordenação</label>
-                  <input
-                    maxLength={200}
-                    value={editingMinistry.leaderPlaceholderPt}
-                    onChange={(e) =>
-                      setEditingMinistry({
-                        ...editingMinistry,
-                        leaderPlaceholderPt: e.target.value,
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Horário</label>
-                  <input
-                    maxLength={200}
-                    value={editingMinistry.schedulePlaceholderPt}
-                    onChange={(e) =>
-                      setEditingMinistry({
-                        ...editingMinistry,
-                        schedulePlaceholderPt: e.target.value,
-                      })
-                    }
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <ImageField
-                label={t('admin.imageUrlLabel')}
-                value={editingMinistry.imageUrl || ''}
-                onChange={(val) => setEditingMinistry({ ...editingMinistry, imageUrl: val })}
-                section="ministry"
-                assetTitle={editingMinistry.namePt || 'Ministério'}
-              />
-
-              <div className="flex items-center justify-between pt-2">
-                <label className="flex items-center gap-2 text-sm text-espresso-800">
-                  <input
-                    type="checkbox"
-                    checked={editingMinistry.isPublished}
-                    onChange={(e) =>
-                      setEditingMinistry({
-                        ...editingMinistry,
-                        isPublished: e.target.checked,
-                      })
-                    }
-                  />
-                  <span>{t('common.published')}</span>
-                </label>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingMinistry(null)}
-                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
-                  >
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
-                  >
-                    {t('common.save')}
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {ministries.map((m) => (
-              <div
-                key={m.id}
-                className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
-              >
-                <div className="space-y-1 min-w-0">
-                  <h3 className="font-display text-xl font-bold text-[#102A43]">
-                    {getLocalizedField(lang, m.namePt, m.nameEn)}
-                  </h3>
-                  <p className="text-xs text-[#486581] line-clamp-2">
-                    {!m.isPublished ? `${t('common.draft')} · ` : ''}
-                    {getLocalizedField(lang, m.descriptionPt, m.descriptionEn)}
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0 self-end sm:self-start">
-                  <button
-                    type="button"
-                    onClick={() => setEditingMinistry(m)}
-                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
-                  >
-                    {t('common.edit')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyActionId === `del_min_${m.id}`}
-                    onClick={async () => {
-                      setBusyActionId(`del_min_${m.id}`);
-                      try {
-                        await deleteMinistry(m.id);
-                        toast.success(t('admin.deletedSuccess'));
-                      } catch {
-                        // Handled via handleFirestoreError
-                      } finally {
-                        setBusyActionId(null);
-                      }
-                    }}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
-                    aria-label={t('common.delete')}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* SCHEDULES MANAGER */}
@@ -1289,7 +1075,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingSchedule.isPublished}
@@ -1302,7 +1088,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingSchedule.isFeatured}
@@ -1552,7 +1338,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingSermon.isPublished}
@@ -1562,7 +1348,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingSermon.featured}
@@ -1772,7 +1558,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 />
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <div className="flex flex-wrap gap-5">
-                    <label className="flex items-center gap-2 text-sm text-espresso-800">
+                    <label className="flex items-center gap-2 text-sm text-[#102A43]">
                       <input
                         type="checkbox"
                         checked={editingEvent.isPublished}
@@ -1782,7 +1568,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       />
                       <span>{t('common.published')}</span>
                     </label>
-                    <label className="flex items-center gap-2 text-sm text-espresso-800">
+                    <label className="flex items-center gap-2 text-sm text-[#102A43]">
                       <input
                         type="checkbox"
                         checked={editingEvent.isFeatured}
@@ -1969,7 +1755,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingAnnouncement.isActive}
@@ -2126,14 +1912,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               }}
               className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-5"
             >
-              <div className="flex items-center justify-between border-b border-ivory-200 pb-3">
-                <h3 className="font-display text-xl font-bold text-espresso-900">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <h3 className="font-display text-xl font-bold text-[#102A43]">
                   {editingBook.id ? t('admin.libraryEditBook') : t('admin.libraryAddBook')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingBook(null)}
-                  className="p-2 rounded-lg hover:bg-ivory-100 text-espresso-700"
+                  className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
                   aria-label={t('common.cancel')}
                 >
                   <X size={18} />
@@ -2216,14 +2002,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
 
               {/* PDF & Cover Uploads (Firebase Storage) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-ivory-200">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-200">
                 {/* PDF Upload */}
-                <div className="rounded-2xl border border-ivory-200 bg-ivory-50 p-4 space-y-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className={labelClass + ' mb-0'}>
                       {t('admin.libraryPdfLabel')}
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-espresso-900 text-ivory-50 hover:bg-espresso-800 text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#102A43] text-white hover:bg-[#0756B8] text-xs font-semibold cursor-pointer transition-colors">
                       <Upload size={14} />
                       <span>
                         {uploadingPdf
@@ -2289,20 +2075,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
 
                   {uploadingPdf && (
-                    <div className="w-full h-2 rounded-full bg-ivory-200 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                       <div
-                        className="h-full bg-champagne-600 transition-all"
+                        className="h-full bg-[#0756B8] transition-all"
                         style={{ width: `${pdfProgress}%` }}
                       />
                     </div>
                   )}
 
                   {editingBook.fileName && (
-                    <div className="flex items-center gap-2 text-xs text-espresso-700 bg-white px-3 py-2 rounded-xl border border-ivory-200">
-                      <FileText size={14} className="text-champagne-700 shrink-0" />
+                    <div className="flex items-center gap-2 text-xs text-[#243B53] bg-white px-3 py-2 rounded-xl border border-slate-200">
+                      <FileText size={14} className="text-[#087F5B] shrink-0" />
                       <span className="truncate font-medium">{editingBook.fileName}</span>
                       {formatBookSize(editingBook.fileSizeBytes) && (
-                        <span className="ml-auto font-mono-tabular text-espresso-500 shrink-0">
+                        <span className="ml-auto font-mono-tabular text-[#486581] shrink-0">
                           {formatBookSize(editingBook.fileSizeBytes)}
                         </span>
                       )}
@@ -2310,7 +2096,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-espresso-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-[#486581] mb-1">
                       {t('admin.libraryPdfUrlLabel')}
                     </label>
                     <input
@@ -2351,12 +2137,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </div>
 
                 {/* Cover Upload */}
-                <div className="rounded-2xl border border-ivory-200 bg-ivory-50 p-4 space-y-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className={labelClass + ' mb-0'}>
                       {t('admin.libraryCoverLabel')}
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-champagne-500 text-espresso-900 hover:bg-champagne-400 text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#087F5B] text-white hover:bg-[#066346] text-xs font-semibold cursor-pointer transition-colors">
                       <Upload size={14} />
                       <span>
                         {uploadingCover
@@ -2410,9 +2196,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
 
                   {uploadingCover && (
-                    <div className="w-full h-2 rounded-full bg-ivory-200 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                       <div
-                        className="h-full bg-champagne-600 transition-all"
+                        className="h-full bg-[#087F5B] transition-all"
                         style={{ width: `${coverProgress}%` }}
                       />
                     </div>
@@ -2420,7 +2206,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
                   <div className="flex flex-col sm:flex-row items-start gap-3">
                     {editingBook.coverImageUrl && isSafeUrl(editingBook.coverImageUrl) && (
-                      <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-ivory-200 bg-white shrink-0">
+                      <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0">
                         <SmartImage
                           src={editingBook.coverImageUrl}
                           alt={editingBook.titlePt || 'Capa'}
@@ -2470,7 +2256,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                 sectionLabel: t('admin.tabLibrary'),
                               })
                             }
-                            className="text-xs font-semibold text-champagne-800 hover:underline"
+                            className="text-xs font-semibold text-[#0756B8] hover:underline"
                           >
                             Pré-visualizar Capa (Zoom)
                           </button>
@@ -2498,7 +2284,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={editingBook.isPublished}
@@ -2508,7 +2294,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-espresso-800">
+                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
                     <input
                       type="checkbox"
                       checked={Boolean(editingBook.isFeatured)}
@@ -3574,7 +3360,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               const isOwnerTarget =
                 adm.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
               const admStatus: AdminStatus = adm.status === 'inactive' ? 'inactive' : 'active';
-              const admPermissions = adm.permissions || [];
+              const admPermissions = (adm.permissions || []).filter((perm): perm is AdminSectionPermission =>
+                ALL_ADMIN_SECTION_PERMISSIONS.includes(perm as AdminSectionPermission)
+              );
               const effectiveFinance =
                 adm.role === 'super_admin' ||
                 adm.role === 'treasurer' ||

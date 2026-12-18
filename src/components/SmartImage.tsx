@@ -141,6 +141,8 @@ export const SmartImage: React.FC<SmartImageProps> = ({
       <img
         src={resolvedUrl}
         alt={alt}
+        loading="eager"
+        decoding="async"
         referrerPolicy="no-referrer"
         onLoad={handleLoad}
         onError={handleError}
@@ -158,22 +160,22 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   return (
     <div
       className={cn(
-        'relative w-full flex items-center justify-center overflow-hidden bg-ivory-100',
+        'relative w-full flex items-center justify-center overflow-hidden bg-slate-50',
         className
       )}
     >
       {status === 'loading' && (
         <div
-          className="w-full min-h-[140px] flex items-center justify-center bg-ivory-100 animate-pulse"
+          className="w-full min-h-[140px] flex items-center justify-center bg-slate-50 animate-pulse"
           aria-hidden="true"
         >
-          <div className="w-8 h-8 rounded-full border-2 border-champagne-400 border-t-transparent animate-spin" />
+          <div className="w-8 h-8 rounded-full border-2 border-[#087F5B] border-t-transparent animate-spin" />
         </div>
       )}
 
       {status === 'error' && (
-        <div className="w-full min-h-[140px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2 text-xs text-espresso-500 bg-ivory-100">
-          <ImageOff size={22} className="text-espresso-400" />
+        <div className="w-full min-h-[140px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2 text-xs text-[#486581] bg-slate-50">
+          <ImageOff size={22} className="text-[#627D98]" />
           <span>{errorLabel}</span>
         </div>
       )}
@@ -182,6 +184,8 @@ export const SmartImage: React.FC<SmartImageProps> = ({
         <img
           src={resolvedUrl}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onLoad={handleLoad}
           onError={handleError}
@@ -203,9 +207,9 @@ export const SmartImage: React.FC<SmartImageProps> = ({
           }}
           title="Ver imagem completa em alta resolução"
           aria-label="Ver imagem completa em alta resolução"
-          className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-espresso-900/75 hover:bg-espresso-900 text-ivory-50 shadow-md backdrop-blur-sm transition-colors"
+          className="absolute bottom-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#102A43]/80 hover:bg-[#102A43] text-white shadow-md backdrop-blur-sm transition-colors"
         >
-          <Maximize2 size={14} />
+          <Maximize2 size={16} />
         </button>
       )}
     </div>

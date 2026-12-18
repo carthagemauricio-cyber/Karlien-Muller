@@ -4,6 +4,7 @@ import { CalendarDays, Clock, MapPin, Sparkles } from 'lucide-react';
 import { PublicSection, ScheduleCategory } from '../types';
 import { useChurchStore } from '../store';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { MinistryLogo } from '../components/MinistryLogo';
 import { cn } from '../lib/utils';
 
 interface ServicesSchedulePageProps {
@@ -14,7 +15,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
   onNavigate,
 }) => {
   const { t, i18n } = useTranslation();
-  const { schedules } = useChurchStore();
+  const { schedules, siteContent } = useChurchStore();
   const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
 
   const [filter, setFilter] = useState<'all' | ScheduleCategory>('all');
@@ -123,8 +124,19 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
       )}
 
       {/* Link to Church Events */}
-      <div className="rounded-3xl p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 brand-gradient-hero text-white shadow-lg">
-        <div className="space-y-1.5">
+      <div className="relative overflow-hidden rounded-3xl p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 brand-gradient-hero text-white shadow-lg">
+        <div
+          className="pointer-events-none select-none absolute -right-6 top-1/2 -translate-y-1/2 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <MinistryLogo
+            logoImageUrl={siteContent.logoImageUrl}
+            variant="watermark"
+            tone="dark-bg"
+            className="w-48 h-48 sm:w-56 sm:h-56 opacity-[0.09]"
+          />
+        </div>
+        <div className="relative z-10 space-y-1.5">
           <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
             {t('services.eventsLinkTitle')}
           </h3>
@@ -133,7 +145,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('events')}
-          className="px-6 py-3 min-h-[44px] rounded-xl bg-white text-[#102A43] text-sm font-bold hover:bg-[#FBF6EA] transition-colors shrink-0 shadow-sm"
+          className="relative z-10 px-6 py-3 min-h-[44px] rounded-xl bg-white text-[#102A43] text-sm font-bold hover:bg-[#FBF6EA] transition-colors shrink-0 shadow-sm"
         >
           {t('services.eventsLinkBtn')}
         </button>

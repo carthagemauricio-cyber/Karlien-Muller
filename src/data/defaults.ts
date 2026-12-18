@@ -8,7 +8,6 @@ import {
   Announcement,
   ChurchEvent,
   ChurchSchedule,
-  Ministry,
   Sermon,
   SiteContent,
 } from '../types';
@@ -22,22 +21,6 @@ export const BUNDLED_IMAGES = {
   logo: OFFICIAL_LOGO_PATH,
 };
 
-export function getDefaultMinistryImage(slug: string): string {
-  switch (slug) {
-    case 'evangelism':
-    case 'youth-ministry':
-      return BUNDLED_IMAGES.eventConference;
-    case 'worship-praise':
-      return BUNDLED_IMAGES.hero;
-    case 'womens-ministry':
-      return BUNDLED_IMAGES.pastoralLeadership;
-    case 'childrens-ministry':
-      return BUNDLED_IMAGES.bibleTeaching;
-    default:
-      return BUNDLED_IMAGES.prayerHealing;
-  }
-}
-
 // Strict policy: NEVER invent real addresses, phone numbers, pastors' names, or service times.
 // Image URLs stay empty in Firestore unless customized by admin (resolved safely via BUNDLED_IMAGES).
 export const DEFAULT_SITE_CONTENT: SiteContent = {
@@ -46,15 +29,15 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroTitlePt: 'Ministério Reavivamento – Cura e Libertação',
   heroTitleEn: 'Ministério Reavivamento – Healing & Deliverance',
   heroSubtitlePt:
-    'Uma congregação cristã comprometida com a Palavra de Deus, a oração fervorosa, a cura interior e a libertação pelo poder do Espírito Santo.',
+    'Uma congregação cristã dedicada a aproximar as pessoas de Cristo Jesus através da Palavra de Deus, da oração fervorosa, da cura e da libertação pelo Espírito Santo.',
   heroSubtitleEn:
-    'A Christian congregation devoted to the Word of God, fervent prayer, inner healing, and deliverance through the power of the Holy Spirit.',
+    'A Christian congregation dedicated to bringing people closer to Christ Jesus through God’s Word, fervent prayer, healing, and deliverance by the Holy Spirit.',
   welcomeTitlePt: 'Casa de Oração, Cura e Restauração',
   welcomeTitleEn: 'House of Prayer, Healing & Restoration',
   welcomeMessagePt:
-    'Acolhemos cada pessoa e família com o amor de Cristo. Aqui anunciamos o Evangelho pleno, intercedemos pelos necessitados e buscamos juntos um genuíno reavivamento espiritual.',
+    'Acolhemos cada pessoa e família com o amor de Cristo. A nossa missão é aproximar as pessoas de Cristo Jesus, anunciando o Evangelho pleno e buscando juntos um genuíno reavivamento espiritual.',
   welcomeMessageEn:
-    'We welcome every individual and family with the love of Christ. Here we proclaim the full Gospel, intercede for those in need, and seek genuine spiritual revival together.',
+    'We welcome every individual and family with the love of Christ. Our mission is to bring people closer to Christ Jesus, proclaiming the full Gospel and seeking genuine spiritual revival together.',
   leadershipTitlePt: 'Mensagem da Liderança Pastoral',
   leadershipTitleEn: 'Welcome Message from Leadership',
   leadershipMessagePt:
@@ -66,9 +49,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   aboutHistoryEn:
     '[Placeholder for the congregation’s official history — editable by administrators in the Admin Dashboard. Share the founding vision, milestones of faith, and growth of the ministry.]',
   aboutMissionPt:
-    'Anunciar a Palavra de Deus com fidelidade, ministrar cura e libertação espiritual através da oração e discipular crentes para uma vida transformada em Cristo Jesus.',
+    'Aproximar as pessoas de Cristo Jesus, anunciando a Palavra de Deus com fidelidade, ministrando cura e libertação espiritual através da oração e discipulando vidas transformadas.',
   aboutMissionEn:
-    'Proclaim the Word of God faithfully, minister healing and spiritual deliverance through prayer, and disciple believers into transformed lives in Christ Jesus.',
+    'Bring people closer to Christ Jesus, proclaiming the Word of God faithfully, ministering healing and spiritual deliverance through prayer, and discipling transformed lives.',
   aboutVisionPt:
     'Ser uma igreja bíblica, acolhedora e avivada, onde famílias são restauradas, vidas são libertas e o Espírito Santo edifica discípulos comprometidos com o Reino de Deus.',
   aboutVisionEn:
@@ -99,142 +82,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   leadershipImageUrl: '',
   logoImageUrl: OFFICIAL_LOGO_PATH,
 };
-
-export const DEFAULT_MINISTRIES: Ministry[] = [
-  {
-    id: 'ministry_evangelism',
-    slug: 'evangelism',
-    order: 1,
-    namePt: 'Evangelismo',
-    nameEn: 'Evangelism',
-    descriptionPt:
-      'Levamos as Boas Novas de salvação a bairros, hospitais, praças e famílias, partilhando o Evangelho com amor e compaixão.',
-    descriptionEn:
-      'Bringing the Good News of salvation to neighborhoods, hospitals, public squares, and families with love and compassion.',
-    activitiesPt: 'Saídas evangelísticas, evangelismo pessoal e acompanhamento de novos convertidos.',
-    activitiesEn: 'Community outreach, personal evangelism, and new believer follow-up.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_prayer',
-    slug: 'prayer-intercession',
-    order: 2,
-    namePt: 'Oração e Intercessão',
-    nameEn: 'Prayer and Intercession',
-    descriptionPt:
-      'Sustentamos a igreja e as famílias através da oração contínua, vigílias e intercessão pelas necessidades apresentadas à congregação.',
-    descriptionEn:
-      'Upholding the congregation and families through continual prayer, vigils, and faithful intercession.',
-    activitiesPt: 'Correntes de oração, intercessão pelos pedidos recebidos e vigílias congregacionais.',
-    activitiesEn: 'Prayer chains, interceding for submitted prayer requests, and church vigils.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_healing',
-    slug: 'healing-deliverance',
-    order: 3,
-    namePt: 'Cura e Libertação',
-    nameEn: 'Healing and Deliverance',
-    descriptionPt:
-      'Ministério dedicado ao aconselhamento bíblico, oração pelos enfermos e restauração espiritual em Cristo Jesus.',
-    descriptionEn:
-      'Dedicated to biblical counseling, prayer for the sick, and spiritual restoration in Christ Jesus.',
-    activitiesPt: 'Atendimento pastoral, oração de fé, libertação e consolidação espiritual.',
-    activitiesEn: 'Pastoral care, prayer of faith, deliverance, and spiritual consolidation.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_worship',
-    slug: 'worship-praise',
-    order: 4,
-    namePt: 'Louvor e Adoração',
-    nameEn: 'Worship and Praise',
-    descriptionPt:
-      'Conduzimos a congregação à presença de Deus por meio de cânticos espirituais, hinos e adoração centrada nas Escrituras.',
-    descriptionEn:
-      'Leading the congregation into God’s presence through spiritual songs, hymns, and Scripture-centered worship.',
-    activitiesPt: 'Ministração musical nos cultos, ensaios semanais e formação de levitas.',
-    activitiesEn: 'Congregational worship leading, weekly rehearsals, and worship team training.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_youth',
-    slug: 'youth-ministry',
-    order: 5,
-    namePt: 'Ministério de Jovens',
-    nameEn: 'Youth Ministry',
-    descriptionPt:
-      'Preparamos uma geração firme na Palavra de Deus, apaixonada por oração, santidade e serviço no Reino.',
-    descriptionEn:
-      'Equipping a generation grounded in God’s Word, passionate about prayer, holiness, and Kingdom service.',
-    activitiesPt: 'Encontros de juventude, estudos bíblicos temáticos e acampamentos.',
-    activitiesEn: 'Youth gatherings, topical Bible studies, and discipleship retreats.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_women',
-    slug: 'womens-ministry',
-    order: 6,
-    namePt: 'Ministério de Mulheres',
-    nameEn: "Women's Ministry",
-    descriptionPt:
-      'Edificamos mulheres de fé através da comunhão, oração pelo lar, ensino bíblico e apoio mútuo.',
-    descriptionEn:
-      'Building up women of faith through fellowship, prayer for families, biblical teaching, and mutual care.',
-    activitiesPt: 'Círculos de oração, encontros de edificação feminina e acção social.',
-    activitiesEn: 'Prayer circles, women’s edification meetings, and compassionate outreach.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-  {
-    id: 'ministry_children',
-    slug: 'childrens-ministry',
-    order: 7,
-    namePt: 'Ministério Infantil',
-    nameEn: "Children's Ministry",
-    descriptionPt:
-      'Ensinamos às crianças as histórias bíblicas e os princípios cristãos num ambiente seguro, alegre e acolhedor.',
-    descriptionEn:
-      'Teaching children Bible stories and Christian principles in a safe, joyful, and welcoming environment.',
-    activitiesPt: 'Escola Bíblica Infantil, louvor infantil e actividades pedagógicas cristãs.',
-    activitiesEn: 'Children’s Bible classes, kids worship, and Christian creative learning.',
-    leaderPlaceholderPt: '[Coordenação a definir pela administração]',
-    leaderPlaceholderEn: '[Coordinator to be assigned by admin]',
-    schedulePlaceholderPt: '[Horário a definir pela administração]',
-    schedulePlaceholderEn: '[Schedule to be configured by admin]',
-    imageUrl: '',
-    isPublished: true,
-  },
-];
 
 export const DEFAULT_SCHEDULES: ChurchSchedule[] = [
   {
