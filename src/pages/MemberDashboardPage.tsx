@@ -55,6 +55,8 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
   const {
     authReady,
+    adminAuthReady,
+    isAdmin,
     currentUser,
     memberProfile,
     siteContent,
@@ -76,14 +78,20 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
   const syncedUidRef = useRef<string | null>(null);
   useEffect(() => {
-    if (authReady && currentUser?.uid && syncedUidRef.current !== currentUser.uid) {
+    if (
+      authReady &&
+      adminAuthReady &&
+      !isAdmin &&
+      currentUser?.uid &&
+      syncedUidRef.current !== currentUser.uid
+    ) {
       syncedUidRef.current = currentUser.uid;
       void syncOwnMemberProfile(currentUser);
     }
     if (!currentUser) {
       syncedUidRef.current = null;
     }
-  }, [authReady, currentUser, syncOwnMemberProfile]);
+  }, [authReady, adminAuthReady, isAdmin, currentUser, syncOwnMemberProfile]);
 
   const [activeTab, setActiveTab] = useState<MemberTab>('overview');
   const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);

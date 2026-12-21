@@ -26,6 +26,7 @@
     "learnMore": "Saber mais",
     "viewAll": "Ver tudo",
     "loading": "A carregar...",
+    "restoringSession": "A verificar a sua sessão...",
     "save": "Guardar alterações",
     "saving": "A guardar...",
     "cancel": "Cancelar",
@@ -376,7 +377,16 @@
     "confirmPasswordPlaceholder": "Repita a nova palavra-passe",
     "minEightPlaceholder": "Mínimo 8 caracteres",
     "hidePassword": "Ocultar palavra-passe",
-    "showPassword": "Mostrar palavra-passe"
+    "showPassword": "Mostrar palavra-passe",
+    "memberRestrictedTitle": "Acesso Restrito à Administração",
+    "memberRestrictedDesc": "A conta {{email}} está autenticada como membro e não possui permissões administrativas.",
+    "goToMemberArea": "Ir para a Área de Membros",
+    "googleSignInBtn": "Entrar com Conta Google",
+    "switchGoogleAdminBtn": "Trocar para Conta Google de Administrador",
+    "useEmailPasswordToggle": "Entrar com e-mail e palavra-passe",
+    "backToGoogleOption": "Voltar para entrada com Google",
+    "googlePopupClosed": "A janela de autenticação Google foi fechada antes de concluir.",
+    "googlePopupBlocked": "O navegador bloqueou a janela de autenticação. Permita pop-ups para este site e tente novamente."
   },
   "library": {
     "eyebrow": "Edificação e Estudo",

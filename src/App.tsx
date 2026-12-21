@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { ChurchProvider } from './store';
+import { ChurchProvider, useChurchStore } from './store';
 import { PublicSection } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MinistryLogo } from './components/MinistryLogo';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
@@ -44,8 +45,12 @@ function getInitialSection(): PublicSection {
 
 const AppShell: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const { authReady, adminAuthReady, siteContent } = useChurchStore();
   const [activeSection, setActiveSection] = useState<PublicSection>(getInitialSection);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
+  const isProtectedSection =
+    activeSection === 'member' || activeSection === 'admin' || activeSection === 'admin-login';
+  const isRestoringSession = isProtectedSection && (!authReady || !adminAuthReady);
 
   useEffect(() => {
     const onQuotaExceeded = () => setGmpQuotaExceeded(true);
@@ -123,29 +128,43 @@ const AppShell: React.FC = () => {
       <Navbar activeSection={activeSection} onNavigate={handleNavigate} />
 
       <main className="flex-1 min-w-0">
-        <div key={activeSection} className="page-enter">
-          {activeSection === 'home' && <HomePage onNavigate={handleNavigate} />}
-          {activeSection === 'about' && <AboutPage />}
-          {activeSection === 'services' && (
-            <ServicesSchedulePage onNavigate={handleNavigate} />
-          )}
-          {activeSection === 'sermons' && <SermonsPage />}
-          {activeSection === 'library' && <LibraryPage />}
-          {activeSection === 'transparency' && <FinancialTransparencyPage />}
-          {activeSection === 'prayer' && (
-            <PrayerRequestPage onNavigate={handleNavigate} />
-          )}
-          {activeSection === 'testimonies' && <TestimoniesPage />}
-          {activeSection === 'events' && <EventsPage />}
-          {activeSection === 'contact' && (
-            <ContactPage quotaExceeded={gmpQuotaExceeded} />
-          )}
-          {activeSection === 'member' && (
-            <MemberDashboardPage onNavigate={handleNavigate} />
-          )}
-          {activeSection === 'admin' && <AdminDashboard onNavigate={handleNavigate} />}
-          {activeSection === 'admin-login' && <AdminLoginPage onNavigate={handleNavigate} />}
-        </div>
+        {isRestoringSession ? (
+          <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 py-16 text-center space-y-5">
+            <MinistryLogo
+              logoImageUrl={siteContent.logoImageUrl}
+              size="md"
+              variant="medallion"
+            />
+            <div className="w-8 h-8 rounded-full border-2 border-[#087F5B]/25 border-t-[#087F5B] animate-spin" />
+            <p className="text-sm font-medium text-[#486581]">
+              {t('common.restoringSession')}
+            </p>
+          </div>
+        ) : (
+          <div key={activeSection} className="page-enter">
+            {activeSection === 'home' && <HomePage onNavigate={handleNavigate} />}
+            {activeSection === 'about' && <AboutPage />}
+            {activeSection === 'services' && (
+              <ServicesSchedulePage onNavigate={handleNavigate} />
+            )}
+            {activeSection === 'sermons' && <SermonsPage />}
+            {activeSection === 'library' && <LibraryPage />}
+            {activeSection === 'transparency' && <FinancialTransparencyPage />}
+            {activeSection === 'prayer' && (
+              <PrayerRequestPage onNavigate={handleNavigate} />
+            )}
+            {activeSection === 'testimonies' && <TestimoniesPage />}
+            {activeSection === 'events' && <EventsPage />}
+            {activeSection === 'contact' && (
+              <ContactPage quotaExceeded={gmpQuotaExceeded} />
+            )}
+            {activeSection === 'member' && (
+              <MemberDashboardPage onNavigate={handleNavigate} />
+            )}
+            {activeSection === 'admin' && <AdminDashboard onNavigate={handleNavigate} />}
+            {activeSection === 'admin-login' && <AdminLoginPage onNavigate={handleNavigate} />}
+          </div>
+        )}
       </main>
 
       <Footer onNavigate={handleNavigate} />

@@ -25,20 +25,47 @@ interface AdminLoginPageProps {
   onNavigate?: (section: PublicSection) => void;
 }
 
+const GoogleGlyph: React.FC = () => (
+  <svg
+    className="w-5 h-5 shrink-0"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+    />
+  </svg>
+);
+
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) => {
   const { t } = useTranslation();
   const {
     siteContent,
+    authReady,
+    currentUser,
     adminAuthReady,
     adminAuthenticated,
     adminUser,
     adminRecord,
-    adminSessionExpiresAt,
+    loginAdminWithGoogle,
     loginAdmin,
     logoutAdmin,
   } = useChurchStore();
 
-  const [mode, setMode] = useState<'login' | 'forgot'>('login');
+  const [mode, setMode] = useState<'google' | 'email' | 'forgot'>('google');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -72,6 +99,11 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
   const mapAdminAuthError = (err: unknown): { code: string; message: string } => {
     const code = getFirebaseErrorCode(err);
     switch (code) {
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return { code, message: t('adminLogin.googlePopupClosed') };
+      case 'auth/popup-blocked':
+        return { code, message: t('adminLogin.googlePopupBlocked') };
       case 'auth/invalid-email':
         return { code, message: t('adminLogin.invalidEmail') };
       case 'auth/missing-password':
@@ -101,19 +133,35 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     }
   };
 
-  if (!adminAuthReady) {
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setErrorCode(null);
+    setInfoMessage(null);
+    setSubmitting(true);
+    try {
+      await loginAdminWithGoogle();
+      toast.success(t('adminLogin.welcomeSuccess'));
+      navigateTo('admin');
+    } catch (err) {
+      const mapped = mapAdminAuthError(err);
+      setErrorCode(mapped.code);
+      setErrorMessage(mapped.message);
+      toast.error(mapped.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!authReady || !adminAuthReady) {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center text-sm text-[#486581]">
-        {t('common.loading')}
+        {t('common.restoringSession')}
       </div>
     );
   }
 
   // Active administrator session
   if (adminAuthenticated) {
-    const formattedExpiry = adminSessionExpiresAt
-      ? new Date(adminSessionExpiresAt).toLocaleString()
-      : null;
     const displayName = adminRecord?.displayName || adminUser?.displayName || adminUser?.email || '';
 
     return (
@@ -141,11 +189,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 {getRoleLabel(adminRecord?.role)}
               </span>
             </div>
-            {formattedExpiry && (
-              <p className="text-xs text-[#627D98] pt-1">
-                {t('adminLogin.sessionExpiresAt', { time: formattedExpiry })}
-              </p>
-            )}
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
             <button
@@ -225,7 +268,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     } catch (err) {
       const code = getFirebaseErrorCode(err);
       if (code === 'auth/user-not-found') {
-        // Avoid user enumeration on password reset
         const msg = t('adminLogin.resetEmailSent');
         setInfoMessage(msg);
         toast.success(msg);
@@ -286,12 +328,38 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
             />
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
-            {mode === 'login' ? t('adminLogin.areaTitle') : t('adminLogin.forgotTitle')}
+            {mode === 'forgot' ? t('adminLogin.forgotTitle') : t('adminLogin.areaTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
-            {mode === 'login' ? t('adminLogin.subtitle') : t('adminLogin.forgotSubtitle')}
+            {mode === 'forgot' ? t('adminLogin.forgotSubtitle') : t('adminLogin.subtitle')}
           </p>
         </div>
+
+        {currentUser && !adminAuthenticated && (
+          <div className="relative z-10 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 space-y-2">
+            <p>{t('adminLogin.memberRestrictedDesc', { email: currentUser.email || '' })}</p>
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('member')}
+                className="text-xs font-semibold text-[#0756B8] hover:underline"
+              >
+                {t('adminLogin.goToMemberArea')}
+              </button>
+              <span className="text-amber-300">·</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logoutAdmin();
+                  toast.success(t('adminLogin.loggedOutSuccess'));
+                }}
+                className="text-xs font-semibold text-[#486581] hover:underline"
+              >
+                {t('admin.signOutBtn')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {errorMessage && (
           <div
@@ -327,7 +395,42 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
           </div>
         )}
 
-        {mode === 'login' ? (
+        {mode === 'google' && (
+          <div className="relative z-10 space-y-4">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleGoogleSignIn()}
+              className="w-full min-h-[52px] inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 active:bg-slate-100 text-sm sm:text-base font-semibold transition-all shadow-sm disabled:opacity-60"
+            >
+              <GoogleGlyph />
+              <span>
+                {submitting
+                  ? t('common.loading')
+                  : currentUser && !adminAuthenticated
+                    ? t('adminLogin.switchGoogleAdminBtn')
+                    : t('adminLogin.googleSignInBtn')}
+              </span>
+            </button>
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('email');
+                  setErrorMessage(null);
+                  setErrorCode(null);
+                  setInfoMessage(null);
+                }}
+                className="text-xs font-semibold text-[#627D98] hover:text-[#0756B8] hover:underline"
+              >
+                {t('adminLogin.useEmailPasswordToggle')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'email' && (
           <form onSubmit={handleLoginSubmit} className="relative z-10 space-y-4">
             <div className="space-y-1.5">
               <label
@@ -416,8 +519,24 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 {submitting ? t('common.loading') : t('adminLogin.secureLoginBtn')}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMode('google');
+                setErrorMessage(null);
+                setErrorCode(null);
+                setInfoMessage(null);
+              }}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#486581] hover:text-[#102A43]"
+            >
+              <ArrowLeft size={15} />
+              <span>{t('adminLogin.backToGoogleOption')}</span>
+            </button>
           </form>
-        ) : (
+        )}
+
+        {mode === 'forgot' && (
           <form onSubmit={handleForgotSubmit} className="relative z-10 space-y-4">
             <div className="space-y-1.5">
               <label
@@ -459,7 +578,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
             <button
               type="button"
               onClick={() => {
-                setMode('login');
+                setMode('email');
                 setErrorMessage(null);
                 setErrorCode(null);
                 setInfoMessage(null);

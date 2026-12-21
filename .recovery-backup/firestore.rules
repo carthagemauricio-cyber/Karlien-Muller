@@ -1,0 +1,861 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, key) {
+      return !(key in data) || (data[key] is timestamp);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isOptionalStringList(data, key) {
+      return !(key in data) || (data[key] is list);
+    }
+
+    // --- Admin Role Helpers (Custom Claims + active /admins/{uid} + verified bootstrap owner) ---
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'carthagemauricio@gmail.com';
+    }
+
+    function adminDocPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.uid);
+    }
+
+    function isNotDisabledAdmin() {
+      return !exists(adminDocPath())
+        || !('status' in get(adminDocPath()).data)
+        || get(adminDocPath()).data.status == 'active';
+    }
+
+    function hasActiveAdminRecord() {
+      return isSignedIn()
+        && exists(adminDocPath())
+        && (!('status' in get(adminDocPath()).data) || get(adminDocPath()).data.status == 'active');
+    }
+
+    function hasAdminClaim() {
+      return isSignedIn()
+        && (
+          ('admin' in request.auth.token && request.auth.token.admin == true)
+          || ('role' in request.auth.token && request.auth.token.role in ['super_admin', 'admin', 'editor', 'treasurer'])
+        )
+        && isNotDisabledAdmin();
+    }
+
+    function hasSuperAdminClaim() {
+      return isSignedIn()
+        && ('role' in request.auth.token && request.auth.token.role == 'super_admin')
+        && isNotDisabledAdmin();
+    }
+
+    function hasFinanceClaim() {
+      return isSignedIn()
+        && (
+          ('role' in request.auth.token && request.auth.token.role in ['super_admin', 'treasurer'])
+          || ('financeAccess' in request.auth.token && request.auth.token.financeAccess == true)
+        )
+        && isNotDisabledAdmin();
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || hasAdminClaim() || hasActiveAdminRecord();
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapAdmin()
+        || hasSuperAdminClaim()
+        || (hasActiveAdminRecord() && get(adminDocPath()).data.role == 'super_admin');
+    }
+
+    function isFinanceManager() {
+      return isSuperAdmin()
+        || hasFinanceClaim()
+        || (hasActiveAdminRecord()
+            && (get(adminDocPath()).data.role == 'treasurer'
+                || (('financeAccess' in get(adminDocPath()).data) && get(adminDocPath()).data.financeAccess == true)));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['sloganPt', 'sloganEn', 'heroTitlePt', 'heroTitleEn', 'updatedAt'])
+        && data.keys().hasOnly([
+          'sloganPt', 'sloganEn', 'heroTitlePt', 'heroTitleEn',
+          'heroSubtitlePt', 'heroSubtitleEn', 'welcomeTitlePt', 'welcomeTitleEn',
+          'welcomeMessagePt', 'welcomeMessageEn', 'leadershipTitlePt', 'leadershipTitleEn',
+          'leadershipMessagePt', 'leadershipMessageEn', 'aboutHistoryPt', 'aboutHistoryEn',
+          'aboutMissionPt', 'aboutMissionEn', 'aboutVisionPt', 'aboutVisionEn',
+          'aboutValuesPt', 'aboutValuesEn', 'aboutObjectivesPt', 'aboutObjectivesEn',
+          'leadershipTeamPt', 'leadershipTeamEn', 'contactPhone', 'contactWhatsApp',
+          'contactEmail', 'contactAddressPt', 'contactAddressEn', 'mapLat', 'mapLng',
+          'socialFacebook', 'socialInstagram', 'socialYoutube',
+          'heroImageUrl', 'leadershipImageUrl', 'logoImageUrl', 'updatedAt'
+        ])
+        && data.sloganPt is string && data.sloganPt.size() <= 160
+        && data.sloganEn is string && data.sloganEn.size() <= 160
+        && data.heroTitlePt is string && data.heroTitlePt.size() >= 1 && data.heroTitlePt.size() <= 200
+        && data.heroTitleEn is string && data.heroTitleEn.size() <= 200
+        && isOptionalString(data, 'heroSubtitlePt', 800)
+        && isOptionalString(data, 'heroSubtitleEn', 800)
+        && isOptionalString(data, 'welcomeTitlePt', 200)
+        && isOptionalString(data, 'welcomeTitleEn', 200)
+        && isOptionalString(data, 'welcomeMessagePt', 2500)
+        && isOptionalString(data, 'welcomeMessageEn', 2500)
+        && isOptionalString(data, 'leadershipTitlePt', 200)
+        && isOptionalString(data, 'leadershipTitleEn', 200)
+        && isOptionalString(data, 'leadershipMessagePt', 2500)
+        && isOptionalString(data, 'leadershipMessageEn', 2500)
+        && isOptionalString(data, 'aboutHistoryPt', 4000)
+        && isOptionalString(data, 'aboutHistoryEn', 4000)
+        && isOptionalString(data, 'aboutMissionPt', 1500)
+        && isOptionalString(data, 'aboutMissionEn', 1500)
+        && isOptionalString(data, 'aboutVisionPt', 1500)
+        && isOptionalString(data, 'aboutVisionEn', 1500)
+        && isOptionalString(data, 'aboutValuesPt', 2500)
+        && isOptionalString(data, 'aboutValuesEn', 2500)
+        && isOptionalString(data, 'aboutObjectivesPt', 2500)
+        && isOptionalString(data, 'aboutObjectivesEn', 2500)
+        && isOptionalString(data, 'leadershipTeamPt', 2500)
+        && isOptionalString(data, 'leadershipTeamEn', 2500)
+        && isOptionalString(data, 'contactPhone', 80)
+        && isOptionalString(data, 'contactWhatsApp', 80)
+        && isOptionalString(data, 'contactEmail', 160)
+        && isOptionalString(data, 'contactAddressPt', 300)
+        && isOptionalString(data, 'contactAddressEn', 300)
+        && isOptionalNumber(data, 'mapLat')
+        && isOptionalNumber(data, 'mapLng')
+        && isOptionalString(data, 'socialFacebook', 300)
+        && isOptionalString(data, 'socialInstagram', 300)
+        && isOptionalString(data, 'socialYoutube', 300)
+        && isOptionalString(data, 'heroImageUrl', 250000)
+        && isOptionalString(data, 'leadershipImageUrl', 250000)
+        && isOptionalString(data, 'logoImageUrl', 250000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['id', 'category', 'titlePt', 'titleEn', 'dayPt', 'dayEn', 'timeLabel', 'isPublished', 'order', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'category', 'titlePt', 'titleEn', 'dayPt', 'dayEn',
+          'timeLabel', 'locationPt', 'locationEn', 'descriptionPt', 'descriptionEn',
+          'isFeatured', 'isPublished', 'order', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.category in ['weekly', 'prayer', 'special']
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 160
+        && data.titleEn is string && data.titleEn.size() <= 160
+        && data.dayPt is string && data.dayPt.size() <= 120
+        && data.dayEn is string && data.dayEn.size() <= 120
+        && data.timeLabel is string && data.timeLabel.size() <= 120
+        && isOptionalString(data, 'locationPt', 200)
+        && isOptionalString(data, 'locationEn', 200)
+        && isOptionalString(data, 'descriptionPt', 1500)
+        && isOptionalString(data, 'descriptionEn', 1500)
+        && isOptionalBool(data, 'isFeatured')
+        && data.isPublished is bool
+        && data.order is number
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['id', 'titlePt', 'titleEn', 'contentPt', 'contentEn', 'priority', 'isActive', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'contentPt', 'contentEn',
+          'priority', 'publishedDate', 'isActive', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 180
+        && data.titleEn is string && data.titleEn.size() <= 180
+        && data.contentPt is string && data.contentPt.size() <= 2500
+        && data.contentEn is string && data.contentEn.size() <= 2500
+        && data.priority in ['normal', 'important']
+        && isOptionalString(data, 'publishedDate', 60)
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSermon(data) {
+      return data.keys().hasAll(['id', 'titlePt', 'titleEn', 'speaker', 'category', 'mediaType', 'summaryPt', 'summaryEn', 'featured', 'isPublished', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'speaker', 'category', 'mediaType',
+          'mediaUrl', 'scriptureRef', 'summaryPt', 'summaryEn', 'date',
+          'featured', 'isPublished', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
+        && data.titleEn is string && data.titleEn.size() <= 200
+        && data.speaker is string && data.speaker.size() <= 160
+        && data.category in ['revival', 'healing', 'deliverance', 'bible_teaching', 'faith']
+        && data.mediaType in ['video', 'audio', 'article']
+        && isOptionalString(data, 'mediaUrl', 600)
+        && isOptionalString(data, 'scriptureRef', 160)
+        && data.summaryPt is string && data.summaryPt.size() <= 3000
+        && data.summaryEn is string && data.summaryEn.size() <= 3000
+        && isOptionalString(data, 'date', 60)
+        && data.featured is bool
+        && data.isPublished is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['id', 'titlePt', 'titleEn', 'descriptionPt', 'descriptionEn', 'dateLabel', 'locationPt', 'locationEn', 'isPublished', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'descriptionPt', 'descriptionEn',
+          'dateLabel', 'timeLabel', 'locationPt', 'locationEn', 'imageUrl',
+          'isFeatured', 'isPublished', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
+        && data.titleEn is string && data.titleEn.size() <= 200
+        && data.descriptionPt is string && data.descriptionPt.size() <= 3000
+        && data.descriptionEn is string && data.descriptionEn.size() <= 3000
+        && data.dateLabel is string && data.dateLabel.size() <= 120
+        && isOptionalString(data, 'timeLabel', 120)
+        && data.locationPt is string && data.locationPt.size() <= 240
+        && data.locationEn is string && data.locationEn.size() <= 240
+        && isOptionalString(data, 'imageUrl', 250000)
+        && isOptionalBool(data, 'isFeatured')
+        && data.isPublished is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrayerRequest(data) {
+      return data.keys().hasAll(['id', 'fullName', 'requestText', 'consentAccepted', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'fullName', 'phone', 'requestText', 'consentAccepted',
+          'status', 'adminNotes', 'adminResponse', 'respondedAt', 'respondedByEmail',
+          'submittedByUid', 'submittedByEmail', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160
+        && isOptionalString(data, 'phone', 60)
+        && data.requestText is string && data.requestText.size() >= 5 && data.requestText.size() <= 3000
+        && data.consentAccepted == true
+        && data.status in ['pending', 'prayed', 'archived']
+        && isOptionalString(data, 'adminNotes', 1000)
+        && isOptionalString(data, 'adminResponse', 2000)
+        && isOptionalTimestamp(data, 'respondedAt')
+        && isOptionalString(data, 'respondedByEmail', 180)
+        && isOptionalString(data, 'submittedByUid', 128)
+        && isOptionalString(data, 'submittedByEmail', 180)
+        && data.createdAt is timestamp
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidTestimony(data) {
+      return data.keys().hasAll(['id', 'authorName', 'titlePt', 'storyPt', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'authorName', 'location', 'titlePt', 'titleEn',
+          'storyPt', 'storyEn', 'status', 'submittedByUid', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 160
+        && isOptionalString(data, 'location', 160)
+        && data.titlePt is string && data.titlePt.size() >= 2 && data.titlePt.size() <= 200
+        && isOptionalString(data, 'titleEn', 200)
+        && data.storyPt is string && data.storyPt.size() >= 10 && data.storyPt.size() <= 3500
+        && isOptionalString(data, 'storyEn', 3500)
+        && data.status in ['pending', 'approved', 'rejected']
+        && isOptionalString(data, 'submittedByUid', 128)
+        && data.createdAt is timestamp
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'status',
+          'permissions', 'financeAccess', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && isOptionalString(data, 'displayName', 160)
+        && data.role in ['super_admin', 'admin', 'editor', 'treasurer']
+        && (!('status' in data) || data.status in ['active', 'inactive'])
+        && isOptionalStringList(data, 'permissions')
+        && isOptionalBool(data, 'financeAccess')
+        && data.createdAt is timestamp
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phone', 'city',
+          'status', 'pastoralNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isOptionalString(data, 'email', 180)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160
+        && isOptionalString(data, 'phone', 60)
+        && isOptionalString(data, 'city', 120)
+        && data.status in ['active', 'inactive']
+        && isOptionalString(data, 'pastoralNotes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDigitalBook(data) {
+      return data.keys().hasAll(['id', 'titlePt', 'author', 'category', 'descriptionPt', 'pdfUrl', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'author', 'category', 'descriptionPt', 'descriptionEn',
+          'coverImageUrl', 'coverStoragePath', 'pdfUrl', 'pdfStoragePath',
+          'fileName', 'fileSizeBytes', 'publishedYear', 'isFeatured', 'isPublished',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
+        && isOptionalString(data, 'titleEn', 200)
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 160
+        && data.category in ['revival', 'healing', 'deliverance', 'bible_study', 'devotional', 'leadership', 'family']
+        && data.descriptionPt is string && data.descriptionPt.size() <= 3000
+        && isOptionalString(data, 'descriptionEn', 3000)
+        && isOptionalString(data, 'coverImageUrl', 250000)
+        && isOptionalString(data, 'coverStoragePath', 400)
+        && data.pdfUrl is string && data.pdfUrl.size() >= 1 && data.pdfUrl.size() <= 2000
+        && isOptionalString(data, 'pdfStoragePath', 400)
+        && isOptionalString(data, 'fileName', 240)
+        && isOptionalNumber(data, 'fileSizeBytes')
+        && isOptionalString(data, 'publishedYear', 20)
+        && isOptionalBool(data, 'isFeatured')
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookFile(data) {
+      return data.keys().hasAll(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType == 'application/pdf'
+        && data.fileSizeBytes is number && data.fileSizeBytes > 0
+        && data.chunkCount is number && data.chunkCount >= 1
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFileChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && data.index is number && data.index >= 0
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 600000;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['id', 'titlePt', 'section', 'fileName', 'contentType', 'fileSizeBytes', 'width', 'height', 'chunkCount', 'url', 'uploadedByUid', 'uploadedByEmail', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'titlePt', 'titleEn', 'descriptionPt', 'descriptionEn',
+          'section', 'fileName', 'contentType', 'fileSizeBytes', 'width', 'height',
+          'chunkCount', 'url', 'storagePath', 'uploadedByUid', 'uploadedByEmail',
+          'status', 'isPublished', 'publishedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.titlePt is string && data.titlePt.size() >= 1 && data.titlePt.size() <= 200
+        && isOptionalString(data, 'titleEn', 200)
+        && isOptionalString(data, 'descriptionPt', 2000)
+        && isOptionalString(data, 'descriptionEn', 2000)
+        && data.section in ['institutional', 'ministry', 'event', 'library', 'gallery']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.fileSizeBytes is number && data.fileSizeBytes > 0
+        && data.width is number && data.width > 0
+        && data.height is number && data.height > 0
+        && data.chunkCount is number && data.chunkCount >= 1
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 2000
+        && isOptionalString(data, 'storagePath', 400)
+        && data.uploadedByUid is string && data.uploadedByUid.size() <= 128
+        && data.uploadedByEmail is string && data.uploadedByEmail.size() <= 180
+        && (!('status' in data) || data.status in ['draft', 'published', 'archived'])
+        && data.isPublished is bool
+        && isOptionalTimestamp(data, 'publishedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceTransaction(data) {
+      return data.keys().hasAll([
+          'id', 'referenceCode', 'type', 'transactionDate', 'category',
+          'amountMzn', 'paymentMethod', 'description', 'status',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'referenceCode', 'type', 'transactionDate', 'category',
+          'amountMzn', 'paymentMethod', 'description', 'reason',
+          'contributorName', 'recipientSupplier', 'receiptNumber',
+          'attachmentUrl', 'attachmentStoragePath', 'attachmentFileName', 'attachmentContentType',
+          'status', 'createdByUid', 'createdByEmail', 'createdByName',
+          'updatedByUid', 'updatedByEmail', 'reversedByUid', 'reversedByEmail',
+          'reversalReason', 'reversedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 40
+        && data.type in ['income', 'expense']
+        && data.transactionDate is string && data.transactionDate.size() == 10 && data.transactionDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (
+          (data.type == 'income' && data.category in ['tithe', 'offering', 'donation', 'campaign', 'missions', 'other_income'])
+          || (data.type == 'expense' && data.category in ['utilities', 'rent_maintenance', 'equipment', 'sound_instruments', 'transportation', 'evangelism_missions', 'pastoral_ministry', 'events_conferences', 'social_assistance', 'construction_renovation', 'other_expense'])
+        )
+        && data.amountMzn is number && data.amountMzn > 0
+        && data.paymentMethod in ['cash', 'mpesa', 'emola', 'bank_transfer', 'other']
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && isOptionalString(data, 'reason', 1000)
+        && isOptionalString(data, 'contributorName', 160)
+        && isOptionalString(data, 'recipientSupplier', 160)
+        && isOptionalString(data, 'receiptNumber', 100)
+        && isOptionalString(data, 'attachmentUrl', 2000)
+        && isOptionalString(data, 'attachmentStoragePath', 400)
+        && isOptionalString(data, 'attachmentFileName', 240)
+        && isOptionalString(data, 'attachmentContentType', 80)
+        && data.status in ['confirmed', 'reversed']
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && data.createdByEmail is string && data.createdByEmail.size() <= 180
+        && isOptionalString(data, 'createdByName', 160)
+        && isOptionalString(data, 'updatedByUid', 128)
+        && isOptionalString(data, 'updatedByEmail', 180)
+        && isOptionalString(data, 'reversedByUid', 128)
+        && isOptionalString(data, 'reversedByEmail', 180)
+        && isOptionalString(data, 'reversalReason', 500)
+        && isOptionalTimestamp(data, 'reversedAt')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'transactionId', 'referenceCode', 'action',
+          'actorUid', 'actorEmail', 'summary', 'snapshotAmountMzn',
+          'snapshotStatus', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'transactionId', 'referenceCode', 'action',
+          'actorUid', 'actorEmail', 'summary', 'snapshotAmountMzn',
+          'snapshotStatus', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.transactionId)
+        && data.referenceCode is string && data.referenceCode.size() <= 40
+        && data.action in ['created', 'updated', 'reversed']
+        && data.actorUid is string && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() <= 180
+        && data.summary is string && data.summary.size() <= 1000
+        && data.snapshotAmountMzn is number
+        && data.snapshotStatus in ['confirmed', 'reversed']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFinanceFile(data) {
+      return data.keys().hasAll(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'uploadedByUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'fileName', 'contentType', 'fileSizeBytes', 'chunkCount', 'uploadedByUid', 'createdAt'])
+        && isValidId(data.id)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.contentType in ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+        && data.fileSizeBytes is number && data.fileSizeBytes > 0
+        && data.chunkCount is number && data.chunkCount >= 1
+        && data.uploadedByUid is string && data.uploadedByUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicFinanceSummary(data) {
+      return data.keys().hasAll([
+          'isPublished', 'showIncome', 'showExpenses', 'showBalance',
+          'showTithesOfferings', 'showMonthlyCharts', 'totalIncomeMzn',
+          'totalExpensesMzn', 'currentBalanceMzn', 'totalTithesMzn',
+          'totalOfferingsMzn', 'totalDonationsAndOtherMzn', 'monthlySeries',
+          'yearlySeries', 'updatedByEmail', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'isPublished', 'showIncome', 'showExpenses', 'showBalance',
+          'showTithesOfferings', 'showMonthlyCharts', 'transparencyNotePt',
+          'transparencyNoteEn', 'totalIncomeMzn', 'totalExpensesMzn',
+          'currentBalanceMzn', 'totalTithesMzn', 'totalOfferingsMzn',
+          'totalDonationsAndOtherMzn', 'monthlySeries', 'yearlySeries',
+          'updatedByEmail', 'updatedAt'
+        ])
+        && data.isPublished is bool
+        && data.showIncome is bool
+        && data.showExpenses is bool
+        && data.showBalance is bool
+        && data.showTithesOfferings is bool
+        && data.showMonthlyCharts is bool
+        && isOptionalString(data, 'transparencyNotePt', 1200)
+        && isOptionalString(data, 'transparencyNoteEn', 1200)
+        && data.totalIncomeMzn is number
+        && data.totalExpensesMzn is number
+        && data.currentBalanceMzn is number
+        && data.totalTithesMzn is number
+        && data.totalOfferingsMzn is number
+        && data.totalDonationsAndOtherMzn is number
+        && data.monthlySeries is list
+        && data.yearlySeries is list
+        && data.updatedByEmail is string && data.updatedByEmail.size() <= 180
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Connection check doc (safe single doc read)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Authorized Administrators Registry
+    // Signed-in users can get only their own /admins/{uid} doc for role verification; only super admins manage records.
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(uid)
+        && isSuperAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid)
+        && isSuperAdmin()
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(uid) && isSuperAdmin();
+    }
+
+    // Institutional Content (singleton 'main')
+    match /site_content/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(docId)
+        && isAdmin()
+        && isValidSiteContent(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Church Service & Prayer Schedules
+    match /church_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(scheduleId)
+        && isAdmin()
+        && isValidSchedule(incoming())
+        && incoming().id == scheduleId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId)
+        && isAdmin()
+        && isValidSchedule(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(scheduleId) && isAdmin();
+    }
+
+    // Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && ((resource != null && existing().isActive == true) || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().id == announcementId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // Sermons & Bible Teachings
+    match /sermons/{sermonId} {
+      allow get: if isValidId(sermonId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(sermonId)
+        && isAdmin()
+        && isValidSermon(incoming())
+        && incoming().id == sermonId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sermonId)
+        && isAdmin()
+        && isValidSermon(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(sermonId) && isAdmin();
+    }
+
+    // Upcoming Church Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().id == eventId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidEvent(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Confidential Prayer Requests
+    match /prayer_requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isValidPrayerRequest(incoming())
+        && incoming().id == requestId
+        && incoming().status == 'pending'
+        && !('adminNotes' in incoming())
+        && !('adminResponse' in incoming())
+        && !('respondedAt' in incoming())
+        && !('respondedByEmail' in incoming())
+        && !('updatedAt' in incoming())
+        && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
+        && (!('submittedByEmail' in incoming()) || (isSignedIn() && ('submittedByUid' in incoming()) && incoming().submittedByUid == request.auth.uid))
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidPrayerRequest(incoming())
+        && incoming().id == existing().id
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Moderated Testimonies
+    match /testimonies/{testimonyId} {
+      allow get: if isValidId(testimonyId) && (
+        (resource != null && existing().status == 'approved') ||
+        isAdmin() ||
+        (isSignedIn() && resource != null && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid)
+      );
+      allow list: if existing().status == 'approved'
+        || isAdmin()
+        || (isSignedIn() && ('submittedByUid' in existing()) && existing().submittedByUid == request.auth.uid);
+      allow create: if isValidId(testimonyId)
+        && isValidTestimony(incoming())
+        && incoming().id == testimonyId
+        && incoming().status == 'pending'
+        && !('updatedAt' in incoming())
+        && (!('submittedByUid' in incoming()) || (isSignedIn() && incoming().submittedByUid == request.auth.uid))
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(testimonyId)
+        && isAdmin()
+        && isValidTestimony(incoming())
+        && incoming().id == existing().id
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(testimonyId) && isAdmin();
+    }
+
+    // Church Members Directory
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (isAdmin() || (isSignedIn() && request.auth.uid == memberId));
+      allow list: if isAdmin();
+      allow create: if isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().uid == memberId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isSignedIn() && request.auth.uid == memberId && incoming().status == 'active' && !('pastoralNotes' in incoming()))
+        );
+      allow update: if isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().uid == existing().uid
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isSignedIn() && request.auth.uid == memberId && existing().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'fullName', 'phone', 'city', 'updatedAt']))
+        );
+      allow delete: if isValidId(memberId) && isAdmin();
+    }
+
+    // Biblioteca Digital Books
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(bookId)
+        && isAdmin()
+        && isValidDigitalBook(incoming())
+        && incoming().id == bookId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookId)
+        && isAdmin()
+        && isValidDigitalBook(incoming())
+        && incoming().id == existing().id
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(bookId) && isAdmin();
+    }
+
+    // Digital Library PDF File Metadata & Chunks
+    match /book_files/{fileId} {
+      allow get: if isValidId(fileId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(fileId)
+        && isAdmin()
+        && isValidBookFile(incoming())
+        && incoming().id == fileId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(fileId)
+        && isAdmin()
+        && isValidBookFile(incoming())
+        && incoming().id == existing().id
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(fileId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(fileId) && isValidId(chunkId) && (
+          isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true
+        );
+        allow list: if isAdmin() || get(/databases/$(database)/documents/book_files/$(fileId)).data.isPublished == true;
+        allow create, update: if isValidId(fileId) && isValidId(chunkId) && isAdmin() && isValidFileChunk(incoming());
+        allow delete: if isValidId(fileId) && isValidId(chunkId) && isAdmin();
+      }
+    }
+
+    // Original-Resolution Media Assets & Gallery
+    match /media_assets/{assetId} {
+      allow get: if isValidId(assetId) && ((resource != null && existing().isPublished == true) || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(assetId)
+        && isAdmin()
+        && isValidMediaAsset(incoming())
+        && incoming().id == assetId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(assetId)
+        && isAdmin()
+        && isValidMediaAsset(incoming())
+        && incoming().id == existing().id
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(assetId) && isAdmin();
+
+      match /chunks/{chunkId} {
+        allow get: if isValidId(assetId) && isValidId(chunkId) && (
+          isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true
+        );
+        allow list: if isAdmin() || get(/databases/$(database)/documents/media_assets/$(assetId)).data.isPublished == true;
+        allow create, update: if isValidId(assetId) && isValidId(chunkId) && isAdmin() && isValidFileChunk(incoming());
+        allow delete: if isValidId(assetId) && isValidId(chunkId) && isAdmin();
+      }
+    }
+
+    // Private Church Financial Transactions & Audit Logs
+    match /finance_transactions/{txId} {
+      allow get, list: if isFinanceManager();
+      allow create: if isValidId(txId)
+        && isFinanceManager()
+        && isValidFinanceTransaction(incoming())
+        && incoming().id == txId
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(txId)
+        && isFinanceManager()
+        && existing().status == 'confirmed'
+        && isValidFinanceTransaction(incoming())
+        && incoming().id == existing().id
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().type == existing().type
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().updatedAt == request.time
+        && (
+          incoming().status == 'confirmed' ||
+          (incoming().status == 'reversed' && incoming().reversedAt == request.time)
+        );
+      allow delete: if false;
+
+      match /audit_logs/{logId} {
+        allow get, list: if isFinanceManager();
+        allow create: if isValidId(txId)
+          && isValidId(logId)
+          && isFinanceManager()
+          && isValidFinanceAuditLog(incoming())
+          && incoming().id == logId
+          && incoming().transactionId == txId
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Private Supporting Financial Receipts/Documents
+    match /finance_files/{fileId} {
+      allow get, list: if isFinanceManager();
+      allow create: if isValidId(fileId)
+        && isFinanceManager()
+        && isValidFinanceFile(incoming())
+        && incoming().id == fileId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(fileId) && isFinanceManager();
+
+      match /chunks/{chunkId} {
+        allow get, list: if isValidId(fileId) && isFinanceManager();
+        allow create: if isValidId(fileId) && isValidId(chunkId) && isFinanceManager() && isValidFileChunk(incoming());
+        allow update: if false;
+        allow delete: if isValidId(fileId) && isValidId(chunkId) && isFinanceManager();
+      }
+    }
+
+    // Aggregated Non-PII Member Financial Transparency Summary
+    match /finance_public/{docId} {
+      allow get: if isValidId(docId) && ((resource != null && existing().isPublished == true) || isFinanceManager() || isAdmin());
+      allow list: if isFinanceManager() || isAdmin();
+      allow create, update: if isValidId(docId)
+        && isFinanceManager()
+        && isValidPublicFinanceSummary(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

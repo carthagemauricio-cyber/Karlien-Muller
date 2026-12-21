@@ -119,7 +119,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     adminAuthenticated,
     adminUser,
     adminRecord,
-    adminSessionExpiresAt,
     isAdmin,
     isSuperAdmin,
     hasFinanceAccess,
@@ -3163,13 +3162,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       {getAdminRoleLabel(adminRecord?.role)}
                     </span>
                   </div>
-                  {adminSessionExpiresAt && (
-                    <p className="text-xs text-[#627D98] pt-0.5">
-                      {t('adminLogin.sessionExpiresAt', {
-                        time: new Date(adminSessionExpiresAt).toLocaleString(),
-                      })}
-                    </p>
-                  )}
                 </div>
                 <button
                   type="button"

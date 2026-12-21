@@ -1,4 +1,4 @@
-import { deleteApp, initializeApp } from 'firebase/app';
+import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import {
   collection,
   deleteDoc,
@@ -20,11 +20,13 @@ import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
+  GoogleAuthProvider,
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   updatePassword,
   updateProfile,
@@ -44,22 +46,13 @@ import {
   validateImageFile,
 } from './imageUtils';
 
-// Primary Firebase app: Public visitors & Member Email/Password Authentication
-const app = initializeApp(firebaseConfig);
-const firestoreDb = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
-
-export const db = firestoreDb;
+// Single shared Firebase app, Auth, and Firestore instance (Email/Password Auth ONLY)
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+export const db = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 
-// Secondary isolated Firebase app: Independent Administrator Email/Password Session
-const adminApp = initializeApp(firebaseConfig, 'admin-portal');
-export const adminAuth = getAuth(adminApp);
-export const adminDb = getFirestoreWithDb(adminApp, firebaseConfig.firestoreDatabaseId);
-void setPersistence(adminAuth, browserLocalPersistence).catch(() => undefined);
-
 export const BOOTSTRAP_ADMIN_EMAIL = 'carthagemauricio@gmail.com';
-export const ADMIN_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (instant revocation via /admins/{uid})
 
 export const MAX_FIRESTORE_PDF_BYTES = 15 * 1024 * 1024;
 const FIRESTORE_PDF_PREFIX = 'firestore://book_files/';
@@ -259,37 +252,13 @@ export async function changeMemberPassword(
   await user.getIdToken(true).catch(() => undefined);
 }
 
-// --- Administrator Individual Email/Password Authentication (Firebase Auth + /admins/{uid}) ---
+// --- Administrator Authentication (Verified Owner + Active /admins/{uid}) ---
 
 export type AdminVerificationStatus =
   | 'authorized'
   | 'disabled'
   | 'unverified_bootstrap'
   | 'not_authorized';
-
-export async function getAdminSessionExpiryIso(user: User | null): Promise<string | null> {
-  if (!user) return null;
-  try {
-    const tokenResult = await user.getIdTokenResult();
-    const authMs = Date.parse(tokenResult.authTime);
-    if (!Number.isFinite(authMs)) return null;
-    return new Date(authMs + ADMIN_SESSION_TTL_MS).toISOString();
-  } catch {
-    return null;
-  }
-}
-
-export async function getAdminSessionRemainingMs(user: User | null): Promise<number> {
-  if (!user) return 0;
-  try {
-    const tokenResult = await user.getIdTokenResult();
-    const authMs = Date.parse(tokenResult.authTime);
-    if (!Number.isFinite(authMs)) return ADMIN_SESSION_TTL_MS;
-    return Math.max(0, authMs + ADMIN_SESSION_TTL_MS - Date.now());
-  } catch {
-    return ADMIN_SESSION_TTL_MS;
-  }
-}
 
 export async function verifyAuthorizedAdmin(user: User | null): Promise<{
   authorized: boolean;
@@ -301,6 +270,15 @@ export async function verifyAuthorizedAdmin(user: User | null): Promise<{
   }
 
   const emailLower = (user.email || '').trim().toLowerCase();
+  const isValidAdminRole = (
+    value: unknown
+  ): value is AdminUserRecord['role'] =>
+    value === 'super_admin' ||
+    value === 'admin' ||
+    value === 'editor' ||
+    value === 'treasurer';
+
+  // Verified project owner always has direct super_admin access
   if (emailLower === BOOTSTRAP_ADMIN_EMAIL) {
     if (!user.emailVerified) {
       return { authorized: false, status: 'unverified_bootstrap', record: null };
@@ -319,34 +297,29 @@ export async function verifyAuthorizedAdmin(user: User | null): Promise<{
     };
   }
 
+  // Check active /admins/{uid} Firestore authorization record
   try {
-    const snap = await getDoc(doc(adminDb, 'admins', user.uid));
+    const snap = await getDoc(doc(db, 'admins', user.uid));
     if (!snap.exists()) {
       return { authorized: false, status: 'not_authorized', record: null };
     }
-    const raw = snap.data() as Partial<AdminUserRecord>;
-    if (raw.status === 'inactive') {
+    const docData = snap.data() as Partial<AdminUserRecord>;
+    if (docData.status === 'inactive') {
       return { authorized: false, status: 'disabled', record: null };
     }
-    const role =
-      raw.role === 'super_admin' ||
-      raw.role === 'admin' ||
-      raw.role === 'editor' ||
-      raw.role === 'treasurer'
-        ? raw.role
-        : 'admin';
+    const role: AdminUserRecord['role'] = isValidAdminRole(docData.role) ? docData.role : 'admin';
     return {
       authorized: true,
       status: 'authorized',
       record: {
         uid: user.uid,
-        email: (raw.email || emailLower).slice(0, 180),
-        displayName: raw.displayName || user.displayName || undefined,
+        email: (docData.email || emailLower).slice(0, 180),
+        displayName: docData.displayName || user.displayName || undefined,
         role,
         status: 'active',
-        permissions: Array.isArray(raw.permissions) ? raw.permissions : undefined,
+        permissions: Array.isArray(docData.permissions) ? docData.permissions : undefined,
         financeAccess:
-          role === 'super_admin' || role === 'treasurer' ? true : Boolean(raw.financeAccess),
+          role === 'super_admin' || role === 'treasurer' ? true : Boolean(docData.financeAccess),
       },
     };
   } catch (err) {
@@ -357,13 +330,40 @@ export async function verifyAuthorizedAdmin(user: User | null): Promise<{
   }
 }
 
+export async function signInAdminWithGoogle(): Promise<{
+  user: User;
+  record: AdminUserRecord;
+}> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const cred = await signInWithPopup(auth, provider);
+  await cred.user.getIdToken(true).catch(() => undefined);
+
+  const verification = await verifyAuthorizedAdmin(cred.user);
+  if (!verification.authorized || !verification.record) {
+    if (verification.status === 'unverified_bootstrap') {
+      await signOut(auth).catch(() => undefined);
+      throw createCodedError('auth/email-not-verified-owner');
+    }
+    await signOut(auth).catch(() => undefined);
+    if (verification.status === 'disabled') {
+      throw createCodedError('auth/admin-disabled');
+    }
+    throw createCodedError('auth/admin-not-authorized');
+  }
+
+  return {
+    user: cred.user,
+    record: verification.record,
+  };
+}
+
 export async function signInAdminWithEmail(
   email: string,
   password: string
 ): Promise<{
   user: User;
   record: AdminUserRecord;
-  expiresAt: string | null;
 }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail) {
@@ -373,7 +373,7 @@ export async function signInAdminWithEmail(
     throw createCodedError('auth/missing-password');
   }
 
-  const cred = await signInWithEmailAndPassword(adminAuth, cleanEmail, password);
+  const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
   await cred.user.reload().catch(() => undefined);
   await cred.user.getIdToken(true);
 
@@ -381,27 +381,25 @@ export async function signInAdminWithEmail(
   if (!verification.authorized || !verification.record) {
     if (verification.status === 'unverified_bootstrap') {
       await sendEmailVerification(cred.user).catch(() => undefined);
-      await signOut(adminAuth).catch(() => undefined);
+      await signOut(auth).catch(() => undefined);
       throw createCodedError('auth/email-not-verified-owner');
     }
-    await signOut(adminAuth).catch(() => undefined);
+    await signOut(auth).catch(() => undefined);
     if (verification.status === 'disabled') {
       throw createCodedError('auth/admin-disabled');
     }
     throw createCodedError('auth/admin-not-authorized');
   }
 
-  const expiresAt = await getAdminSessionExpiryIso(cred.user);
   return {
     user: cred.user,
     record: verification.record,
-    expiresAt,
   };
 }
 
 export async function signOutSharedAdmin(): Promise<void> {
   try {
-    await signOut(adminAuth);
+    await signOut(auth);
   } finally {
     clearPrivateClientBlobCaches();
   }
@@ -412,14 +410,14 @@ export async function sendAdminPasswordReset(email: string): Promise<void> {
   if (!cleanEmail) {
     throw createCodedError('auth/invalid-email');
   }
-  await sendPasswordResetEmail(adminAuth, cleanEmail);
+  await sendPasswordResetEmail(auth, cleanEmail);
 }
 
 export async function changeSharedAdminPassword(
   currentPassword: string,
   newPassword: string
-): Promise<{ expiresAt: string | null }> {
-  const user = adminAuth.currentUser;
+): Promise<void> {
+  const user = auth.currentUser;
   if (!user || !user.email) {
     throw createCodedError('auth/requires-recent-login');
   }
@@ -428,12 +426,10 @@ export async function changeSharedAdminPassword(
   await reauthenticateWithCredential(user, credential);
   await updatePassword(user, newPassword);
   await user.getIdToken(true);
-  const expiresAt = await getAdminSessionExpiryIso(user);
-  return { expiresAt };
 }
 
 /**
- * Creates a new Firebase Auth account for an additional administrator using an isolated
+ * Creates a new Firebase Auth account for an additional administrator using a short-lived
  * temporary Firebase app instance so the currently signed-in super admin is never logged out.
  */
 export async function provisionNewAdminAuthAccount(
@@ -461,11 +457,11 @@ export async function provisionNewAdminAuthAccount(
 }
 
 export async function resendAdminVerificationEmail(email: string, password: string): Promise<void> {
-  const cred = await signInWithEmailAndPassword(adminAuth, email.trim().toLowerCase(), password);
+  const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
   try {
     await sendEmailVerification(cred.user);
   } finally {
-    await signOut(adminAuth).catch(() => undefined);
+    await signOut(auth).catch(() => undefined);
   }
 }
 
@@ -503,9 +499,7 @@ export function handleFirestoreError(
   options?: { silentToast?: boolean; rethrow?: boolean; useAdminAuth?: boolean }
 ) {
   const errorMessage = error instanceof Error ? error.message : String(error);
-  const activeUser = options?.useAdminAuth
-    ? adminAuth.currentUser || auth.currentUser
-    : auth.currentUser || adminAuth.currentUser;
+  const activeUser = auth.currentUser;
 
   const errInfo: FirestoreErrorInfo = {
     error: errorMessage,
@@ -596,8 +590,8 @@ export async function deleteChunkedDocument(
   docId: string
 ): Promise<void> {
   if (!docId) return;
-  await deleteSubcollectionChunks(adminDb, collectionName, docId).catch(() => undefined);
-  await deleteDoc(doc(adminDb, collectionName, docId)).catch(() => undefined);
+  await deleteSubcollectionChunks(db, collectionName, docId).catch(() => undefined);
+  await deleteDoc(doc(db, collectionName, docId)).catch(() => undefined);
 }
 
 async function writeChunksInBatches(
@@ -666,7 +660,7 @@ export async function uploadPdfBookFile(
   const chunkCount = Math.max(1, Math.ceil(bytes.length / RAW_CHUNK_BYTES));
   onProgress?.(25);
 
-  const headerRef = doc(adminDb, 'book_files', fileId);
+  const headerRef = doc(db, 'book_files', fileId);
   await setDoc(headerRef, {
     id: fileId,
     fileName,
@@ -679,7 +673,7 @@ export async function uploadPdfBookFile(
   });
 
   try {
-    await writeChunksInBatches(adminDb, 'book_files', fileId, bytes, onProgress, 30, 96);
+    await writeChunksInBatches(db, 'book_files', fileId, bytes, onProgress, 30, 96);
   } catch (err) {
     await deleteChunkedDocument('book_files', fileId).catch(() => undefined);
     throw err;
@@ -710,8 +704,7 @@ export async function resolvePdfBlobUrl(pdfUrl: string): Promise<string> {
   if (!fileId) return trimmed;
 
   const loadPromise = (async () => {
-    const readDb = adminAuth.currentUser ? adminDb : db;
-    const snap = await getDocs(query(collection(readDb, 'book_files', fileId, 'chunks'), limit(150)));
+    const snap = await getDocs(query(collection(db, 'book_files', fileId, 'chunks'), limit(150)));
     const sorted = snap.docs
       .map((d) => d.data() as { index: number; data: string })
       .sort((a, b) => a.index - b.index);
@@ -762,17 +755,17 @@ export async function uploadOriginalImageAsset(options: {
   const titleEn = resolveEnglishFromPortuguese(cleanTitlePt).slice(0, 200);
   const descriptionEn = cleanDescPt ? resolveEnglishFromPortuguese(cleanDescPt).slice(0, 2000) : '';
 
-  const activeUser = adminAuth.currentUser;
+  const activeUser = auth.currentUser;
   const uploadedByUid = (activeUser?.uid || 'admin').slice(0, 128);
   const uploadedByEmail = (activeUser?.email || BOOTSTRAP_ADMIN_EMAIL).slice(0, 180);
 
   onProgress?.(30);
-  const assetRef = doc(adminDb, 'media_assets', assetId);
+  const assetRef = doc(db, 'media_assets', assetId);
   const prevSnap = existingAssetId ? await getDoc(assetRef).catch(() => null) : null;
   const prevExists = Boolean(prevSnap?.exists());
 
   if (prevExists) {
-    await deleteSubcollectionChunks(adminDb, 'media_assets', assetId).catch(() => undefined);
+    await deleteSubcollectionChunks(db, 'media_assets', assetId).catch(() => undefined);
   }
 
   const url = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
@@ -814,7 +807,7 @@ export async function uploadOriginalImageAsset(options: {
   }
 
   try {
-    await writeChunksInBatches(adminDb, 'media_assets', assetId, bytes, onProgress, 35, 96);
+    await writeChunksInBatches(db, 'media_assets', assetId, bytes, onProgress, 35, 96);
   } catch (err) {
     if (!prevExists) {
       await deleteChunkedDocument('media_assets', assetId).catch(() => undefined);
@@ -884,10 +877,9 @@ export async function resolveMediaAssetUrl(mediaUrl: string): Promise<string> {
   }
 
   const loadPromise = (async () => {
-    const readDb = adminAuth.currentUser ? adminDb : db;
     const [metaSnap, chunksSnap] = await Promise.all([
-      getDoc(doc(readDb, 'media_assets', assetId)).catch(() => null),
-      getDocs(query(collection(readDb, 'media_assets', assetId, 'chunks'), limit(150))),
+      getDoc(doc(db, 'media_assets', assetId)).catch(() => null),
+      getDocs(query(collection(db, 'media_assets', assetId, 'chunks'), limit(150))),
     ]);
 
     const metaData = metaSnap?.exists()
@@ -1022,10 +1014,10 @@ export async function uploadFinanceReceiptFile(
   const bytes = new Uint8Array(buffer);
   const fileId = makeClientId('finf');
   const chunkCount = Math.max(1, Math.ceil(bytes.length / RAW_CHUNK_BYTES));
-  const uploadedByUid = (adminAuth.currentUser?.uid || 'admin').slice(0, 128);
+  const uploadedByUid = (auth.currentUser?.uid || 'admin').slice(0, 128);
   onProgress?.(30);
 
-  await setDoc(doc(adminDb, 'finance_files', fileId), {
+  await setDoc(doc(db, 'finance_files', fileId), {
     id: fileId,
     fileName: cleanName,
     contentType,
@@ -1036,7 +1028,7 @@ export async function uploadFinanceReceiptFile(
   });
 
   try {
-    await writeChunksInBatches(adminDb, 'finance_files', fileId, bytes, onProgress, 35, 96);
+    await writeChunksInBatches(db, 'finance_files', fileId, bytes, onProgress, 35, 96);
   } catch (err) {
     await deleteChunkedDocument('finance_files', fileId).catch(() => undefined);
     throw err;
@@ -1070,8 +1062,8 @@ export async function resolveFinanceAttachmentUrl(
 
   const loadPromise = (async () => {
     const [metaSnap, chunksSnap] = await Promise.all([
-      getDoc(doc(adminDb, 'finance_files', fileId)).catch(() => null),
-      getDocs(query(collection(adminDb, 'finance_files', fileId, 'chunks'), limit(150))),
+      getDoc(doc(db, 'finance_files', fileId)).catch(() => null),
+      getDocs(query(collection(db, 'finance_files', fileId, 'chunks'), limit(150))),
     ]);
 
     const sorted = chunksSnap.docs

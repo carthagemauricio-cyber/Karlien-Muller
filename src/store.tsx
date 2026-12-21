@@ -22,15 +22,13 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
-  onIdTokenChanged,
+  onAuthStateChanged,
   updateProfile,
   User,
 } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import i18n from './i18n/config';
 import {
-  adminAuth,
-  adminDb,
   auth,
   BOOTSTRAP_ADMIN_EMAIL,
   changeSharedAdminPassword,
@@ -38,8 +36,6 @@ import {
   db,
   deleteChunkedDocument,
   extractFirestoreBookFileId,
-  getAdminSessionExpiryIso,
-  getAdminSessionRemainingMs,
   getStorageErrorCode,
   handleFirestoreError,
   invalidateMediaAssetCache,
@@ -48,6 +44,7 @@ import {
   refreshMemberAuthUser,
   sendAdminPasswordReset,
   signInAdminWithEmail,
+  signInAdminWithGoogle,
   signOutSharedAdmin,
   uploadOriginalImageAsset,
   verifyAuthorizedAdmin,
@@ -133,11 +130,11 @@ interface ChurchContextValue {
   adminAuthenticated: boolean;
   adminUser: User | null;
   adminRecord: AdminUserRecord | null;
-  adminSessionExpiresAt: string | null;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   hasFinanceAccess: boolean;
   hasSectionAccess: (section: AdminSectionPermission) => boolean;
+  loginAdminWithGoogle: () => Promise<void>;
   loginAdmin: (email: string, password: string) => Promise<void>;
   logoutAdmin: () => Promise<void>;
   changeAdminPassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -393,7 +390,7 @@ async function syncMediaPublishedForUrl(url: string | undefined, publish: boolea
   const assetId = extractFirestoreMediaAssetId(url);
   if (!assetId) return;
   try {
-    const assetRef = doc(adminDb, 'media_assets', assetId);
+    const assetRef = doc(db, 'media_assets', assetId);
     const snap = await getDoc(assetRef).catch(() => null);
     if (!snap || !snap.exists()) return;
     const updates: Record<string, unknown> = {
@@ -458,16 +455,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [hasFirestoreSeed, setHasFirestoreSeed] = useState(false);
 
-  // Member Email/Password Authentication state
+  // Unified Firebase Authentication state (single auth & db instance)
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // Firebase Individual Administrator Authentication state (isolated adminAuth instance)
+  // Derived Administrator authorization state (Custom Claims + active /admins/{uid} + verified owner)
   const [adminAuthReady, setAdminAuthReady] = useState(false);
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [adminUser, setAdminUser] = useState<User | null>(null);
   const [adminRecord, setAdminRecord] = useState<AdminUserRecord | null>(null);
-  const [adminSessionExpiresAt, setAdminSessionExpiresAt] = useState<string | null>(null);
 
   const isAdmin = adminAuthenticated && Boolean(adminRecord);
   const isSuperAdmin = adminAuthenticated && adminRecord?.role === 'super_admin';
@@ -504,7 +500,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setAdminAuthenticated(false);
     setAdminUser(null);
     setAdminRecord(null);
-    setAdminSessionExpiresAt(null);
     setPrayerRequests([]);
     setAllTestimonies([]);
     setMembers([]);
@@ -521,26 +516,16 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return false;
       }
 
-      const remainingMs = await getAdminSessionRemainingMs(user);
-      if (remainingMs <= 0) {
-        await signOutSharedAdmin().catch(() => undefined);
-        clearPrivateAdminState();
-        setAdminAuthReady(true);
-        return false;
-      }
-
       try {
         const verification = await verifyAuthorizedAdmin(user);
         if (!verification.authorized || !verification.record) {
-          await signOutSharedAdmin().catch(() => undefined);
+          // Keep ordinary members signed in; simply clear any admin state
           clearPrivateAdminState();
           setAdminAuthReady(true);
           return false;
         }
-        const expiresAt = await getAdminSessionExpiryIso(user);
         setAdminUser(user);
         setAdminRecord(verification.record);
-        setAdminSessionExpiresAt(expiresAt);
         setAdminAuthenticated(true);
         setAdminAuthReady(true);
         return true;
@@ -553,45 +538,18 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [clearPrivateAdminState]
   );
 
-  // Listen to isolated Admin Firebase Auth state
+  // Single unified Firebase Auth listener (restores persistent session across reloads)
   useEffect(() => {
-    const unsub = onIdTokenChanged(adminAuth, (user) => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      if (!user) {
+        setMemberProfile(null);
+      }
+      setAuthReady(true);
       void syncAdminAuthState(user);
     });
     return () => unsub();
   }, [syncAdminAuthState]);
-
-  // Enforce automatic admin session expiration timer
-  useEffect(() => {
-    if (!adminAuthenticated || !adminSessionExpiresAt) return undefined;
-    const msUntilExpiry = Date.parse(adminSessionExpiresAt) - Date.now();
-    if (!Number.isFinite(msUntilExpiry) || msUntilExpiry <= 0) {
-      void signOutSharedAdmin().finally(() => {
-        clearPrivateAdminState();
-        toast.error(
-          i18n.t(
-            'adminLogin.sessionExpiredNotice',
-            'A sessão administrativa expirou. Inicie sessão novamente.'
-          )
-        );
-      });
-      return undefined;
-    }
-
-    const timer = window.setTimeout(() => {
-      void signOutSharedAdmin().finally(() => {
-        clearPrivateAdminState();
-        toast.error(
-          i18n.t(
-            'adminLogin.sessionExpiredNotice',
-            'A sessão administrativa expirou. Inicie sessão novamente.'
-          )
-        );
-      });
-    }, msUntilExpiry);
-
-    return () => window.clearTimeout(timer);
-  }, [adminAuthenticated, adminSessionExpiresAt, clearPrivateAdminState]);
 
   // Real-time revocation listener: if an active admin account is disabled or removed, end session immediately
   useEffect(() => {
@@ -599,7 +557,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const emailLower = (adminUser.email || '').trim().toLowerCase();
     if (emailLower === BOOTSTRAP_ADMIN_EMAIL) return undefined;
 
-    const adminDocRef = doc(adminDb, 'admins', adminUser.uid);
+    const adminDocRef = doc(db, 'admins', adminUser.uid);
     const unsub = onSnapshot(
       adminDocRef,
       (snap) => {
@@ -651,18 +609,6 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => unsub();
   }, [adminAuthenticated, adminUser?.uid, adminUser?.email, adminUser?.displayName, clearPrivateAdminState]);
 
-  // Listen to Firebase Member Email/Password Authentication strictly for Member Area & Prayer tracking
-  useEffect(() => {
-    const unsub = onIdTokenChanged(auth, (user) => {
-      setCurrentUser(user);
-      if (!user) {
-        setMemberProfile(null);
-      }
-      setAuthReady(true);
-    });
-    return () => unsub();
-  }, []);
-
   // Real-time listener for the signed-in member's own profile document
   useEffect(() => {
     if (!authReady || !currentUser?.uid) {
@@ -699,11 +645,18 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return refreshed;
   }, []);
 
+  const loginAdminWithGoogle = useCallback(async () => {
+    const result = await signInAdminWithGoogle();
+    setAdminUser(result.user);
+    setAdminRecord(result.record);
+    setAdminAuthenticated(true);
+    setAdminAuthReady(true);
+  }, []);
+
   const loginAdmin = useCallback(async (email: string, password: string) => {
     const result = await signInAdminWithEmail(email, password);
     setAdminUser(result.user);
     setAdminRecord(result.record);
-    setAdminSessionExpiresAt(result.expiresAt);
     setAdminAuthenticated(true);
     setAdminAuthReady(true);
   }, []);
@@ -715,14 +668,13 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const changeAdminPassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
-      const res = await changeSharedAdminPassword(currentPassword, newPassword);
-      setAdminSessionExpiresAt(res.expiresAt);
+      await changeSharedAdminPassword(currentPassword, newPassword);
     },
     []
   );
 
   const recheckAdminSession = useCallback(async (): Promise<boolean> => {
-    return syncAdminAuthState(adminAuth.currentUser);
+    return syncAdminAuthState(auth.currentUser);
   }, [syncAdminAuthState]);
 
   const refreshPublicData = useCallback(async () => {
@@ -829,7 +781,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const refreshAdminData = useCallback(async () => {
-    if (!adminAuthenticated || !adminAuth.currentUser) return;
+    if (!adminAuthenticated || !auth.currentUser) return;
     try {
       const [
         siteSnap,
@@ -846,22 +798,22 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         financeTxSnap,
         adminSnap,
       ] = await Promise.all([
-        getDoc(doc(adminDb, 'site_content', 'main')).catch(() => null),
-        getDocs(query(collection(adminDb, 'church_schedules'), limit(100))).catch(() => null),
-        getDocs(query(collection(adminDb, 'announcements'), limit(100))).catch(() => null),
-        getDocs(query(collection(adminDb, 'sermons'), limit(120))).catch(() => null),
-        getDocs(query(collection(adminDb, 'events'), limit(100))).catch(() => null),
-        getDocs(query(collection(adminDb, 'prayer_requests'), limit(200))).catch(() => null),
-        getDocs(query(collection(adminDb, 'testimonies'), limit(200))).catch(() => null),
-        getDocs(query(collection(adminDb, 'books'), limit(200))).catch(() => null),
-        getDocs(query(collection(adminDb, 'media_assets'), limit(250))).catch(() => null),
-        getDocs(query(collection(adminDb, 'members'), limit(300))).catch(() => null),
-        getDoc(doc(adminDb, 'finance_public', 'summary')).catch(() => null),
+        getDoc(doc(db, 'site_content', 'main')).catch(() => null),
+        getDocs(query(collection(db, 'church_schedules'), limit(100))).catch(() => null),
+        getDocs(query(collection(db, 'announcements'), limit(100))).catch(() => null),
+        getDocs(query(collection(db, 'sermons'), limit(120))).catch(() => null),
+        getDocs(query(collection(db, 'events'), limit(100))).catch(() => null),
+        getDocs(query(collection(db, 'prayer_requests'), limit(200))).catch(() => null),
+        getDocs(query(collection(db, 'testimonies'), limit(200))).catch(() => null),
+        getDocs(query(collection(db, 'books'), limit(200))).catch(() => null),
+        getDocs(query(collection(db, 'media_assets'), limit(250))).catch(() => null),
+        getDocs(query(collection(db, 'members'), limit(300))).catch(() => null),
+        getDoc(doc(db, 'finance_public', 'summary')).catch(() => null),
         hasFinanceAccess
-          ? getDocs(query(collection(adminDb, 'finance_transactions'), limit(500))).catch(() => null)
+          ? getDocs(query(collection(db, 'finance_transactions'), limit(500))).catch(() => null)
           : Promise.resolve(null),
         isSuperAdmin
-          ? getDocs(query(collection(adminDb, 'admins'), limit(100))).catch(() => null)
+          ? getDocs(query(collection(db, 'admins'), limit(100))).catch(() => null)
           : Promise.resolve(null),
       ]);
 
@@ -1374,7 +1326,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // --- Helper to get current Admin actor identity ---
   const getAdminActor = (): { uid: string; email: string; displayName: string } => {
-    const u = adminAuth.currentUser;
+    const u = auth.currentUser;
     if (!u || !adminAuthenticated) {
       throw new Error('auth/admin-not-authorized');
     }
@@ -1391,8 +1343,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ): Promise<PublicFinanceSummary> => {
     const actor = getAdminActor();
     const [txSnap, existingSummarySnap] = await Promise.all([
-      getDocs(query(collection(adminDb, 'finance_transactions'), limit(500))),
-      getDoc(doc(adminDb, 'finance_public', 'summary')).catch(() => null),
+      getDocs(query(collection(db, 'finance_transactions'), limit(500))),
+      getDoc(doc(db, 'finance_public', 'summary')).catch(() => null),
     ]);
 
     const transactions: FinanceTransaction[] = txSnap.docs.map((d) => {
@@ -1434,7 +1386,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
 
     await setDoc(
-      doc(adminDb, 'finance_public', 'summary'),
+      doc(db, 'finance_public', 'summary'),
       stripUndefined({
         ...payload,
         updatedAt: serverTimestamp(),
@@ -1452,7 +1404,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const saveSiteContent = async (content: SiteContent) => {
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'site_content', 'main');
+      const docRef = doc(db, 'site_content', 'main');
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<SiteContent>) : {};
 
@@ -1549,7 +1501,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = schedule.id || makeId('sched');
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'church_schedules', id);
+      const docRef = doc(db, 'church_schedules', id);
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<ChurchSchedule>) : {};
 
@@ -1602,7 +1554,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteSchedule = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'church_schedules', id));
+      await deleteDoc(doc(db, 'church_schedules', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `church_schedules/${id}`, {
@@ -1615,7 +1567,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = announcement.id || makeId('ann');
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'announcements', id);
+      const docRef = doc(db, 'announcements', id);
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<Announcement>) : {};
 
@@ -1650,7 +1602,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteAnnouncement = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'announcements', id));
+      await deleteDoc(doc(db, 'announcements', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `announcements/${id}`, {
@@ -1663,7 +1615,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = sermon.id || makeId('sermon');
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'sermons', id);
+      const docRef = doc(db, 'sermons', id);
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<Sermon>) : {};
 
@@ -1703,7 +1655,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteSermon = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'sermons', id));
+      await deleteDoc(doc(db, 'sermons', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `sermons/${id}`, { useAdminAuth: true });
@@ -1714,7 +1666,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = eventItem.id || makeId('event');
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'events', id);
+      const docRef = doc(db, 'events', id);
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<ChurchEvent>) : {};
 
@@ -1763,7 +1715,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteEvent = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'events', id));
+      await deleteDoc(doc(db, 'events', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `events/${id}`, { useAdminAuth: true });
@@ -1775,7 +1727,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = book.id || makeId('book');
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'books', id);
+      const docRef = doc(db, 'books', id);
       const prevSnap = await getDoc(docRef).catch(() => null);
       const prevExists = Boolean(prevSnap?.exists());
       const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<DigitalBook>) : {};
@@ -1832,7 +1784,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       const fileId = extractFirestoreBookFileId(pdfUrl, pdfStoragePath);
       if (fileId) {
-        await updateDoc(doc(adminDb, 'book_files', fileId), {
+        await updateDoc(doc(db, 'book_files', fileId), {
           isPublished,
           updatedAt: serverTimestamp(),
         }).catch(() => undefined);
@@ -1853,7 +1805,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const toggleBookPublished = async (id: string, isPublished: boolean) => {
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'books', id);
+      const docRef = doc(db, 'books', id);
       const snap = await getDoc(docRef);
       if (!snap.exists()) return;
       const data = snap.data() as Partial<DigitalBook>;
@@ -1865,7 +1817,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       const fileId = extractFirestoreBookFileId(data.pdfUrl, data.pdfStoragePath);
       if (fileId) {
-        await updateDoc(doc(adminDb, 'book_files', fileId), {
+        await updateDoc(doc(db, 'book_files', fileId), {
           isPublished: Boolean(isPublished),
           updatedAt: serverTimestamp(),
         }).catch(() => undefined);
@@ -1884,7 +1836,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteBook = async (book: DigitalBook) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'books', book.id));
+      await deleteDoc(doc(db, 'books', book.id));
       const fileId = extractFirestoreBookFileId(book.pdfUrl, book.pdfStoragePath);
       if (fileId) {
         await deleteChunkedDocument('book_files', fileId).catch(() => undefined);
@@ -1935,7 +1887,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'media_assets', assetId);
+      const docRef = doc(db, 'media_assets', assetId);
       const prevSnap = await getDoc(docRef);
       if (!prevSnap.exists()) return;
       const prev = prevSnap.data() as Partial<MediaAsset>;
@@ -2005,7 +1957,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isPublished) {
         payload.publishedAt = serverTimestamp();
       }
-      await updateDoc(doc(adminDb, 'media_assets', assetId), payload);
+      await updateDoc(doc(db, 'media_assets', assetId), payload);
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`, {
@@ -2072,7 +2024,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (adminNotes !== undefined) {
         updates.adminNotes = adminNotes.trim().slice(0, 1000);
       }
-      await updateDoc(doc(adminDb, 'prayer_requests', id), updates);
+      await updateDoc(doc(db, 'prayer_requests', id), updates);
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`, {
@@ -2099,7 +2051,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (status) {
         updates.status = status;
       }
-      await updateDoc(doc(adminDb, 'prayer_requests', id), updates);
+      await updateDoc(doc(db, 'prayer_requests', id), updates);
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`, {
@@ -2111,7 +2063,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deletePrayerRequest = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'prayer_requests', id));
+      await deleteDoc(doc(db, 'prayer_requests', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `prayer_requests/${id}`, {
@@ -2152,7 +2104,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     try {
       getAdminActor();
-      const docRef = doc(adminDb, 'testimonies', id);
+      const docRef = doc(db, 'testimonies', id);
       const prevSnap = await getDoc(docRef);
       if (!prevSnap.exists()) return;
       const prev = prevSnap.data() as Partial<Testimony>;
@@ -2208,7 +2160,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteTestimony = async (id: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'testimonies', id));
+      await deleteDoc(doc(db, 'testimonies', id));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `testimonies/${id}`, {
@@ -2221,7 +2173,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const cleanUid = (member.uid || '').trim() || makeId('member');
     try {
       getAdminActor();
-      const memberRef = doc(adminDb, 'members', cleanUid);
+      const memberRef = doc(db, 'members', cleanUid);
       const existingSnap = await getDoc(memberRef).catch(() => null);
       const existingExists = Boolean(existingSnap?.exists());
 
@@ -2259,7 +2211,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const deleteMemberProfile = async (uid: string) => {
     try {
       getAdminActor();
-      await deleteDoc(doc(adminDb, 'members', uid));
+      await deleteDoc(doc(db, 'members', uid));
       await refreshAdminData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `members/${uid}`, {
@@ -2270,7 +2222,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Member client-side self-profile sync & permitted profile updates
   const syncOwnMemberProfile = useCallback(async (user: User) => {
-    if (!user?.uid) return;
+    if (!user?.uid || isAdmin) return;
     try {
       const cleanName = (
         user.displayName?.trim() ||
@@ -2310,7 +2262,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // Non-fatal silent background profile sync
     }
-  }, []);
+  }, [isAdmin]);
 
   const updateOwnMemberProfile: ChurchContextValue['updateOwnMemberProfile'] = async (updates) => {
     const user = auth.currentUser;
@@ -2393,7 +2345,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updatedAt: serverTimestamp(),
     });
 
-    await setDoc(doc(adminDb, 'admins', uid), docPayload);
+    await setDoc(doc(db, 'admins', uid), docPayload);
     await refreshAdminData();
     return { uid, email: cleanEmail };
   };
@@ -2403,7 +2355,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!isSuperAdmin) {
       throw new Error('permission-denied');
     }
-    const docRef = doc(adminDb, 'admins', uid);
+    const docRef = doc(db, 'admins', uid);
     const snap = await getDoc(docRef);
     if (!snap.exists()) return;
     const prev = snap.data() as Partial<AdminUserRecord>;
@@ -2440,7 +2392,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!isSuperAdmin) {
       throw new Error('permission-denied');
     }
-    await deleteDoc(doc(adminDb, 'admins', uid));
+    await deleteDoc(doc(db, 'admins', uid));
     await refreshAdminData();
   };
 
@@ -2483,7 +2435,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         throw new Error('finance/description-required');
       }
 
-      const txSnap = await getDocs(query(collection(adminDb, 'finance_transactions'), limit(500)));
+      const txSnap = await getDocs(query(collection(db, 'finance_transactions'), limit(500)));
       const existingList = txSnap.docs.map((d) => d.data() as FinanceTransaction);
       const txId = makeId('fin');
       const logId = makeId('flog');
@@ -2546,9 +2498,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         createdAt: serverTimestamp(),
       };
 
-      const batch = writeBatch(adminDb);
-      batch.set(doc(adminDb, 'finance_transactions', txId), txDocData);
-      batch.set(doc(adminDb, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'finance_transactions', txId), txDocData);
+      batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
       await batch.commit();
 
       await recomputeAndSavePublicFinanceSummary().catch(() => undefined);
@@ -2577,7 +2529,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     try {
       const actor = getAdminActor();
-      const txRef = doc(adminDb, 'finance_transactions', txId);
+      const txRef = doc(db, 'finance_transactions', txId);
       const snap = await getDoc(txRef);
       if (!snap.exists()) throw new Error('finance/not-found');
 
@@ -2661,9 +2613,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         createdAt: serverTimestamp(),
       };
 
-      const batch = writeBatch(adminDb);
+      const batch = writeBatch(db);
       batch.update(txRef, nextPayload);
-      batch.set(doc(adminDb, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
+      batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), logDocData);
       await batch.commit();
 
       await recomputeAndSavePublicFinanceSummary().catch(() => undefined);
@@ -2686,14 +2638,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         throw new Error('finance/reversal-reason-required');
       }
 
-      const txRef = doc(adminDb, 'finance_transactions', txId);
+      const txRef = doc(db, 'finance_transactions', txId);
       const snap = await getDoc(txRef);
       if (!snap.exists()) throw new Error('finance/not-found');
       const existingTx = snap.data() as FinanceTransaction;
       if (existingTx.status === 'reversed') return;
 
       const logId = makeId('flog');
-      const batch = writeBatch(adminDb);
+      const batch = writeBatch(db);
       batch.update(txRef, {
         status: 'reversed',
         reversalReason: cleanReason,
@@ -2704,7 +2656,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedByEmail: actor.email,
         updatedAt: serverTimestamp(),
       });
-      batch.set(doc(adminDb, 'finance_transactions', txId, 'audit_logs', logId), {
+      batch.set(doc(db, 'finance_transactions', txId, 'audit_logs', logId), {
         id: logId,
         transactionId: txId,
         referenceCode: existingTx.referenceCode,
@@ -2734,7 +2686,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const snap = await getDocs(
-        query(collection(adminDb, 'finance_transactions', txId, 'audit_logs'), limit(50))
+        query(collection(db, 'finance_transactions', txId, 'audit_logs'), limit(50))
       );
       return snap.docs
         .map((d) => {
@@ -2781,10 +2733,10 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const initializeMinistryDefaults = async () => {
     try {
       getAdminActor();
-      const batch = writeBatch(adminDb);
+      const batch = writeBatch(db);
 
       batch.set(
-        doc(adminDb, 'site_content', 'main'),
+        doc(db, 'site_content', 'main'),
         stripUndefined({
           ...DEFAULT_SITE_CONTENT,
           updatedAt: serverTimestamp(),
@@ -2793,25 +2745,25 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       for (const s of DEFAULT_SCHEDULES) {
         batch.set(
-          doc(adminDb, 'church_schedules', s.id),
+          doc(db, 'church_schedules', s.id),
           stripUndefined({ ...s, updatedAt: serverTimestamp() })
         );
       }
       for (const a of DEFAULT_ANNOUNCEMENTS) {
         batch.set(
-          doc(adminDb, 'announcements', a.id),
+          doc(db, 'announcements', a.id),
           stripUndefined({ ...a, updatedAt: serverTimestamp() })
         );
       }
       for (const sr of DEFAULT_SERMONS) {
         batch.set(
-          doc(adminDb, 'sermons', sr.id),
+          doc(db, 'sermons', sr.id),
           stripUndefined({ ...sr, updatedAt: serverTimestamp() })
         );
       }
       for (const ev of DEFAULT_EVENTS) {
         batch.set(
-          doc(adminDb, 'events', ev.id),
+          doc(db, 'events', ev.id),
           stripUndefined({ ...ev, updatedAt: serverTimestamp() })
         );
       }
@@ -2855,11 +2807,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       adminAuthenticated,
       adminUser,
       adminRecord,
-      adminSessionExpiresAt,
       isAdmin,
       isSuperAdmin,
       hasFinanceAccess,
       hasSectionAccess,
+      loginAdminWithGoogle,
       loginAdmin,
       logoutAdmin,
       changeAdminPassword,
@@ -2932,11 +2884,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       adminAuthenticated,
       adminUser,
       adminRecord,
-      adminSessionExpiresAt,
       isAdmin,
       isSuperAdmin,
       hasFinanceAccess,
       hasSectionAccess,
+      loginAdminWithGoogle,
       loginAdmin,
       logoutAdmin,
       changeAdminPassword,

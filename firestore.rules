@@ -43,7 +43,7 @@ service cloud.firestore {
       return !(key in data) || (data[key] is list);
     }
 
-    // --- Admin Role Helpers (Firebase Auth + /admins/{uid} + verified bootstrap owner) ---
+    // --- Admin Role Helpers (Verified project owner + active /admins/{uid}) ---
     function isBootstrapAdmin() {
       return isSignedIn()
         && ('email' in request.auth.token)

@@ -26,6 +26,7 @@
     "learnMore": "Learn more",
     "viewAll": "View all",
     "loading": "Loading...",
+    "restoringSession": "Verifying your session...",
     "save": "Save changes",
     "saving": "Saving...",
     "cancel": "Cancel",
@@ -376,7 +377,16 @@
     "confirmPasswordPlaceholder": "Re-enter new password",
     "minEightPlaceholder": "Minimum 8 characters",
     "hidePassword": "Hide password",
-    "showPassword": "Show password"
+    "showPassword": "Show password",
+    "memberRestrictedTitle": "Restricted Administrator Access",
+    "memberRestrictedDesc": "The account {{email}} is signed in as a member and does not have administrator permissions.",
+    "goToMemberArea": "Go to Member Area",
+    "googleSignInBtn": "Continue with Google",
+    "switchGoogleAdminBtn": "Switch to Admin Google Account",
+    "useEmailPasswordToggle": "Use email and password",
+    "backToGoogleOption": "Back to Google sign-in",
+    "googlePopupClosed": "The Google sign-in window was closed before completing.",
+    "googlePopupBlocked": "Your browser blocked the sign-in popup. Allow popups for this site and try again."
   },
   "library": {
     "eyebrow": "Edification & Study",

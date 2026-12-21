@@ -1,0 +1,524 @@
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useChurchStore } from '../store';
+import {
+  getFirebaseErrorCode,
+  resendAdminVerificationEmail,
+  sendAdminPasswordReset,
+} from '../lib/firebase';
+import { MinistryLogo } from '../components/MinistryLogo';
+import { AdminRole, PublicSection } from '../types';
+
+interface AdminLoginPageProps {
+  onNavigate?: (section: PublicSection) => void;
+}
+
+export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) => {
+  const { t } = useTranslation();
+  const {
+    siteContent,
+    authReady,
+    currentUser,
+    adminAuthReady,
+    adminAuthenticated,
+    adminUser,
+    adminRecord,
+    adminSessionExpiresAt,
+    loginAdmin,
+    logoutAdmin,
+  } = useChurchStore();
+
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const navigateTo = (section: PublicSection) => {
+    if (onNavigate) {
+      onNavigate(section);
+    } else if (typeof window !== 'undefined') {
+      window.location.hash = `#${section}`;
+    }
+  };
+
+  const getRoleLabel = (role?: AdminRole): string => {
+    switch (role) {
+      case 'super_admin':
+        return t('admin.roleSuperAdmin');
+      case 'editor':
+        return t('admin.roleEditor');
+      case 'treasurer':
+        return t('admin.roleTreasurer');
+      default:
+        return t('admin.roleAdmin');
+    }
+  };
+
+  const mapAdminAuthError = (err: unknown): { code: string; message: string } => {
+    const code = getFirebaseErrorCode(err);
+    switch (code) {
+      case 'auth/invalid-email':
+        return { code, message: t('adminLogin.invalidEmail') };
+      case 'auth/missing-password':
+        return { code, message: t('adminLogin.passwordRequired') };
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+      case 'auth/invalid-login-credentials':
+      case 'auth/user-not-found':
+        return { code, message: t('adminLogin.invalidPassword') };
+      case 'auth/too-many-requests':
+        return { code, message: t('adminLogin.tooManyAttemptsGeneric') };
+      case 'auth/operation-not-allowed':
+        return { code, message: t('adminLogin.emailPasswordDisabled') };
+      case 'auth/admin-disabled':
+      case 'auth/user-disabled':
+        return { code, message: t('adminLogin.userDisabled') };
+      case 'auth/email-not-verified-owner':
+        return { code, message: t('adminLogin.emailNotVerifiedOwner') };
+      case 'auth/admin-not-authorized':
+      case 'permission-denied':
+      case 'firestore/permission-denied':
+        return { code, message: t('adminLogin.adminNotAuthorized') };
+      case 'auth/network-request-failed':
+        return { code, message: t('adminLogin.networkError') };
+      default:
+        return { code, message: t('common.system_error') };
+    }
+  };
+
+  if (!authReady || !adminAuthReady) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16 text-center text-sm text-[#486581]">
+        {t('common.restoringSession')}
+      </div>
+    );
+  }
+
+  // Signed in as an ordinary member without administrator permissions
+  if (currentUser && !adminAuthenticated) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-12 sm:py-16">
+        <div className="sacred-surface rounded-3xl p-6 sm:p-10 text-center space-y-6 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+          <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center mx-auto">
+            <ShieldAlert size={32} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-700">
+              {t('adminLogin.areaTitle')}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+              {t('adminLogin.memberRestrictedTitle')}
+            </h1>
+            <p className="text-sm text-[#486581] leading-relaxed">
+              {t('adminLogin.memberRestrictedDesc', { email: currentUser.email || '' })}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              onClick={() => navigateTo('member')}
+              className="flex-1 min-h-[48px] px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
+            >
+              {t('adminLogin.goToMemberArea')}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutAdmin();
+                toast.success(t('adminLogin.loggedOutSuccess'));
+              }}
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50"
+            >
+              <LogOut size={16} />
+              <span>{t('admin.signOutBtn')}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Active administrator session
+  if (adminAuthenticated) {
+    const formattedExpiry = adminSessionExpiresAt
+      ? new Date(adminSessionExpiresAt).toLocaleString()
+      : null;
+    const displayName = adminRecord?.displayName || adminUser?.displayName || adminUser?.email || '';
+
+    return (
+      <div className="max-w-lg mx-auto px-4 py-12 sm:py-16">
+        <div className="sacred-surface rounded-3xl p-6 sm:p-10 text-center space-y-6 relative overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+          <div className="w-16 h-16 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
+            <ShieldCheck size={32} />
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
+              {t('adminLogin.areaTitle')}
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+              {t('adminLogin.activeSessionTitle')}
+            </h1>
+            {displayName && (
+              <p className="text-sm font-semibold text-[#102A43]">{displayName}</p>
+            )}
+            {adminUser?.email && adminUser.email !== displayName && (
+              <p className="text-xs text-[#486581]">{adminUser.email}</p>
+            )}
+            <div className="pt-1">
+              <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-xs font-bold">
+                {getRoleLabel(adminRecord?.role)}
+              </span>
+            </div>
+            {formattedExpiry && (
+              <p className="text-xs text-[#627D98] pt-1">
+                {t('adminLogin.sessionExpiresAt', { time: formattedExpiry })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              onClick={() => navigateTo('admin')}
+              className="flex-1 min-h-[48px] px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
+            >
+              {t('adminLogin.goToDashboard')}
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await logoutAdmin();
+                toast.success(t('adminLogin.loggedOutSuccess'));
+              }}
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50"
+            >
+              <LogOut size={16} />
+              <span>{t('admin.signOutBtn')}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setErrorCode(null);
+    setInfoMessage(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setErrorMessage(t('adminLogin.emailRequired'));
+      return;
+    }
+    if (!password) {
+      setErrorMessage(t('adminLogin.passwordRequired'));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await loginAdmin(cleanEmail, password);
+      setPassword('');
+      toast.success(t('adminLogin.welcomeSuccess'));
+      navigateTo('admin');
+    } catch (err) {
+      const mapped = mapAdminAuthError(err);
+      setErrorCode(mapped.code);
+      setErrorMessage(mapped.message);
+      toast.error(mapped.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setErrorCode(null);
+    setInfoMessage(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      setErrorMessage(t('adminLogin.emailRequired'));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await sendAdminPasswordReset(cleanEmail);
+      const msg = t('adminLogin.resetEmailSent');
+      setInfoMessage(msg);
+      toast.success(msg);
+    } catch (err) {
+      const code = getFirebaseErrorCode(err);
+      if (code === 'auth/user-not-found') {
+        // Avoid user enumeration on password reset
+        const msg = t('adminLogin.resetEmailSent');
+        setInfoMessage(msg);
+        toast.success(msg);
+      } else {
+        const mapped = mapAdminAuthError(err);
+        setErrorCode(mapped.code);
+        setErrorMessage(mapped.message);
+        toast.error(mapped.message);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOwnerVerification = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) return;
+    setResendingVerification(true);
+    try {
+      await resendAdminVerificationEmail(cleanEmail, password);
+      const msg = t('adminLogin.verificationSentSuccess');
+      setInfoMessage(msg);
+      toast.success(msg);
+    } catch (err) {
+      const mapped = mapAdminAuthError(err);
+      setErrorMessage(mapped.message);
+      toast.error(mapped.message);
+    } finally {
+      setResendingVerification(false);
+    }
+  };
+
+  const inputClass =
+    'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
+
+  return (
+    <div className="max-w-md mx-auto px-4 py-12 sm:py-20">
+      <div className="sacred-surface rounded-3xl p-6 sm:p-9 space-y-6 relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+        <div
+          className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
+          aria-hidden="true"
+        >
+          <MinistryLogo
+            logoImageUrl={siteContent.logoImageUrl}
+            variant="watermark"
+            tone="light-bg"
+            className="w-52 h-52 opacity-[0.045]"
+          />
+        </div>
+
+        <div className="relative z-10 text-center space-y-3 pt-1">
+          <div className="flex justify-center">
+            <MinistryLogo
+              logoImageUrl={siteContent.logoImageUrl}
+              size="md"
+              variant="medallion"
+            />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+            {mode === 'login' ? t('adminLogin.areaTitle') : t('adminLogin.forgotTitle')}
+          </h1>
+          <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+            {mode === 'login' ? t('adminLogin.subtitle') : t('adminLogin.forgotSubtitle')}
+          </p>
+        </div>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 space-y-2.5"
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+              <span>{errorMessage}</span>
+            </div>
+            {errorCode === 'auth/email-not-verified-owner' && password && (
+              <button
+                type="button"
+                disabled={resendingVerification}
+                onClick={() => void handleResendOwnerVerification()}
+                className="w-full sm:w-auto px-4 min-h-[40px] rounded-lg bg-white border border-red-300 text-xs font-semibold text-red-800 hover:bg-red-100/60 disabled:opacity-60"
+              >
+                {resendingVerification
+                  ? t('common.loading')
+                  : t('adminLogin.resendVerificationBtn')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {infoMessage && (
+          <div
+            role="status"
+            className="relative z-10 rounded-xl bg-[#E6F5F0] border border-[#13B981]/40 px-4 py-3 text-xs sm:text-sm text-[#065F46] flex items-start gap-2.5"
+          >
+            <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[#087F5B]" />
+            <span>{infoMessage}</span>
+          </div>
+        )}
+
+        {mode === 'login' ? (
+          <form onSubmit={handleLoginSubmit} className="relative z-10 space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-login-email"
+                className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+              >
+                {t('adminLogin.emailLabel')}
+              </label>
+              <div className="relative">
+                <Mail
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                />
+                <input
+                  id="admin-login-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t('adminLogin.emailPlaceholder')}
+                  className={`${inputClass} pl-10`}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="admin-login-password"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                >
+                  {t('adminLogin.passwordLabel')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setErrorMessage(null);
+                    setErrorCode(null);
+                    setInfoMessage(null);
+                  }}
+                  className="text-xs font-semibold text-[#0756B8] hover:underline"
+                >
+                  {t('adminLogin.forgotPasswordLink')}
+                </button>
+              </div>
+              <div className="relative">
+                <Lock
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                />
+                <input
+                  id="admin-login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t('adminLogin.passwordPlaceholder')}
+                  className={`${inputClass} pl-10 pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? t('adminLogin.hidePassword')
+                      : t('adminLogin.showPassword')
+                  }
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
+            >
+              <ShieldCheck size={17} />
+              <span>
+                {submitting ? t('common.loading') : t('adminLogin.secureLoginBtn')}
+              </span>
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleForgotSubmit} className="relative z-10 space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-forgot-email"
+                className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+              >
+                {t('adminLogin.emailLabel')}
+              </label>
+              <div className="relative">
+                <Mail
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                />
+                <input
+                  id="admin-forgot-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t('adminLogin.emailPlaceholder')}
+                  className={`${inputClass} pl-10`}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
+            >
+              <Mail size={17} />
+              <span>
+                {submitting ? t('common.loading') : t('adminLogin.sendResetBtn')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setErrorMessage(null);
+                setErrorCode(null);
+                setInfoMessage(null);
+              }}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#486581] hover:text-[#102A43]"
+            >
+              <ArrowLeft size={15} />
+              <span>{t('adminLogin.backToLogin')}</span>
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+};
