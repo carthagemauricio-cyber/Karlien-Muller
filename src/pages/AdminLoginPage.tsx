@@ -65,7 +65,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     logoutAdmin,
   } = useChurchStore();
 
-  const [mode, setMode] = useState<'google' | 'email' | 'forgot'>('google');
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -104,6 +104,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
         return { code, message: t('adminLogin.googlePopupClosed') };
       case 'auth/popup-blocked':
         return { code, message: t('adminLogin.googlePopupBlocked') };
+      case 'auth/account-exists-with-different-credential':
+        return { code, message: t('adminLogin.differentCredential') };
       case 'auth/invalid-email':
         return { code, message: t('adminLogin.invalidEmail') };
       case 'auth/missing-password':
@@ -395,13 +397,111 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
           </div>
         )}
 
-        {mode === 'google' && (
-          <div className="relative z-10 space-y-4">
+        {mode === 'login' && (
+          <div className="relative z-10 space-y-5">
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-login-email"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                >
+                  {t('adminLogin.emailLabel')}
+                </label>
+                <div className="relative">
+                  <Mail
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="admin-login-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    inputMode="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={t('adminLogin.emailPlaceholder')}
+                    className={`${inputClass} pl-10`}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="admin-login-password"
+                    className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                  >
+                    {t('adminLogin.passwordLabel')}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setErrorMessage(null);
+                      setErrorCode(null);
+                      setInfoMessage(null);
+                    }}
+                    className="text-xs font-semibold text-[#0756B8] hover:underline py-1"
+                  >
+                    {t('adminLogin.forgotPasswordLink')}
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="admin-login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t('adminLogin.passwordPlaceholder')}
+                    className={`${inputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
+              >
+                <ShieldCheck size={17} />
+                <span>
+                  {submitting ? t('common.loading') : t('adminLogin.secureLoginBtn')}
+                </span>
+              </button>
+            </form>
+
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#627D98]">
+                {t('adminLogin.orDivider')}
+              </span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+
             <button
               type="button"
               disabled={submitting}
               onClick={() => void handleGoogleSignIn()}
-              className="w-full min-h-[52px] inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 active:bg-slate-100 text-sm sm:text-base font-semibold transition-all shadow-sm disabled:opacity-60"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 active:bg-slate-100 text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
             >
               <GoogleGlyph />
               <span>
@@ -412,128 +512,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                     : t('adminLogin.googleSignInBtn')}
               </span>
             </button>
-
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('email');
-                  setErrorMessage(null);
-                  setErrorCode(null);
-                  setInfoMessage(null);
-                }}
-                className="text-xs font-semibold text-[#627D98] hover:text-[#0756B8] hover:underline"
-              >
-                {t('adminLogin.useEmailPasswordToggle')}
-              </button>
-            </div>
           </div>
-        )}
-
-        {mode === 'email' && (
-          <form onSubmit={handleLoginSubmit} className="relative z-10 space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="admin-login-email"
-                className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
-              >
-                {t('adminLogin.emailLabel')}
-              </label>
-              <div className="relative">
-                <Mail
-                  size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
-                />
-                <input
-                  id="admin-login-email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  inputMode="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t('adminLogin.emailPlaceholder')}
-                  className={`${inputClass} pl-10`}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="admin-login-password"
-                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
-                >
-                  {t('adminLogin.passwordLabel')}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('forgot');
-                    setErrorMessage(null);
-                    setErrorCode(null);
-                    setInfoMessage(null);
-                  }}
-                  className="text-xs font-semibold text-[#0756B8] hover:underline"
-                >
-                  {t('adminLogin.forgotPasswordLink')}
-                </button>
-              </div>
-              <div className="relative">
-                <Lock
-                  size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
-                />
-                <input
-                  id="admin-login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t('adminLogin.passwordPlaceholder')}
-                  className={`${inputClass} pl-10 pr-12`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? t('adminLogin.hidePassword')
-                      : t('adminLogin.showPassword')
-                  }
-                  className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
-            >
-              <ShieldCheck size={17} />
-              <span>
-                {submitting ? t('common.loading') : t('adminLogin.secureLoginBtn')}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMode('google');
-                setErrorMessage(null);
-                setErrorCode(null);
-                setInfoMessage(null);
-              }}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#486581] hover:text-[#102A43]"
-            >
-              <ArrowLeft size={15} />
-              <span>{t('adminLogin.backToGoogleOption')}</span>
-            </button>
-          </form>
         )}
 
         {mode === 'forgot' && (
@@ -578,7 +557,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
             <button
               type="button"
               onClick={() => {
-                setMode('email');
+                setMode('login');
                 setErrorMessage(null);
                 setErrorCode(null);
                 setInfoMessage(null);

@@ -10,6 +10,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
   getDoc,
   getDocs,
   limit,
@@ -300,8 +301,8 @@ function timestampToIso(val: unknown): string | undefined {
   return undefined;
 }
 
-function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
+function stripUndefined<T extends Record<string, unknown>>(obj: T): DocumentData {
+  const clean: DocumentData = {};
   for (const [k, v] of Object.entries(obj)) {
     if (v !== undefined) {
       clean[k] = v;
@@ -393,7 +394,7 @@ async function syncMediaPublishedForUrl(url: string | undefined, publish: boolea
     const assetRef = doc(db, 'media_assets', assetId);
     const snap = await getDoc(assetRef).catch(() => null);
     if (!snap || !snap.exists()) return;
-    const updates: Record<string, unknown> = {
+    const updates: DocumentData = {
       status: publish ? 'published' : 'draft',
       isPublished: Boolean(publish),
       updatedAt: serverTimestamp(),
@@ -551,26 +552,31 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => unsub();
   }, [syncAdminAuthState]);
 
-  // Real-time revocation listener: if an active admin account is disabled or removed, end session immediately
+  // Real-time revocation listener: sync role changes or revoke session immediately if disabled/removed
   useEffect(() => {
     if (!adminAuthenticated || !adminUser?.uid) return undefined;
     const emailLower = (adminUser.email || '').trim().toLowerCase();
-    if (emailLower === BOOTSTRAP_ADMIN_EMAIL) return undefined;
 
     const adminDocRef = doc(db, 'admins', adminUser.uid);
     const unsub = onSnapshot(
       adminDocRef,
       (snap) => {
         if (!snap.exists()) {
-          void signOutSharedAdmin().finally(() => {
-            clearPrivateAdminState();
-            toast.error(
-              i18n.t(
-                'adminLogin.adminNotAuthorized',
-                'Esta conta não possui autorização administrativa activa na base de dados.'
-              )
-            );
-          });
+          void verifyAuthorizedAdmin(adminUser)
+            .then((verification) => {
+              if (!verification.authorized || !verification.record) {
+                void signOutSharedAdmin().finally(() => {
+                  clearPrivateAdminState();
+                  toast.error(
+                    i18n.t(
+                      'adminLogin.adminNotAuthorized',
+                      'Esta conta não possui autorização administrativa activa na base de dados.'
+                    )
+                  );
+                });
+              }
+            })
+            .catch(() => undefined);
           return;
         }
         const raw = snap.data() as Partial<AdminUserRecord>;
@@ -586,7 +592,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
           return;
         }
-        const role =
+        const role: AdminUserRecord['role'] =
           raw.role === 'super_admin' ||
           raw.role === 'admin' ||
           raw.role === 'editor' ||
@@ -607,7 +613,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       () => undefined
     );
     return () => unsub();
-  }, [adminAuthenticated, adminUser?.uid, adminUser?.email, adminUser?.displayName, clearPrivateAdminState]);
+  }, [adminAuthenticated, adminUser, clearPrivateAdminState]);
 
   // Real-time listener for the signed-in member's own profile document
   useEffect(() => {
@@ -975,7 +981,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           adminSnap.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
-              const role =
+              const role: AdminUserRecord['role'] =
                 raw.role === 'super_admin' ||
                 raw.role === 'admin' ||
                 raw.role === 'editor' ||
@@ -1916,7 +1922,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ? updates.section
         : prev.section || 'gallery';
 
-      const payload: Record<string, unknown> = {
+      const payload: DocumentData = {
         titlePt,
         titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
         descriptionPt,
@@ -1949,7 +1955,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const isPublished = status === 'published';
-      const payload: Record<string, unknown> = {
+      const payload: DocumentData = {
         status,
         isPublished,
         updatedAt: serverTimestamp(),
@@ -2017,7 +2023,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   ) => {
     try {
       getAdminActor();
-      const updates: Record<string, unknown> = {
+      const updates: DocumentData = {
         status,
         updatedAt: serverTimestamp(),
       };
@@ -2042,7 +2048,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!cleanResponse) return;
     try {
       const actor = getAdminActor();
-      const updates: Record<string, unknown> = {
+      const updates: DocumentData = {
         adminResponse: cleanResponse,
         respondedAt: serverTimestamp(),
         respondedByEmail: actor.email,

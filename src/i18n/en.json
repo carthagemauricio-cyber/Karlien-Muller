@@ -386,7 +386,9 @@
     "useEmailPasswordToggle": "Use email and password",
     "backToGoogleOption": "Back to Google sign-in",
     "googlePopupClosed": "The Google sign-in window was closed before completing.",
-    "googlePopupBlocked": "Your browser blocked the sign-in popup. Allow popups for this site and try again."
+    "googlePopupBlocked": "Your browser blocked the sign-in popup. Allow popups for this site and try again.",
+    "orDivider": "or",
+    "differentCredential": "This account is registered with a different sign-in method. Please use the original method (Google or Email/Password)."
   },
   "library": {
     "eyebrow": "Edification & Study",

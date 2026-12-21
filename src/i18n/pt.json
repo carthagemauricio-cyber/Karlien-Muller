@@ -386,7 +386,9 @@
     "useEmailPasswordToggle": "Entrar com e-mail e palavra-passe",
     "backToGoogleOption": "Voltar para entrada com Google",
     "googlePopupClosed": "A janela de autenticação Google foi fechada antes de concluir.",
-    "googlePopupBlocked": "O navegador bloqueou a janela de autenticação. Permita pop-ups para este site e tente novamente."
+    "googlePopupBlocked": "O navegador bloqueou a janela de autenticação. Permita pop-ups para este site e tente novamente.",
+    "orDivider": "ou",
+    "differentCredential": "Esta conta está registada com outro método de autenticação. Utilize o método original (Google ou E-mail/Palavra-passe)."
   },
   "library": {
     "eyebrow": "Edificação e Estudo",

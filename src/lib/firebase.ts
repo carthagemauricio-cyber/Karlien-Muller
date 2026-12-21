@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  DocumentData,
   Firestore,
   getDoc,
   getDocFromServer,
@@ -12,6 +13,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  UpdateData,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
@@ -260,6 +262,45 @@ export type AdminVerificationStatus =
   | 'unverified_bootstrap'
   | 'not_authorized';
 
+async function checkServerSuperAdminAndProvisionRecord(
+  user: User
+): Promise<AdminUserRecord | null> {
+  const emailLower = (user.email || '').trim().toLowerCase();
+  try {
+    // Server-enforced check: firestore.rules allows listing /admins only for verified isSuperAdmin()
+    await getDocs(query(collection(db, 'admins'), limit(1)));
+  } catch (err) {
+    if (isPermissionDeniedError(err)) {
+      return null;
+    }
+    throw err;
+  }
+
+  const displayName = (user.displayName || 'Administrador Principal').trim().slice(0, 160);
+  const record: AdminUserRecord = {
+    uid: user.uid,
+    email: emailLower.slice(0, 180),
+    displayName,
+    role: 'super_admin',
+    status: 'active',
+    financeAccess: true,
+  };
+
+  // Persist the Firestore role document (never stores passwords) so role lookups work consistently
+  await setDoc(doc(db, 'admins', user.uid), {
+    uid: user.uid,
+    email: record.email,
+    displayName: record.displayName,
+    role: 'super_admin',
+    status: 'active',
+    financeAccess: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  }).catch(() => undefined);
+
+  return record;
+}
+
 export async function verifyAuthorizedAdmin(user: User | null): Promise<{
   authorized: boolean;
   status: AdminVerificationStatus;
@@ -278,56 +319,51 @@ export async function verifyAuthorizedAdmin(user: User | null): Promise<{
     value === 'editor' ||
     value === 'treasurer';
 
-  // Verified project owner always has direct super_admin access
-  if (emailLower === BOOTSTRAP_ADMIN_EMAIL) {
-    if (!user.emailVerified) {
-      return { authorized: false, status: 'unverified_bootstrap', record: null };
+  // Always verify administrator permissions from the Firestore /admins/{uid} role assignment first
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    if (snap.exists()) {
+      const docData = snap.data() as Partial<AdminUserRecord>;
+      if (docData.status === 'inactive') {
+        return { authorized: false, status: 'disabled', record: null };
+      }
+      const role: AdminUserRecord['role'] = isValidAdminRole(docData.role) ? docData.role : 'admin';
+      return {
+        authorized: true,
+        status: 'authorized',
+        record: {
+          uid: user.uid,
+          email: (docData.email || emailLower).slice(0, 180),
+          displayName: docData.displayName || user.displayName || undefined,
+          role,
+          status: 'active',
+          permissions: Array.isArray(docData.permissions) ? docData.permissions : undefined,
+          financeAccess:
+            role === 'super_admin' || role === 'treasurer' ? true : Boolean(docData.financeAccess),
+        },
+      };
     }
+  } catch (err) {
+    if (!isPermissionDeniedError(err)) {
+      throw err;
+    }
+  }
+
+  // Fallback: verify directly against Firestore Security Rules (never trust client-side email alone)
+  const serverVerifiedRecord = await checkServerSuperAdminAndProvisionRecord(user);
+  if (serverVerifiedRecord) {
     return {
       authorized: true,
       status: 'authorized',
-      record: {
-        uid: user.uid,
-        email: emailLower,
-        displayName: user.displayName || 'Administrador Principal',
-        role: 'super_admin',
-        status: 'active',
-        financeAccess: true,
-      },
+      record: serverVerifiedRecord,
     };
   }
 
-  // Check active /admins/{uid} Firestore authorization record
-  try {
-    const snap = await getDoc(doc(db, 'admins', user.uid));
-    if (!snap.exists()) {
-      return { authorized: false, status: 'not_authorized', record: null };
-    }
-    const docData = snap.data() as Partial<AdminUserRecord>;
-    if (docData.status === 'inactive') {
-      return { authorized: false, status: 'disabled', record: null };
-    }
-    const role: AdminUserRecord['role'] = isValidAdminRole(docData.role) ? docData.role : 'admin';
-    return {
-      authorized: true,
-      status: 'authorized',
-      record: {
-        uid: user.uid,
-        email: (docData.email || emailLower).slice(0, 180),
-        displayName: docData.displayName || user.displayName || undefined,
-        role,
-        status: 'active',
-        permissions: Array.isArray(docData.permissions) ? docData.permissions : undefined,
-        financeAccess:
-          role === 'super_admin' || role === 'treasurer' ? true : Boolean(docData.financeAccess),
-      },
-    };
-  } catch (err) {
-    if (isPermissionDeniedError(err)) {
-      return { authorized: false, status: 'not_authorized', record: null };
-    }
-    throw err;
+  if (!user.emailVerified && emailLower) {
+    return { authorized: false, status: 'unverified_bootstrap', record: null };
   }
+
+  return { authorized: false, status: 'not_authorized', record: null };
 }
 
 export async function signInAdminWithGoogle(): Promise<{
@@ -410,6 +446,7 @@ export async function sendAdminPasswordReset(email: string): Promise<void> {
   if (!cleanEmail) {
     throw createCodedError('auth/invalid-email');
   }
+  auth.languageCode = i18n.language?.startsWith('en') ? 'en' : 'pt';
   await sendPasswordResetEmail(auth, cleanEmail);
 }
 
@@ -771,7 +808,7 @@ export async function uploadOriginalImageAsset(options: {
   const url = `${FIRESTORE_MEDIA_PREFIX}${assetId}`;
   const storagePath = `media_assets/${assetId}`;
 
-  const basePayload: Record<string, unknown> = {
+  const basePayload: UpdateData<DocumentData> = {
     id: assetId,
     titlePt: cleanTitlePt,
     titleEn,

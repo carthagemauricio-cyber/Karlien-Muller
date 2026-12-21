@@ -3173,6 +3173,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </button>
               </div>
 
+              {Boolean(adminUser?.providerData?.some((p) => p.providerId === 'password')) && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -3364,6 +3365,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   {changingSharedPwd ? t('common.saving') : t('admin.changeSharedPasswordBtn')}
                 </button>
               </form>
+              )}
             </div>
 
             {/* Individual Administrator Account Management (Super Admin only) */}
