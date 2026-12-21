@@ -48,11 +48,17 @@ import {
   validateImageFile,
 } from './imageUtils';
 
-// Single shared Firebase app, Auth, and Firestore instance (Email/Password Auth ONLY)
+// Single shared Firebase app, Auth, and Firestore instance (Email/Password + Google Auth)
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
+const persistenceReady: Promise<void> = setPersistence(auth, browserLocalPersistence).catch(
+  () => undefined
+);
+
+export async function ensureAuthPersistence(): Promise<void> {
+  await persistenceReady;
+}
 
 export const BOOTSTRAP_ADMIN_EMAIL = 'carthagemauricio@gmail.com';
 
@@ -182,6 +188,7 @@ export async function registerMemberWithEmail(
   if (cleanName.length < 2) {
     throw createCodedError('auth/invalid-display-name');
   }
+  await ensureAuthPersistence();
   const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
   await updateProfile(cred.user, { displayName: cleanName }).catch(() => undefined);
   await sendEmailVerification(cred.user).catch(() => undefined);
@@ -202,6 +209,7 @@ export async function registerMemberWithEmail(
 
 export async function signInMemberWithEmail(email: string, password: string): Promise<User> {
   const cleanEmail = email.trim().toLowerCase();
+  await ensureAuthPersistence();
   const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
   await cred.user.reload().catch(() => undefined);
   await cred.user.getIdToken(true).catch(() => undefined);
@@ -370,6 +378,7 @@ export async function signInAdminWithGoogle(): Promise<{
   user: User;
   record: AdminUserRecord;
 }> {
+  await ensureAuthPersistence();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
@@ -409,6 +418,7 @@ export async function signInAdminWithEmail(
     throw createCodedError('auth/missing-password');
   }
 
+  await ensureAuthPersistence();
   const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
   await cred.user.reload().catch(() => undefined);
   await cred.user.getIdToken(true);

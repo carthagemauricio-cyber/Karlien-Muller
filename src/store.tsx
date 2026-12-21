@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -460,11 +461,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // Derived Administrator authorization state (Custom Claims + active /admins/{uid} + verified owner)
+  // Derived Administrator authorization state (verified from Firestore /admins/{uid})
   const [adminAuthReady, setAdminAuthReady] = useState(false);
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
   const [adminUser, setAdminUser] = useState<User | null>(null);
   const [adminRecord, setAdminRecord] = useState<AdminUserRecord | null>(null);
+  const authSyncSeqRef = useRef(0);
 
   const isAdmin = adminAuthenticated && Boolean(adminRecord);
   const isSuperAdmin = adminAuthenticated && adminRecord?.role === 'super_admin';
@@ -511,6 +513,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const syncAdminAuthState = useCallback(
     async (user: User | null): Promise<boolean> => {
+      const seq = ++authSyncSeqRef.current;
       if (!user) {
         clearPrivateAdminState();
         setAdminAuthReady(true);
@@ -519,6 +522,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       try {
         const verification = await verifyAuthorizedAdmin(user);
+        if (seq !== authSyncSeqRef.current) {
+          return false;
+        }
         if (!verification.authorized || !verification.record) {
           // Keep ordinary members signed in; simply clear any admin state
           clearPrivateAdminState();
@@ -531,6 +537,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setAdminAuthReady(true);
         return true;
       } catch {
+        if (seq !== authSyncSeqRef.current) {
+          return false;
+        }
         clearPrivateAdminState();
         setAdminAuthReady(true);
         return false;
@@ -555,15 +564,20 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Real-time revocation listener: sync role changes or revoke session immediately if disabled/removed
   useEffect(() => {
     if (!adminAuthenticated || !adminUser?.uid) return undefined;
+    const expectedUid = adminUser.uid;
     const emailLower = (adminUser.email || '').trim().toLowerCase();
 
-    const adminDocRef = doc(db, 'admins', adminUser.uid);
+    const adminDocRef = doc(db, 'admins', expectedUid);
     const unsub = onSnapshot(
       adminDocRef,
       (snap) => {
+        // Ignore transient cache misses on slow mobile networks before server confirmation
+        const fromCache = snap.metadata.fromCache;
         if (!snap.exists()) {
+          if (fromCache) return;
           void verifyAuthorizedAdmin(adminUser)
             .then((verification) => {
+              if (auth.currentUser?.uid !== expectedUid) return;
               if (!verification.authorized || !verification.record) {
                 void signOutSharedAdmin().finally(() => {
                   clearPrivateAdminState();
@@ -653,6 +667,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const loginAdminWithGoogle = useCallback(async () => {
     const result = await signInAdminWithGoogle();
+    authSyncSeqRef.current += 1;
     setAdminUser(result.user);
     setAdminRecord(result.record);
     setAdminAuthenticated(true);
@@ -661,6 +676,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const loginAdmin = useCallback(async (email: string, password: string) => {
     const result = await signInAdminWithEmail(email, password);
+    authSyncSeqRef.current += 1;
     setAdminUser(result.user);
     setAdminRecord(result.record);
     setAdminAuthenticated(true);
@@ -668,6 +684,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const logoutAdmin = useCallback(async () => {
+    authSyncSeqRef.current += 1;
     await signOutSharedAdmin();
     clearPrivateAdminState();
   }, [clearPrivateAdminState]);
