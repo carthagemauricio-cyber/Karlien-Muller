@@ -141,7 +141,6 @@ export const AdminFinanceManager: React.FC = () => {
   const isMobileBrowser = useIsMobileBrowser();
 
   const {
-    currentUser,
     financeTransactions,
     publicFinanceSummary,
     createFinanceTransaction,
@@ -150,6 +149,7 @@ export const AdminFinanceManager: React.FC = () => {
     fetchTransactionAuditLogs,
     saveFinanceTransparencySettings,
   } = useChurchStore();
+  const actorLabel = t('admin.sharedAdminLabel', 'Administração');
 
   const [subTab, setSubTab] = useState<FinanceSubTab>('overview');
   const [formState, setFormState] = useState<TransactionFormState | null>(null);
@@ -848,7 +848,7 @@ export const AdminFinanceManager: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
           <p className="text-xs text-[#486581]">
             {t('finance.form.registeredBy')}:{' '}
-            <span className="font-semibold text-[#102A43]">{currentUser?.email || '—'}</span>
+            <span className="font-semibold text-[#102A43]">{actorLabel}</span>
           </p>
           <div className="flex items-center gap-3">
             <button
@@ -1481,7 +1481,7 @@ export const AdminFinanceManager: React.FC = () => {
                               : lang === 'en'
                                 ? 'Filtered Ledger'
                                 : 'Livro Razão Filtrado',
-                        generatedByEmail: currentUser?.email || 'admin',
+                        generatedByEmail: actorLabel,
                         fileNamePrefix: `livro_razao_${getTodayYmd()}`,
                         lang,
                       })
@@ -2009,7 +2009,7 @@ export const AdminFinanceManager: React.FC = () => {
                       transactions: reportResult.transactions,
                       reportTitle: reportResult.title,
                       periodLabel: reportResult.periodLabel,
-                      generatedByEmail: currentUser?.email || 'admin',
+                      generatedByEmail: actorLabel,
                       fileNamePrefix: `relatorio_${reportType}_${getTodayYmd()}`,
                       lang,
                     })
@@ -2050,7 +2050,7 @@ export const AdminFinanceManager: React.FC = () => {
                 </p>
               </div>
               <p className="text-xs text-[#486581]">
-                Ministério Reavivamento – Cura e Libertação · {currentUser?.email}
+                Ministério Reavivamento – Cura e Libertação · {actorLabel}
               </p>
             </div>
 

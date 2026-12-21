@@ -15,12 +15,15 @@ import {
   Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
+  Lock,
   LogOut,
+  Mail,
   Megaphone,
   MessageSquareQuote,
   Plus,
   Power,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Upload,
@@ -33,17 +36,14 @@ import toast from 'react-hot-toast';
 import { useChurchStore } from '../store';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
+  getFirebaseErrorCode,
   getStorageErrorCode,
   isPermissionDeniedError,
-  mapAdminAuthErrorMessage,
-  sendAdminPasswordReset,
-  signOutAdmin,
   uploadPdfBookFile,
 } from '../lib/firebase';
 import {
   AdminRole,
   AdminSectionPermission,
-  AdminStatus,
   ALL_ADMIN_SECTION_PERMISSIONS,
   Announcement,
   BookCategory,
@@ -110,18 +110,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     events,
     allTestimonies,
     prayerRequests,
-    adminUsers,
     members,
+    admins,
     books,
     mediaAssets,
     hasFirestoreSeed,
-    authReady,
-    currentUser,
+    adminAuthReady,
+    adminAuthenticated,
+    adminUser,
+    adminRecord,
+    adminSessionExpiresAt,
     isAdmin,
     isSuperAdmin,
     hasFinanceAccess,
-    adminRole,
     hasSectionAccess,
+    logoutAdmin,
+    changeAdminPassword,
+    createAdminAccount,
+    updateAdminAccount,
+    setAdminAccountStatus,
+    deleteAdminAccount,
+    sendPasswordResetToAdmin,
     saveSiteContent,
     saveSchedule,
     deleteSchedule,
@@ -140,10 +149,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     deletePrayerRequest,
     updateTestimony,
     deleteTestimony,
-    addAdminUser,
-    createAdminAccountWithPassword,
-    updateAdminPermissions,
-    removeAdminUser,
     saveMemberProfile,
     deleteMemberProfile,
     initializeMinistryDefaults,
@@ -178,26 +183,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   const [memberSearch, setMemberSearch] = useState('');
   const [memberStatusFilter, setMemberStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [editingMember, setEditingMember] = useState<MemberProfile | null>(null);
-  // Add admin / editor / treasurer form
-  const [adminCreationMode, setAdminCreationMode] = useState<'email_password' | 'existing_uid'>(
-    'email_password'
-  );
-  const [newAdminUid, setNewAdminUid] = useState('');
+  // Individual admin password change form
+  const [currentSharedPwd, setCurrentSharedPwd] = useState('');
+  const [newSharedPwd, setNewSharedPwd] = useState('');
+  const [confirmSharedPwd, setConfirmSharedPwd] = useState('');
+  const [showCurrentSharedPwd, setShowCurrentSharedPwd] = useState(false);
+  const [showNewSharedPwd, setShowNewSharedPwd] = useState(false);
+  const [showConfirmSharedPwd, setShowConfirmSharedPwd] = useState(false);
+  const [pwdChangeError, setPwdChangeError] = useState<string | null>(null);
+  const [changingSharedPwd, setChangingSharedPwd] = useState(false);
+
+  // Individual administrator account management (super_admin only)
+  const [adminCreateMode, setAdminCreateMode] = useState<'password' | 'uid'>('password');
+  const [newAdminName, setNewAdminName] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminPassword, setNewAdminPassword] = useState('');
-  const [newAdminShowPassword, setNewAdminShowPassword] = useState(false);
-  const [newAdminName, setNewAdminName] = useState('');
+  const [showNewAdminPwd, setShowNewAdminPwd] = useState(false);
+  const [newAdminUid, setNewAdminUid] = useState('');
   const [newAdminRole, setNewAdminRole] = useState<AdminRole>('editor');
-  const [newAdminStatus, setNewAdminStatus] = useState<AdminStatus>('active');
+  const [newAdminFinance, setNewAdminFinance] = useState(false);
   const [newAdminPermissions, setNewAdminPermissions] = useState<AdminSectionPermission[]>([
     'content',
     'media',
     'events',
   ]);
-  const [newAdminFinanceAccess, setNewAdminFinanceAccess] = useState(false);
-  const [expandedAdminPermissionsUid, setExpandedAdminPermissionsUid] = useState<string | null>(
-    null
-  );
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
+  const [createAdminError, setCreateAdminError] = useState<string | null>(null);
+  const [editingAdminSectionsUid, setEditingAdminSectionsUid] = useState<string | null>(null);
+  const [editingAdminSections, setEditingAdminSections] = useState<AdminSectionPermission[]>([]);
+  const [confirmRemoveAdminUid, setConfirmRemoveAdminUid] = useState<string | null>(null);
 
   useEffect(() => {
     setContentDraft(siteContent);
@@ -265,13 +279,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     if (hasFinanceAccess) {
       list.push({ id: 'finance', label: t('admin.tabFinance'), icon: <Wallet size={16} /> });
     }
-    if (isSuperAdmin) {
-      list.push({ id: 'admins', label: t('admin.tabAdmins'), icon: <ShieldCheck size={16} /> });
+    if (adminAuthenticated) {
+      list.push({ id: 'admins', label: t('admin.tabSecurity'), icon: <KeyRound size={16} /> });
     }
     return list;
   }, [
     isAdmin,
-    isSuperAdmin,
+    adminAuthenticated,
     hasFinanceAccess,
     hasSectionAccess,
     pendingPrayersCount,
@@ -286,7 +300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     }
   }, [tabs, activeTab]);
 
-  if (!authReady) {
+  if (!adminAuthReady) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-[#486581]">
         {t('common.loading')}
@@ -294,31 +308,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     );
   }
 
-  if (!currentUser || !currentUser.emailVerified || (!isAdmin && !hasFinanceAccess)) {
+  if (!adminAuthenticated) {
     return <AdminLoginPage onNavigate={onNavigate} />;
   }
 
-  const sectionPermissionLabels: Record<AdminSectionPermission, string> = {
-    content: t('admin.tabContent'),
-    media: t('admin.tabMedia'),
-    schedules: t('admin.tabSchedules'),
-    sermons: t('admin.tabSermons'),
-    library: t('admin.tabLibrary'),
-    events: t('admin.tabEvents'),
-    prayers: t('admin.tabPrayers'),
-    testimonies: t('admin.tabTestimonies'),
-    members: t('admin.tabMembers'),
-    finance: t('admin.tabFinance'),
+  const handleLogout = async () => {
+    await logoutAdmin();
+    toast.success(t('adminLogin.loggedOutSuccess'));
+    onNavigate?.('admin-login');
   };
 
-  const currentRoleLabel =
-    adminRole === 'super_admin'
-      ? t('admin.roleSuperAdmin')
-      : adminRole === 'editor'
-        ? t('admin.roleEditor')
-        : adminRole === 'treasurer'
-          ? t('admin.roleTreasurer')
-          : t('admin.roleAdmin');
+  const getAdminRoleLabel = (role?: AdminRole): string => {
+    switch (role) {
+      case 'super_admin':
+        return t('admin.roleSuperAdmin');
+      case 'editor':
+        return t('admin.roleEditor');
+      case 'treasurer':
+        return t('admin.roleTreasurer');
+      default:
+        return t('admin.roleAdmin');
+    }
+  };
+
+  const getSectionPermissionLabel = (section: AdminSectionPermission): string => {
+    switch (section) {
+      case 'content':
+        return t('admin.tabContent');
+      case 'media':
+        return t('admin.tabMedia');
+      case 'schedules':
+        return t('admin.tabSchedules');
+      case 'sermons':
+        return t('admin.tabSermons');
+      case 'library':
+        return t('admin.tabLibrary');
+      case 'events':
+        return t('admin.tabEvents');
+      case 'prayers':
+        return t('admin.tabPrayers');
+      case 'testimonies':
+        return t('admin.tabTestimonies');
+      case 'members':
+        return t('admin.tabMembers');
+      case 'finance':
+        return t('admin.tabFinance');
+    }
+  };
+
+  const currentRoleLabel = `${getAdminRoleLabel(adminRecord?.role)}${
+    adminRecord?.displayName || adminUser?.email
+      ? ` · ${adminRecord?.displayName || adminUser?.email}`
+      : ''
+  }`;
 
   const handleSaveSiteContent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -435,7 +477,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 {currentRoleLabel}
               </span>
             </div>
-            <p className="text-xs font-medium text-slate-300 truncate">{currentUser.email}</p>
+            <p className="text-xs font-medium text-slate-300 truncate">
+              {t('adminLogin.sharedSessionSubtitle')}
+            </p>
             <h2 className="font-display text-lg font-bold text-white leading-tight">
               {t('admin.title')}
             </h2>
@@ -480,7 +524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           <div className="pt-3 border-t border-white/10">
             <button
               type="button"
-              onClick={() => void signOutAdmin()}
+              onClick={() => void handleLogout()}
               className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-sm font-semibold text-white transition-colors"
             >
               <LogOut size={16} />
@@ -511,7 +555,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     {currentRoleLabel}
                   </span>
                   <p className="text-xs font-medium text-slate-300 truncate">
-                    {currentUser.email}
+                    {t('adminLogin.sharedSessionSubtitle')}
                   </p>
                 </div>
                 <h1 className="font-display text-2xl font-bold text-white">
@@ -522,7 +566,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <button
                 type="button"
-                onClick={() => void signOutAdmin()}
+                onClick={() => void handleLogout()}
                 className="relative z-10 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white self-start sm:self-auto"
               >
                 <LogOut size={16} />
@@ -3096,532 +3140,823 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
       {/* CHURCH FUNDS – FINANCIAL MANAGEMENT */}
       {activeTab === 'finance' && hasFinanceAccess && <AdminFinanceManager />}
 
-      {/* ADMINISTRATORS & PERMISSIONS MANAGEMENT (Super Admin Only) */}
-      {activeTab === 'admins' && isSuperAdmin && (
+      {/* ADMINISTRATORS & SECURITY MANAGEMENT */}
+      {activeTab === 'admins' && adminAuthenticated && (
         <div className="space-y-6">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const cleanEmail = newAdminEmail.trim().toLowerCase();
-              const cleanUid = newAdminUid.trim();
-              if (!cleanEmail || !cleanEmail.includes('@')) {
-                toast.error(t('adminLogin.enterValidEmail'));
-                return;
-              }
-              if (adminCreationMode === 'email_password') {
-                if (newAdminPassword.length < 6) {
-                  toast.error(t('admin.passwordMinHint'));
-                  return;
-                }
-              } else if (!/^[a-zA-Z0-9_-]{1,128}$/.test(cleanUid)) {
-                toast.error(t('admin.addAdminHint'));
-                return;
-              }
-
-              setSaving(true);
-              try {
-                if (adminCreationMode === 'email_password') {
-                  await createAdminAccountWithPassword({
-                    email: cleanEmail,
-                    password: newAdminPassword,
-                    displayName: newAdminName,
-                    role: newAdminRole,
-                    status: newAdminStatus,
-                    permissions: newAdminPermissions,
-                    financeAccess:
-                      newAdminRole === 'super_admin' ||
-                      newAdminRole === 'treasurer' ||
-                      (newAdminRole === 'editor' && newAdminPermissions.includes('finance')) ||
-                      newAdminFinanceAccess,
-                  });
-                  toast.success(t('admin.adminCreatedVerificationSent'));
-                } else {
-                  await addAdminUser({
-                    uid: cleanUid,
-                    email: cleanEmail,
-                    displayName: newAdminName,
-                    role: newAdminRole,
-                    status: newAdminStatus,
-                    permissions: newAdminPermissions,
-                    financeAccess:
-                      newAdminRole === 'super_admin' ||
-                      newAdminRole === 'treasurer' ||
-                      (newAdminRole === 'editor' && newAdminPermissions.includes('finance')) ||
-                      newAdminFinanceAccess,
-                  });
-                  toast.success(t('admin.savedSuccess'));
-                }
-                setNewAdminUid('');
-                setNewAdminEmail('');
-                setNewAdminPassword('');
-                setNewAdminName('');
-                setNewAdminRole('editor');
-                setNewAdminStatus('active');
-                setNewAdminPermissions(['content', 'media', 'events']);
-                setNewAdminFinanceAccess(false);
-              } catch (err) {
-                if (!isPermissionDeniedError(err) && !(err instanceof Error && err.message.startsWith('{'))) {
-                  toast.error(mapAdminAuthErrorMessage(err, lang));
-                }
-              } finally {
-                setSaving(false);
-              }
-            }}
-            className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-bold text-[#102A43]">
-                  {t('admin.addAdminTitle')}
-                </h2>
-                <p className="text-xs text-[#486581] mt-1">{t('admin.addAdminHint')}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Active Session & Own Password Change */}
+            <div className={cn('space-y-6', isSuperAdmin ? 'xl:col-span-5' : 'xl:col-span-7')}>
+              <div className="sacred-surface rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-4 border-t-[#087F5B]">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#087F5B]">
+                    <ShieldCheck size={15} />
+                    <span>{t('adminLogin.activeSessionTitle')}</span>
+                  </div>
+                  <p className="text-sm font-bold text-[#102A43] truncate">
+                    {adminRecord?.displayName || adminUser?.displayName || adminUser?.email}
+                  </p>
+                  {adminUser?.email && (
+                    <p className="text-xs text-[#486581] truncate">{adminUser.email}</p>
+                  )}
+                  <div className="pt-0.5">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-[11px] font-bold">
+                      {getAdminRoleLabel(adminRecord?.role)}
+                    </span>
+                  </div>
+                  {adminSessionExpiresAt && (
+                    <p className="text-xs text-[#627D98] pt-0.5">
+                      {t('adminLogin.sessionExpiresAt', {
+                        time: new Date(adminSessionExpiresAt).toLocaleString(),
+                      })}
+                    </p>
+                  )}
+                </div>
                 <button
                   type="button"
-                  onClick={() => setAdminCreationMode('email_password')}
-                  className={cn(
-                    'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
-                    adminCreationMode === 'email_password'
-                      ? 'brand-gradient-primary text-white shadow-sm'
-                      : 'bg-slate-100 text-[#102A43]'
-                  )}
+                  onClick={() => void handleLogout()}
+                  className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50 shrink-0"
                 >
-                  {t('admin.createModePassword')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdminCreationMode('existing_uid')}
-                  className={cn(
-                    'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
-                    adminCreationMode === 'existing_uid'
-                      ? 'brand-gradient-primary text-white shadow-sm'
-                      : 'bg-slate-100 text-[#102A43]'
-                  )}
-                >
-                  {t('admin.createModeUid')}
+                  <LogOut size={16} />
+                  <span>{t('admin.signOutBtn')}</span>
                 </button>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className={labelClass}>{t('admin.adminNameLabel')}</label>
-                <input
-                  placeholder={t('admin.adminNamePlaceholder')}
-                  value={newAdminName}
-                  onChange={(e) => setNewAdminName(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label className={labelClass}>{t('adminLogin.emailLabel')} *</label>
-                <input
-                  required
-                  type="email"
-                  placeholder="admin@igreja.org"
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setPwdChangeError(null);
+                  if (!currentSharedPwd) {
+                    setPwdChangeError(t('admin.currentPasswordRequired'));
+                    return;
+                  }
+                  if (newSharedPwd.length < 8) {
+                    setPwdChangeError(t('adminLogin.passwordTooShort'));
+                    return;
+                  }
+                  if (newSharedPwd !== confirmSharedPwd) {
+                    setPwdChangeError(t('adminLogin.passwordsMismatch'));
+                    return;
+                  }
+                  if (currentSharedPwd === newSharedPwd) {
+                    setPwdChangeError(t('admin.passwordUnchangedError'));
+                    return;
+                  }
 
-              {adminCreationMode === 'email_password' ? (
-                <div>
-                  <label className={labelClass}>{t('admin.initialPasswordLabel')} *</label>
-                  <div className="relative">
-                    <input
-                      required
-                      minLength={6}
-                      type={newAdminShowPassword ? 'text' : 'password'}
-                      placeholder={t('admin.passwordMinPlaceholder')}
-                      value={newAdminPassword}
-                      onChange={(e) => setNewAdminPassword(e.target.value)}
-                      className={`${inputClass} pr-11`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setNewAdminShowPassword((prev) => !prev)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
-                      aria-label={t('adminLogin.showPassword')}
-                    >
-                      {newAdminShowPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
+                  setChangingSharedPwd(true);
+                  try {
+                    await changeAdminPassword(currentSharedPwd, newSharedPwd);
+                    setCurrentSharedPwd('');
+                    setNewSharedPwd('');
+                    setConfirmSharedPwd('');
+                    toast.success(t('admin.passwordChangedSuccess'));
+                  } catch (err) {
+                    const code = getFirebaseErrorCode(err);
+                    switch (code) {
+                      case 'auth/wrong-password':
+                      case 'auth/invalid-credential':
+                      case 'auth/invalid-login-credentials':
+                        setPwdChangeError(t('admin.invalidCurrentPassword'));
+                        break;
+                      case 'auth/weak-password':
+                        setPwdChangeError(t('adminLogin.weakPassword'));
+                        break;
+                      case 'auth/too-many-requests':
+                        setPwdChangeError(t('adminLogin.tooManyAttemptsGeneric'));
+                        break;
+                      case 'auth/requires-recent-login':
+                        setPwdChangeError(t('adminLogin.requiresRecentLogin'));
+                        break;
+                      case 'auth/network-request-failed':
+                        setPwdChangeError(t('adminLogin.networkError'));
+                        break;
+                      default:
+                        setPwdChangeError(t('common.system_error'));
+                    }
+                  } finally {
+                    setChangingSharedPwd(false);
+                  }
+                }}
+                className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5"
+              >
+                <div className="space-y-1">
+                  <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
+                    <KeyRound size={20} className="text-[#0756B8]" />
+                    <span>{t('admin.changeSharedPasswordTitle')}</span>
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                    {t('admin.changeSharedPasswordDesc')}
+                  </p>
+                </div>
+
+                {pwdChangeError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+                  >
+                    <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+                    <span>{pwdChangeError}</span>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  <div>
+                    <label htmlFor="admin-change-current-pwd" className={labelClass}>
+                      {t('admin.currentPasswordLabel')} *
+                    </label>
+                    <div className="relative">
+                      <Lock
+                        size={16}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                      />
+                      <input
+                        id="admin-change-current-pwd"
+                        type={showCurrentSharedPwd ? 'text' : 'password'}
+                        required
+                        autoComplete="current-password"
+                        value={currentSharedPwd}
+                        onChange={(e) => setCurrentSharedPwd(e.target.value)}
+                        placeholder="••••••••"
+                        className={`${inputClass} pl-10 pr-12`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentSharedPwd((prev) => !prev)}
+                        aria-label={
+                          showCurrentSharedPwd
+                            ? t('adminLogin.hidePassword')
+                            : t('adminLogin.showPassword')
+                        }
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                      >
+                        {showCurrentSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="admin-change-new-pwd" className={labelClass}>
+                      {t('admin.newPasswordLabel')} *
+                    </label>
+                    <div className="relative">
+                      <KeyRound
+                        size={16}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                      />
+                      <input
+                        id="admin-change-new-pwd"
+                        type={showNewSharedPwd ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={newSharedPwd}
+                        onChange={(e) => setNewSharedPwd(e.target.value)}
+                        placeholder={t('adminLogin.minEightPlaceholder')}
+                        className={`${inputClass} pl-10 pr-12`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewSharedPwd((prev) => !prev)}
+                        aria-label={
+                          showNewSharedPwd
+                            ? t('adminLogin.hidePassword')
+                            : t('adminLogin.showPassword')
+                        }
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                      >
+                        {showNewSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="admin-change-confirm-pwd" className={labelClass}>
+                      {t('adminLogin.confirmPasswordLabel')} *
+                    </label>
+                    <div className="relative">
+                      <Lock
+                        size={16}
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                      />
+                      <input
+                        id="admin-change-confirm-pwd"
+                        type={showConfirmSharedPwd ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={confirmSharedPwd}
+                        onChange={(e) => setConfirmSharedPwd(e.target.value)}
+                        placeholder={t('adminLogin.confirmPasswordPlaceholder')}
+                        className={`${inputClass} pl-10 pr-12`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmSharedPwd((prev) => !prev)}
+                        aria-label={
+                          showConfirmSharedPwd
+                            ? t('adminLogin.hidePassword')
+                            : t('adminLogin.showPassword')
+                        }
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                      >
+                        {showConfirmSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              ) : (
-                <div>
-                  <label className={labelClass}>Firebase UID *</label>
-                  <input
-                    required
-                    placeholder="Firebase Auth UID"
-                    value={newAdminUid}
-                    onChange={(e) => setNewAdminUid(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-              )}
 
-              <div>
-                <label className={labelClass}>{t('admin.roleLabel')}</label>
-                <select
-                  value={newAdminRole}
-                  onChange={(e) => {
-                    const nextRole = e.target.value as AdminRole;
-                    setNewAdminRole(nextRole);
-                    if (nextRole === 'super_admin' || nextRole === 'treasurer') {
-                      setNewAdminFinanceAccess(true);
+                <button
+                  type="submit"
+                  disabled={changingSharedPwd}
+                  className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+                >
+                  {changingSharedPwd ? t('common.saving') : t('admin.changeSharedPasswordBtn')}
+                </button>
+              </form>
+            </div>
+
+            {/* Individual Administrator Account Management (Super Admin only) */}
+            {isSuperAdmin && (
+              <div className="xl:col-span-7 space-y-6">
+                {/* Create / Authorize New Admin */}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setCreateAdminError(null);
+
+                    const cleanName = newAdminName.trim();
+                    const cleanEmail = newAdminEmail.trim().toLowerCase();
+                    if (cleanName.length < 2) {
+                      setCreateAdminError(t('member.invalidDisplayName'));
+                      return;
+                    }
+                    if (!cleanEmail) {
+                      setCreateAdminError(t('adminLogin.emailRequired'));
+                      return;
+                    }
+                    if (adminCreateMode === 'password') {
+                      if (newAdminPassword.length < 8) {
+                        setCreateAdminError(t('adminLogin.passwordTooShort'));
+                        return;
+                      }
+                    } else if (newAdminUid.trim().length < 6) {
+                      setCreateAdminError(t('admin.addAdminHint'));
+                      return;
+                    }
+
+                    setCreatingAdmin(true);
+                    try {
+                      await createAdminAccount({
+                        displayName: cleanName,
+                        email: cleanEmail,
+                        password: adminCreateMode === 'password' ? newAdminPassword : undefined,
+                        existingUid: adminCreateMode === 'uid' ? newAdminUid.trim() : undefined,
+                        role: newAdminRole,
+                        permissions: newAdminRole === 'editor' ? newAdminPermissions : undefined,
+                        financeAccess:
+                          newAdminRole === 'super_admin' || newAdminRole === 'treasurer'
+                            ? true
+                            : newAdminFinance,
+                      });
+                      setNewAdminName('');
+                      setNewAdminEmail('');
+                      setNewAdminPassword('');
+                      setNewAdminUid('');
+                      setNewAdminFinance(false);
+                      toast.success(
+                        adminCreateMode === 'password'
+                          ? t('admin.adminCreatedVerificationSent')
+                          : t('admin.savedSuccess')
+                      );
+                    } catch (err) {
+                      const code = getFirebaseErrorCode(err);
+                      switch (code) {
+                        case 'auth/email-already-in-use':
+                          setCreateAdminError(t('adminLogin.emailAlreadyInUse'));
+                          break;
+                        case 'auth/invalid-email':
+                          setCreateAdminError(t('adminLogin.invalidEmail'));
+                          break;
+                        case 'auth/weak-password':
+                          setCreateAdminError(t('adminLogin.weakPassword'));
+                          break;
+                        case 'auth/operation-not-allowed':
+                          setCreateAdminError(t('adminLogin.emailPasswordDisabled'));
+                          break;
+                        default:
+                          setCreateAdminError(t('common.system_error'));
+                      }
+                    } finally {
+                      setCreatingAdmin(false);
                     }
                   }}
-                  className={inputClass}
+                  className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#0756B8]"
                 >
-                  <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
-                  <option value="admin">{t('admin.roleAdmin')}</option>
-                  <option value="editor">{t('admin.roleEditor')}</option>
-                  <option value="treasurer">{t('admin.roleTreasurer')}</option>
-                </select>
-              </div>
-            </div>
+                  <div className="space-y-1">
+                    <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
+                      <UserPlus size={20} className="text-[#0756B8]" />
+                      <span>{t('admin.addAdminTitle')}</span>
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                      {t('admin.addAdminHint')}
+                    </p>
+                  </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-              <div>
-                <label className={labelClass}>{t('admin.accountStatusLabel')}</label>
-                <select
-                  value={newAdminStatus}
-                  onChange={(e) => setNewAdminStatus(e.target.value as AdminStatus)}
-                  className={inputClass}
-                >
-                  <option value="active">{t('common.active')}</option>
-                  <option value="inactive">{t('common.inactive')}</option>
-                </select>
-              </div>
-
-              {newAdminRole === 'admin' && (
-                <label className="inline-flex items-center gap-2.5 text-sm text-[#102A43] cursor-pointer pt-4">
-                  <input
-                    type="checkbox"
-                    checked={newAdminFinanceAccess}
-                    onChange={(e) => setNewAdminFinanceAccess(e.target.checked)}
-                    className="h-5 w-5 accent-[#0756B8]"
-                  />
-                  <span>{t('admin.financeAccessLabel')}</span>
-                </label>
-              )}
-            </div>
-
-            {newAdminRole === 'editor' && (
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#102A43]">
-                  {t('admin.editorPermissionsLabel')}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
-                    const checked = newAdminPermissions.includes(perm);
-                    return (
-                      <label
-                        key={perm}
-                        className="inline-flex items-center gap-2.5 px-3 py-2 min-h-[44px] rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#102A43] cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setNewAdminPermissions((prev) =>
-                                prev.includes(perm) ? prev : [...prev, perm]
-                              );
-                            } else {
-                              setNewAdminPermissions((prev) => prev.filter((item) => item !== perm));
-                            }
-                          }}
-                          className="h-4 w-4 accent-[#0756B8]"
-                        />
-                        <span>{sectionPermissionLabels[perm]}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
-              >
-                {saving ? t('common.saving') : t('admin.createAdminSubmit')}
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-3">
-            {adminUsers.map((adm) => {
-              const isOwnerTarget =
-                adm.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
-              const admStatus: AdminStatus = adm.status === 'inactive' ? 'inactive' : 'active';
-              const admPermissions = (adm.permissions || []).filter((perm): perm is AdminSectionPermission =>
-                ALL_ADMIN_SECTION_PERMISSIONS.includes(perm as AdminSectionPermission)
-              );
-              const effectiveFinance =
-                adm.role === 'super_admin' ||
-                adm.role === 'treasurer' ||
-                (adm.role === 'editor' && admPermissions.includes('finance')) ||
-                Boolean(adm.financeAccess);
-              const isExpanded = expandedAdminPermissionsUid === adm.uid;
-
-              return (
-                <div key={adm.uid} className="sacred-surface rounded-2xl p-5 space-y-4">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-sm text-[#102A43] break-all">
-                          {adm.displayName ? `${adm.displayName} · ` : ''}
-                          {adm.email}
-                        </p>
-                        <span
-                          className={cn(
-                            'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
-                            admStatus === 'active'
-                              ? 'bg-[#E6F5F0] text-[#087F5B]'
-                              : 'bg-red-50 text-red-700'
-                          )}
-                        >
-                          {admStatus === 'active' ? t('common.active') : t('common.inactive')}
-                        </span>
-                        {isOwnerTarget && (
-                          <span className="px-2 py-0.5 rounded-md bg-[#FBF6EA] text-[#93691C] border border-[#D6A84F]/40 text-[11px] font-bold uppercase">
-                            {t('admin.primaryOwnerBadge')}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#486581] font-mono-tabular break-all">
-                        UID: {adm.uid}
-                        {adm.createdAt ? ` · ${adm.createdAt.slice(0, 10)}` : ''}
-                      </p>
-                      {adm.role === 'editor' && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {admPermissions.length === 0 ? (
-                            <span className="text-xs text-[#93691C] font-medium">
-                              {t('admin.noSectionsAssigned')}
-                            </span>
-                          ) : (
-                            admPermissions.map((perm) => (
-                              <span
-                                key={perm}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-semibold text-[#334E68]"
-                              >
-                                {sectionPermissionLabels[perm]}
-                              </span>
-                            ))
-                          )}
-                        </div>
+                  {/* Mode Toggle */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminCreateMode('password');
+                        setCreateAdminError(null);
+                      }}
+                      className={cn(
+                        'min-h-[42px] px-3 rounded-xl text-xs font-bold transition-all',
+                        adminCreateMode === 'password'
+                          ? 'bg-white text-[#102A43] shadow-sm'
+                          : 'text-[#486581] hover:text-[#102A43]'
                       )}
-                    </div>
+                    >
+                      {t('admin.createModePassword')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminCreateMode('uid');
+                        setCreateAdminError(null);
+                      }}
+                      className={cn(
+                        'min-h-[42px] px-3 rounded-xl text-xs font-bold transition-all',
+                        adminCreateMode === 'uid'
+                          ? 'bg-white text-[#102A43] shadow-sm'
+                          : 'text-[#486581] hover:text-[#102A43]'
+                      )}
+                    >
+                      {t('admin.createModeUid')}
+                    </button>
+                  </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <select
-                        value={adm.role}
-                        disabled={busyActionId === `perm_adm_${adm.uid}` || isOwnerTarget}
-                        onChange={async (e) => {
-                          const nextRole = e.target.value as AdminRole;
-                          setBusyActionId(`perm_adm_${adm.uid}`);
-                          try {
-                            await updateAdminPermissions(adm.uid, {
-                              role: nextRole,
-                              status: admStatus,
-                              permissions:
-                                nextRole === 'editor' && admPermissions.length === 0
-                                  ? ['content', 'media']
-                                  : admPermissions,
-                              financeAccess:
-                                nextRole === 'super_admin' ||
-                                nextRole === 'treasurer' ||
-                                Boolean(adm.financeAccess),
-                            });
-                            if (nextRole === 'editor') {
-                              setExpandedAdminPermissionsUid(adm.uid);
+                  {createAdminError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+                    >
+                      <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+                      <span>{createAdminError}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="new-admin-name" className={labelClass}>
+                        {t('admin.adminNameLabel')} *
+                      </label>
+                      <input
+                        id="new-admin-name"
+                        type="text"
+                        required
+                        maxLength={160}
+                        value={newAdminName}
+                        onChange={(e) => setNewAdminName(e.target.value)}
+                        placeholder={t('admin.adminNamePlaceholder')}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-admin-email" className={labelClass}>
+                        {t('admin.adminEmailFieldLabel')} *
+                      </label>
+                      <input
+                        id="new-admin-email"
+                        type="email"
+                        required
+                        maxLength={180}
+                        value={newAdminEmail}
+                        onChange={(e) => setNewAdminEmail(e.target.value)}
+                        placeholder={t('adminLogin.emailPlaceholder')}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {adminCreateMode === 'password' ? (
+                      <div>
+                        <label htmlFor="new-admin-password" className={labelClass}>
+                          {t('admin.initialPasswordLabel')} *
+                        </label>
+                        <div className="relative">
+                          <input
+                            id="new-admin-password"
+                            type={showNewAdminPwd ? 'text' : 'password'}
+                            required
+                            minLength={8}
+                            autoComplete="new-password"
+                            value={newAdminPassword}
+                            onChange={(e) => setNewAdminPassword(e.target.value)}
+                            placeholder={t('adminLogin.minEightPlaceholder')}
+                            className={`${inputClass} pr-11`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewAdminPwd((prev) => !prev)}
+                            aria-label={
+                              showNewAdminPwd
+                                ? t('adminLogin.hidePassword')
+                                : t('adminLogin.showPassword')
                             }
-                            toast.success(t('admin.savedSuccess'));
-                          } catch {
-                            // Handled by store
-                          } finally {
-                            setBusyActionId(null);
-                          }
-                        }}
-                        className="px-3 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-[#102A43] disabled:opacity-60"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                          >
+                            {showNewAdminPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label htmlFor="new-admin-uid" className={labelClass}>
+                          Firebase Auth UID *
+                        </label>
+                        <input
+                          id="new-admin-uid"
+                          type="text"
+                          required
+                          maxLength={128}
+                          value={newAdminUid}
+                          onChange={(e) => setNewAdminUid(e.target.value)}
+                          placeholder="ex: Abc123Xyz..."
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label htmlFor="new-admin-role" className={labelClass}>
+                        {t('admin.roleLabel')} *
+                      </label>
+                      <select
+                        id="new-admin-role"
+                        value={newAdminRole}
+                        onChange={(e) => setNewAdminRole(e.target.value as AdminRole)}
+                        className={inputClass}
                       >
                         <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
                         <option value="admin">{t('admin.roleAdmin')}</option>
                         <option value="editor">{t('admin.roleEditor')}</option>
                         <option value="treasurer">{t('admin.roleTreasurer')}</option>
                       </select>
-
-                      {adm.role === 'editor' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedAdminPermissionsUid(isExpanded ? null : adm.uid)
-                          }
-                          className="px-3.5 min-h-[44px] rounded-xl bg-[#EBF3FD] text-[#0756B8] text-xs font-semibold"
-                        >
-                          {t('admin.editSectionsBtn')}
-                        </button>
-                      )}
-
-                      {adm.role === 'admin' && (
-                        <label className="inline-flex items-center gap-2 px-3 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={effectiveFinance}
-                            disabled={busyActionId === `perm_adm_${adm.uid}`}
-                            onChange={async (e) => {
-                              setBusyActionId(`perm_adm_${adm.uid}`);
-                              try {
-                                await updateAdminPermissions(adm.uid, {
-                                  role: adm.role,
-                                  status: admStatus,
-                                  financeAccess: e.target.checked,
-                                });
-                                toast.success(t('admin.savedSuccess'));
-                              } catch {
-                                // Handled by store
-                              } finally {
-                                setBusyActionId(null);
-                              }
-                            }}
-                            className="h-4 w-4 accent-[#0756B8]"
-                          />
-                          <span>{t('admin.financeAccessLabel')}</span>
-                        </label>
-                      )}
-
-                      {!isOwnerTarget && (
-                        <button
-                          type="button"
-                          disabled={busyActionId === `status_adm_${adm.uid}`}
-                          onClick={async () => {
-                            const nextStatus: AdminStatus =
-                              admStatus === 'active' ? 'inactive' : 'active';
-                            setBusyActionId(`status_adm_${adm.uid}`);
-                            try {
-                              await updateAdminPermissions(adm.uid, {
-                                role: adm.role,
-                                status: nextStatus,
-                                permissions: admPermissions,
-                                financeAccess: effectiveFinance,
-                              });
-                              toast.success(t('admin.savedSuccess'));
-                            } catch {
-                              // Handled by store
-                            } finally {
-                              setBusyActionId(null);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#102A43] hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          <Power size={14} />
-                          <span>
-                            {admStatus === 'active'
-                              ? t('admin.deactivateBtn')
-                              : t('admin.activateBtn')}
-                          </span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={busyActionId === `reset_adm_${adm.uid}`}
-                        onClick={async () => {
-                          setBusyActionId(`reset_adm_${adm.uid}`);
-                          try {
-                            await sendAdminPasswordReset(adm.email);
-                            toast.success(t('adminLogin.resetSentToast'));
-                          } catch (err) {
-                            toast.error(mapAdminAuthErrorMessage(err, lang));
-                          } finally {
-                            setBusyActionId(null);
-                          }
-                        }}
-                        title={t('admin.sendPasswordResetBtn')}
-                        className="inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl bg-slate-100 text-[#102A43] hover:bg-[#EBF3FD] text-xs font-semibold disabled:opacity-50"
-                      >
-                        <KeyRound size={14} />
-                        <span className="hidden sm:inline">{t('admin.sendPasswordResetBtn')}</span>
-                      </button>
-
-                      {!isOwnerTarget && (
-                        <button
-                          type="button"
-                          disabled={busyActionId === `del_adm_${adm.uid}`}
-                          onClick={async () => {
-                            setBusyActionId(`del_adm_${adm.uid}`);
-                            try {
-                              await removeAdminUser(adm.uid);
-                              toast.success(t('admin.deletedSuccess'));
-                            } catch {
-                              // Handled via handleFirestoreError
-                            } finally {
-                              setBusyActionId(null);
-                            }
-                          }}
-                          className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
-                          aria-label={t('common.delete')}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
                     </div>
                   </div>
 
-                  {adm.role === 'editor' && isExpanded && (
-                    <div className="pt-3 border-t border-slate-200 space-y-2.5">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#334E68]">
-                        {t('admin.editorPermissionsLabel')}
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(newAdminRole === 'admin' || newAdminRole === 'editor') && (
+                    <label className="flex items-center gap-2.5 text-sm text-[#102A43] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newAdminFinance}
+                        onChange={(e) => setNewAdminFinance(e.target.checked)}
+                        className="w-4 h-4 accent-[#087F5B]"
+                      />
+                      <span>{t('admin.financeAccessLabel')}</span>
+                    </label>
+                  )}
+
+                  {newAdminRole === 'editor' && (
+                    <div className="space-y-2">
+                      <p className={labelClass}>{t('admin.editorPermissionsLabel')}</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                         {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
-                          const checked = admPermissions.includes(perm);
+                          const checked = newAdminPermissions.includes(perm);
                           return (
                             <label
                               key={perm}
-                              className="inline-flex items-center gap-2.5 px-3 py-2 min-h-[44px] rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#102A43] cursor-pointer"
+                              className={cn(
+                                'flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
+                                checked
+                                  ? 'bg-[#E6F5F0] border-[#087F5B]/40 text-[#102A43]'
+                                  : 'bg-slate-50 border-slate-200 text-[#486581]'
+                              )}
                             >
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                disabled={busyActionId === `perm_adm_${adm.uid}`}
-                                onChange={async (e) => {
-                                  const nextPerms = e.target.checked
-                                    ? [...admPermissions, perm]
-                                    : admPermissions.filter((p) => p !== perm);
-                                  setBusyActionId(`perm_adm_${adm.uid}`);
-                                  try {
-                                    await updateAdminPermissions(adm.uid, {
-                                      role: 'editor',
-                                      status: admStatus,
-                                      permissions: nextPerms,
-                                      financeAccess: nextPerms.includes('finance'),
-                                    });
-                                    toast.success(t('admin.savedSuccess'));
-                                  } catch {
-                                    // Handled by store
-                                  } finally {
-                                    setBusyActionId(null);
-                                  }
-                                }}
-                                className="h-4 w-4 accent-[#0756B8]"
+                                onChange={() =>
+                                  setNewAdminPermissions((prev) =>
+                                    prev.includes(perm)
+                                      ? prev.filter((item) => item !== perm)
+                                      : [...prev, perm]
+                                  )
+                                }
+                                className="w-4 h-4 accent-[#087F5B] shrink-0"
                               />
-                              <span>{sectionPermissionLabels[perm]}</span>
+                              <span className="truncate">{getSectionPermissionLabel(perm)}</span>
                             </label>
                           );
                         })}
                       </div>
                     </div>
                   )}
+
+                  <button
+                    type="submit"
+                    disabled={creatingAdmin}
+                    className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+                  >
+                    <UserPlus size={16} />
+                    <span>
+                      {creatingAdmin ? t('common.saving') : t('admin.createAdminSubmit')}
+                    </span>
+                  </button>
+                </form>
+
+                {/* Registered Administrators List */}
+                <div className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-4">
+                  <div className="space-y-1">
+                    <h2 className="font-display text-2xl font-bold text-[#102A43]">
+                      {t('admin.adminAccountsTitle')}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                      {t('admin.adminAccountsSubtitle')}
+                    </p>
+                    <p className="text-xs text-[#627D98]">{t('admin.adminNoCustomClaimsNote')}</p>
+                  </div>
+
+                  {admins.length === 0 ? (
+                    <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-sm text-[#486581]">
+                      {t('admin.adminEmptyList')}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {admins.map((adm) => {
+                        const isOwner =
+                          adm.email.trim().toLowerCase() === BOOTSTRAP_ADMIN_EMAIL;
+                        const isSelf = adm.uid === adminUser?.uid;
+                        const isActive = adm.status !== 'inactive';
+                        const isProtected = isOwner || isSelf;
+                        const isEditingSections = editingAdminSectionsUid === adm.uid;
+
+                        return (
+                          <div
+                            key={adm.uid}
+                            className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3"
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-sm font-bold text-[#102A43] truncate">
+                                    {adm.displayName || adm.email}
+                                  </p>
+                                  <span
+                                    className={cn(
+                                      'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
+                                      isActive
+                                        ? 'bg-[#E6F5F0] text-[#087F5B]'
+                                        : 'bg-red-50 text-red-700'
+                                    )}
+                                  >
+                                    {isActive
+                                      ? t('admin.adminStatusActive')
+                                      : t('admin.adminStatusDisabled')}
+                                  </span>
+                                  {isOwner && (
+                                    <span className="px-2 py-0.5 rounded-md bg-[#FBF6EA] border border-[#D6A84F]/40 text-[11px] font-bold text-[#93691C]">
+                                      {t('admin.primaryOwnerBadge')}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-[#486581] truncate">{adm.email}</p>
+                                <p className="text-[11px] font-mono text-[#627D98] truncate">
+                                  UID: {adm.uid}
+                                </p>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <select
+                                  value={adm.role}
+                                  disabled={isProtected || busyActionId === adm.uid}
+                                  onChange={async (e) => {
+                                    const nextRole = e.target.value as AdminRole;
+                                    setBusyActionId(adm.uid);
+                                    try {
+                                      await updateAdminAccount(adm.uid, {
+                                        role: nextRole,
+                                        financeAccess:
+                                          nextRole === 'super_admin' || nextRole === 'treasurer'
+                                            ? true
+                                            : Boolean(adm.financeAccess),
+                                      });
+                                      toast.success(t('admin.savedSuccess'));
+                                    } finally {
+                                      setBusyActionId(null);
+                                    }
+                                  }}
+                                  className="px-2.5 py-2 min-h-[40px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#102A43] disabled:opacity-60"
+                                >
+                                  <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
+                                  <option value="admin">{t('admin.roleAdmin')}</option>
+                                  <option value="editor">{t('admin.roleEditor')}</option>
+                                  <option value="treasurer">{t('admin.roleTreasurer')}</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            {/* Editor sections display / inline editor */}
+                            {adm.role === 'editor' && (
+                              <div className="pt-1 space-y-2">
+                                {isEditingSections ? (
+                                  <div className="space-y-2 rounded-xl bg-white border border-slate-200 p-3">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                      {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
+                                        const checked = editingAdminSections.includes(perm);
+                                        return (
+                                          <label
+                                            key={perm}
+                                            className="flex items-center gap-1.5 text-xs text-[#102A43] cursor-pointer"
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={checked}
+                                              onChange={() =>
+                                                setEditingAdminSections((prev) =>
+                                                  prev.includes(perm)
+                                                    ? prev.filter((item) => item !== perm)
+                                                    : [...prev, perm]
+                                                )
+                                              }
+                                              className="w-3.5 h-3.5 accent-[#087F5B]"
+                                            />
+                                            <span className="truncate">
+                                              {getSectionPermissionLabel(perm)}
+                                            </span>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-1">
+                                      <button
+                                        type="button"
+                                        disabled={busyActionId === adm.uid}
+                                        onClick={async () => {
+                                          setBusyActionId(adm.uid);
+                                          try {
+                                            await updateAdminAccount(adm.uid, {
+                                              permissions: editingAdminSections,
+                                            });
+                                            setEditingAdminSectionsUid(null);
+                                            toast.success(t('admin.savedSuccess'));
+                                          } finally {
+                                            setBusyActionId(null);
+                                          }
+                                        }}
+                                        className="px-3 min-h-[36px] rounded-lg brand-gradient-primary text-white text-xs font-semibold"
+                                      >
+                                        {t('common.save')}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingAdminSectionsUid(null)}
+                                        className="px-3 min-h-[36px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#486581]"
+                                      >
+                                        {t('common.cancel')}
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {adm.permissions && adm.permissions.length > 0 ? (
+                                      adm.permissions.map((perm) => (
+                                        <span
+                                          key={perm}
+                                          className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-medium text-[#334E68]"
+                                        >
+                                          {getSectionPermissionLabel(perm)}
+                                        </span>
+                                      ))
+                                    ) : (
+                                      <span className="text-xs text-[#627D98]">
+                                        {t('admin.noSectionsAssigned')}
+                                      </span>
+                                    )}
+                                    {!isProtected && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingAdminSectionsUid(adm.uid);
+                                          setEditingAdminSections(adm.permissions || []);
+                                        }}
+                                        className="text-xs font-bold text-[#0756B8] hover:underline ml-1"
+                                      >
+                                        {t('admin.editSectionsBtn')}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                              <button
+                                type="button"
+                                disabled={busyActionId === adm.uid}
+                                onClick={async () => {
+                                  setBusyActionId(adm.uid);
+                                  try {
+                                    await sendPasswordResetToAdmin(adm.email);
+                                    toast.success(
+                                      t('admin.adminResetSentSuccess', { email: adm.email })
+                                    );
+                                  } catch {
+                                    toast.error(t('common.system_error'));
+                                  } finally {
+                                    setBusyActionId(null);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#102A43] hover:bg-slate-100 disabled:opacity-50"
+                              >
+                                <Mail size={14} />
+                                <span>{t('admin.sendPasswordResetBtn')}</span>
+                              </button>
+
+                              {!isProtected && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === adm.uid}
+                                    onClick={async () => {
+                                      setBusyActionId(adm.uid);
+                                      try {
+                                        const nextStatus = isActive ? 'inactive' : 'active';
+                                        await setAdminAccountStatus(adm.uid, nextStatus);
+                                        toast.success(
+                                          nextStatus === 'inactive'
+                                            ? t('admin.adminAccountDisabledSuccess')
+                                            : t('admin.adminAccountActivatedSuccess')
+                                        );
+                                      } finally {
+                                        setBusyActionId(null);
+                                      }
+                                    }}
+                                    className={cn(
+                                      'inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border text-xs font-semibold disabled:opacity-50',
+                                      isActive
+                                        ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
+                                        : 'bg-[#E6F5F0] border-[#087F5B]/30 text-[#087F5B] hover:bg-emerald-100'
+                                    )}
+                                  >
+                                    <Power size={14} />
+                                    <span>
+                                      {isActive
+                                        ? t('admin.deactivateBtn')
+                                        : t('admin.activateBtn')}
+                                    </span>
+                                  </button>
+
+                                  {confirmRemoveAdminUid === adm.uid ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={busyActionId === adm.uid}
+                                        onClick={async () => {
+                                          setBusyActionId(adm.uid);
+                                          try {
+                                            await deleteAdminAccount(adm.uid);
+                                            setConfirmRemoveAdminUid(null);
+                                            toast.success(t('admin.adminAccountRemovedSuccess'));
+                                          } finally {
+                                            setBusyActionId(null);
+                                          }
+                                        }}
+                                        className="px-3 min-h-[38px] rounded-xl bg-red-700 text-white text-xs font-semibold hover:bg-red-800 disabled:opacity-50"
+                                      >
+                                        {t('admin.adminRemoveBtn')}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmRemoveAdminUid(null)}
+                                        className="px-2.5 min-h-[38px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#486581]"
+                                      >
+                                        {t('common.cancel')}
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmRemoveAdminUid(adm.uid)}
+                                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
+                                    >
+                                      <Trash2 size={14} />
+                                      <span>{t('admin.adminRemoveBtn')}</span>
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
         </div>
       )}

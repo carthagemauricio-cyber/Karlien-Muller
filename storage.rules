@@ -14,11 +14,20 @@ service firebase.storage {
         );
     }
 
+    function hasActiveAdminRecord() {
+      return isSignedIn()
+        && firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid))
+        && (
+          !('status' in firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data) ||
+          firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.status == 'active'
+        );
+    }
+
     function isAdmin() {
       return isSignedIn() && (
         isBootstrapAdmin() ||
         (
-          firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)) &&
+          hasActiveAdminRecord() &&
           firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.role in ['admin', 'super_admin']
         )
       );
@@ -28,7 +37,7 @@ service firebase.storage {
       return isSignedIn() && (
         isBootstrapAdmin() ||
         (
-          firestore.exists(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)) &&
+          hasActiveAdminRecord() &&
           (
             firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.role in ['super_admin', 'treasurer'] ||
             firestore.get(/databases/ai-studio-42f66932-0d7e-46d0-8292-bf3a3fdaa9f5/documents/admins/$(request.auth.uid)).data.financeAccess == true

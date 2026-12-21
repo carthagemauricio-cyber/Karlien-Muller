@@ -48,30 +48,6 @@
       },
       "required": ["sloganPt", "sloganEn", "heroTitlePt", "heroTitleEn", "updatedAt"]
     },
-    "Ministry": {
-      "title": "Ministry",
-      "description": "One of the congregation's seven core ministries.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 128 },
-        "slug": { "type": "string", "maxLength": 80 },
-        "order": { "type": "number" },
-        "namePt": { "type": "string", "maxLength": 160 },
-        "nameEn": { "type": "string", "maxLength": 160 },
-        "descriptionPt": { "type": "string", "maxLength": 2000 },
-        "descriptionEn": { "type": "string", "maxLength": 2000 },
-        "activitiesPt": { "type": "string", "maxLength": 1500 },
-        "activitiesEn": { "type": "string", "maxLength": 1500 },
-        "leaderPlaceholderPt": { "type": "string", "maxLength": 200 },
-        "leaderPlaceholderEn": { "type": "string", "maxLength": 200 },
-        "schedulePlaceholderPt": { "type": "string", "maxLength": 200 },
-        "schedulePlaceholderEn": { "type": "string", "maxLength": 200 },
-        "imageUrl": { "type": "string", "maxLength": 250000 },
-        "isPublished": { "type": "boolean" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "slug", "order", "namePt", "nameEn", "descriptionPt", "descriptionEn", "isPublished", "updatedAt"]
-    },
     "ChurchSchedule": {
       "title": "ChurchSchedule",
       "description": "Weekly worship service, prayer meeting, or special church gathering.",
@@ -264,7 +240,7 @@
     },
     "BookFile": {
       "title": "BookFile",
-      "description": "Metadata header for a chunked PDF stored in Firestore when external bucket storage is unavailable.",
+      "description": "Metadata header for a chunked PDF stored in Firestore.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -397,7 +373,7 @@
     },
     "FinanceFile": {
       "title": "FinanceFile",
-      "description": "Private metadata header for supporting expense receipt or document stored in Firestore when bucket storage is unavailable.",
+      "description": "Private metadata header for supporting expense receipt or document stored in Firestore.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
@@ -450,11 +426,7 @@
   "firestore": {
     "/site_content/{docId}": {
       "schema": { "$ref": "#/entities/SiteContent" },
-      "description": "Institutional content singleton document (main)."
-    },
-    "/ministries/{ministryId}": {
-      "schema": { "$ref": "#/entities/Ministry" },
-      "description": "Seven core congregation ministries."
+      "description": "Institutional content singleton document (main), public get and authorized admin write."
     },
     "/church_schedules/{scheduleId}": {
       "schema": { "$ref": "#/entities/ChurchSchedule" },
@@ -474,23 +446,23 @@
     },
     "/prayer_requests/{requestId}": {
       "schema": { "$ref": "#/entities/PrayerRequest" },
-      "description": "Confidential prayer requests (public create; signed-in members read only their own; admins read/reply/manage all)."
+      "description": "Confidential prayer requests (public/member create pending; signed-in members read only their own; authorized admins manage via Firebase Auth)."
     },
     "/testimonies/{testimonyId}": {
       "schema": { "$ref": "#/entities/Testimony" },
-      "description": "Testimonies (public create pending; public read approved; signed-in authors read own status; admin moderation)."
+      "description": "Testimonies (public create pending; public read approved; signed-in authors read own status; authorized admins moderate via Firebase Auth)."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Authorized admin, editor, and financial manager records."
+      "description": "Authorized administrator registry (uid get allowed for signed-in self-verification; write restricted to super admins)."
     },
     "/members/{uid}": {
       "schema": { "$ref": "#/entities/MemberProfile" },
-      "description": "Registered church members directory (PII isolated to owner get/update and authorized members managers)."
+      "description": "Registered church members directory (PII isolated to owner get/update or authorized admins)."
     },
     "/books/{bookId}": {
       "schema": { "$ref": "#/entities/DigitalBook" },
-      "description": "Biblioteca Digital books (public reads published only; admins manage all)."
+      "description": "Biblioteca Digital books (public reads published only; authorized admins manage directly)."
     },
     "/book_files/{fileId}": {
       "schema": { "$ref": "#/entities/BookFile" },
@@ -498,35 +470,35 @@
     },
     "/book_files/{fileId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/BookFileChunk" },
-      "description": "Stored PDF file chunks readable when parent BookFile is published or by admins."
+      "description": "Stored PDF file chunks readable when parent BookFile is published or by authorized admins."
     },
     "/media_assets/{assetId}": {
       "schema": { "$ref": "#/entities/MediaAsset" },
-      "description": "Original-quality uploaded image metadata and gallery records (public reads published only; any verified admin manages all)."
+      "description": "Original-quality uploaded image metadata and gallery records (public reads published only; authorized admins manage directly)."
     },
     "/media_assets/{assetId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/MediaAssetChunk" },
-      "description": "Original image file binary chunks readable when parent MediaAsset is published or by admins."
+      "description": "Original image file binary chunks readable when parent MediaAsset is published or by authorized admins."
     },
     "/finance_transactions/{txId}": {
       "schema": { "$ref": "#/entities/FinanceTransaction" },
-      "description": "Private church income and expense ledger (financial managers only; reversal-only, no delete)."
+      "description": "Private church income and expense ledger (authorized finance managers via Firebase Auth; reversal-only)."
     },
     "/finance_transactions/{txId}/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/FinanceAuditLog" },
-      "description": "Append-only immutable audit log for financial transactions (financial managers only)."
+      "description": "Append-only immutable audit log for financial transactions (authorized finance managers read/create only)."
     },
     "/finance_files/{fileId}": {
       "schema": { "$ref": "#/entities/FinanceFile" },
-      "description": "Private receipt/document header metadata (financial managers only)."
+      "description": "Private receipt/document header metadata (authorized finance managers only)."
     },
     "/finance_files/{fileId}/chunks/{chunkId}": {
       "schema": { "$ref": "#/entities/FinanceFileChunk" },
-      "description": "Private receipt/document chunks (financial managers only)."
+      "description": "Private receipt/document chunks (authorized finance managers only)."
     },
     "/finance_public/{docId}": {
       "schema": { "$ref": "#/entities/PublicFinanceSummary" },
-      "description": "Aggregated non-PII financial transparency summary readable when isPublished == true or by financial managers."
+      "description": "Aggregated non-PII financial transparency summary readable when isPublished == true or by authorized admins."
     }
   }
 }

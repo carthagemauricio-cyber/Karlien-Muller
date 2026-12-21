@@ -6,20 +6,35 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   HeartHandshake,
   Image as ImageIcon,
+  KeyRound,
   Landmark,
+  Lock,
   LogOut,
+  Mail,
   MessageSquareQuote,
   PlayCircle,
+  RefreshCw,
   Send,
-  ShieldCheck,
+  ShieldAlert,
   Sparkles,
+  User as UserIcon,
   UserCheck,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useChurchStore } from '../store';
-import { signInAdminWithGoogle, signOutAdmin } from '../lib/firebase';
+import {
+  changeMemberPassword,
+  getFirebaseErrorCode,
+  registerMemberWithEmail,
+  resendMemberVerificationEmail,
+  sendMemberPasswordReset,
+  signInMemberWithEmail,
+  signOutMember,
+} from '../lib/firebase';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { MediaAsset, PublicSection } from '../types';
 import { SmartImage } from '../components/SmartImage';
@@ -27,7 +42,8 @@ import { MinistryLogo } from '../components/MinistryLogo';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { cn } from '../lib/utils';
 
-type MemberTab = 'overview' | 'prayers' | 'testimonies' | 'community' | 'resources';
+type MemberTab = 'overview' | 'prayers' | 'testimonies' | 'community' | 'resources' | 'profile';
+type AuthMode = 'login' | 'register' | 'forgot';
 
 interface MemberDashboardPageProps {
   onNavigate: (section: PublicSection) => void;
@@ -40,8 +56,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
   const {
     authReady,
     currentUser,
-    isAdmin,
-    hasFinanceAccess,
+    memberProfile,
     siteContent,
     myPrayerRequests,
     myTestimonies,
@@ -55,6 +70,8 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
     submitPrayerRequest,
     submitTestimony,
     syncOwnMemberProfile,
+    refreshCurrentMember,
+    updateOwnMemberProfile,
   } = useChurchStore();
 
   const syncedUidRef = useRef<string | null>(null);
@@ -63,10 +80,55 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       syncedUidRef.current = currentUser.uid;
       void syncOwnMemberProfile(currentUser);
     }
+    if (!currentUser) {
+      syncedUidRef.current = null;
+    }
   }, [authReady, currentUser, syncOwnMemberProfile]);
 
   const [activeTab, setActiveTab] = useState<MemberTab>('overview');
   const [previewImage, setPreviewImage] = useState<PreviewImagePayload | null>(null);
+
+  // Auth card state (Email/Password ONLY)
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [authFullName, setAuthFullName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authConfirmPassword, setAuthConfirmPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [showAuthConfirm, setShowAuthConfirm] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  // Email verification banner actions
+  const [resendingVerify, setResendingVerify] = useState(false);
+  const [checkingVerify, setCheckingVerify] = useState(false);
+
+  // Profile edit form state
+  const [profileFullName, setProfileFullName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileCity, setProfileCity] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      setProfileFullName(
+        memberProfile?.fullName || currentUser.displayName || ''
+      );
+      setProfilePhone(memberProfile?.phone || '');
+      setProfileCity(memberProfile?.city || '');
+    }
+  }, [currentUser, memberProfile]);
+
+  // Member password change state
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmNewPwd, setConfirmNewPwd] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmNewPwd, setShowConfirmNewPwd] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [changingPwd, setChangingPwd] = useState(false);
 
   // Quick inline prayer submission inside Member Area
   const [prayerName, setPrayerName] = useState('');
@@ -96,6 +158,39 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
     [myPrayerRequests]
   );
 
+  const mapMemberAuthError = (err: unknown): string => {
+    const code = getFirebaseErrorCode(err);
+    switch (code) {
+      case 'auth/invalid-display-name':
+        return t('member.invalidDisplayName');
+      case 'auth/invalid-email':
+        return t('adminLogin.invalidEmail');
+      case 'auth/missing-password':
+        return t('adminLogin.passwordRequired');
+      case 'auth/email-already-in-use':
+        return t('adminLogin.emailAlreadyInUse');
+      case 'auth/weak-password':
+        return t('adminLogin.weakPassword');
+      case 'auth/wrong-password':
+      case 'auth/invalid-credential':
+      case 'auth/invalid-login-credentials':
+      case 'auth/user-not-found':
+        return t('adminLogin.invalidPassword');
+      case 'auth/too-many-requests':
+        return t('adminLogin.tooManyAttemptsGeneric');
+      case 'auth/operation-not-allowed':
+        return t('adminLogin.emailPasswordDisabled');
+      case 'auth/user-disabled':
+        return t('adminLogin.userDisabled');
+      case 'auth/requires-recent-login':
+        return t('adminLogin.requiresRecentLogin');
+      case 'auth/network-request-failed':
+        return t('adminLogin.networkError');
+      default:
+        return t('member.googleSignInError');
+    }
+  };
+
   const openMediaPreview = (
     asset: MediaAsset,
     resolvedUrl?: string,
@@ -114,6 +209,183 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       sectionLabel: t('member.galleryBadge'),
     });
   };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthNotice(null);
+
+    const cleanEmail = authEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setAuthError(t('adminLogin.emailRequired'));
+      return;
+    }
+
+    if (authMode === 'forgot') {
+      setAuthSubmitting(true);
+      try {
+        await sendMemberPasswordReset(cleanEmail);
+        const msg = t('adminLogin.resetEmailSent');
+        setAuthNotice(msg);
+        toast.success(msg);
+      } catch (err) {
+        const code = getFirebaseErrorCode(err);
+        if (code === 'auth/user-not-found') {
+          const msg = t('adminLogin.resetEmailSent');
+          setAuthNotice(msg);
+          toast.success(msg);
+        } else {
+          setAuthError(mapMemberAuthError(err));
+        }
+      } finally {
+        setAuthSubmitting(false);
+      }
+      return;
+    }
+
+    if (authMode === 'login') {
+      if (!authPassword) {
+        setAuthError(t('adminLogin.passwordRequired'));
+        return;
+      }
+      setAuthSubmitting(true);
+      try {
+        await signInMemberWithEmail(cleanEmail, authPassword);
+        setAuthPassword('');
+        toast.success(t('member.loginSuccess'));
+      } catch (err) {
+        const msg = mapMemberAuthError(err);
+        setAuthError(msg);
+        toast.error(msg);
+      } finally {
+        setAuthSubmitting(false);
+      }
+      return;
+    }
+
+    // Register mode
+    if (authFullName.trim().length < 2) {
+      setAuthError(t('member.invalidDisplayName'));
+      return;
+    }
+    if (authPassword.length < 8) {
+      setAuthError(t('adminLogin.passwordTooShort'));
+      return;
+    }
+    if (authPassword !== authConfirmPassword) {
+      setAuthError(t('adminLogin.passwordsMismatch'));
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      await registerMemberWithEmail(authFullName, cleanEmail, authPassword);
+      setAuthPassword('');
+      setAuthConfirmPassword('');
+      toast.success(t('member.registerSuccess'));
+    } catch (err) {
+      const msg = mapMemberAuthError(err);
+      setAuthError(msg);
+      toast.error(msg);
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setResendingVerify(true);
+    try {
+      await resendMemberVerificationEmail();
+      toast.success(t('adminLogin.verificationSentSuccess'));
+    } catch (err) {
+      toast.error(mapMemberAuthError(err));
+    } finally {
+      setResendingVerify(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    setCheckingVerify(true);
+    try {
+      const refreshed = await refreshCurrentMember();
+      if (refreshed?.emailVerified) {
+        toast.success(t('member.emailVerifiedSuccess'));
+      } else {
+        toast(t('member.emailStillUnverified'));
+      }
+    } catch (err) {
+      toast.error(mapMemberAuthError(err));
+    } finally {
+      setCheckingVerify(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (profileFullName.trim().length < 2) {
+      toast.error(t('member.invalidDisplayName'));
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await updateOwnMemberProfile({
+        fullName: profileFullName,
+        phone: profilePhone,
+        city: profileCity,
+      });
+      toast.success(t('member.profileSavedSuccess'));
+    } catch {
+      // Toast handled by store/handleFirestoreError
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangeMemberPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError(null);
+    if (!currentPwd) {
+      setPwdError(t('admin.currentPasswordRequired'));
+      return;
+    }
+    if (newPwd.length < 8) {
+      setPwdError(t('adminLogin.passwordTooShort'));
+      return;
+    }
+    if (newPwd !== confirmNewPwd) {
+      setPwdError(t('adminLogin.passwordsMismatch'));
+      return;
+    }
+    if (currentPwd === newPwd) {
+      setPwdError(t('admin.passwordUnchangedError'));
+      return;
+    }
+
+    setChangingPwd(true);
+    try {
+      await changeMemberPassword(currentPwd, newPwd);
+      setCurrentPwd('');
+      setNewPwd('');
+      setConfirmNewPwd('');
+      toast.success(t('member.passwordUpdatedSuccess'));
+    } catch (err) {
+      const code = getFirebaseErrorCode(err);
+      if (
+        code === 'auth/wrong-password' ||
+        code === 'auth/invalid-credential' ||
+        code === 'auth/invalid-login-credentials'
+      ) {
+        setPwdError(t('admin.invalidCurrentPassword'));
+      } else {
+        setPwdError(mapMemberAuthError(err));
+      }
+    } finally {
+      setChangingPwd(false);
+    }
+  };
+
+  const authInputClass =
+    'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
 
   if (!authReady) {
     return (
@@ -156,9 +428,15 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       },
     ];
 
+    const switchMode = (next: AuthMode) => {
+      setAuthMode(next);
+      setAuthError(null);
+      setAuthNotice(null);
+    };
+
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
-        <div className="sacred-surface rounded-3xl p-6 sm:p-10 max-w-2xl mx-auto text-center space-y-6 relative overflow-hidden">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
+        <div className="sacred-surface rounded-3xl p-6 sm:p-9 max-w-md mx-auto space-y-6 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
           <div
             className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
@@ -171,27 +449,235 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               className="w-52 h-52 opacity-[0.045]"
             />
           </div>
-          <div className="relative z-10 w-16 h-16 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
-            <UserCheck size={30} />
-          </div>
-          <div className="relative z-10 space-y-2.5">
+
+          <div className="relative z-10 text-center space-y-2.5">
+            <div className="w-14 h-14 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
+              <UserCheck size={28} />
+            </div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
               {t('member.eyebrow')}
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#102A43]">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
               {t('member.signInTitle')}
             </h1>
-            <p className="text-sm sm:text-base text-[#334E68] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#334E68] leading-relaxed">
               {t('member.signInDesc')}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void signInAdminWithGoogle()}
-            className="relative z-10 w-full sm:w-auto px-8 min-h-[48px] py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm"
-          >
-            {t('member.signInBtn')}
-          </button>
+
+          {/* Mode Tabs */}
+          <div className="relative z-10 grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+            {(
+              [
+                { id: 'login', label: t('member.tabLogin') },
+                { id: 'register', label: t('member.tabRegister') },
+                { id: 'forgot', label: t('member.tabForgot') },
+              ] as { id: AuthMode; label: string }[]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => switchMode(tab.id)}
+                className={cn(
+                  'min-h-[42px] px-2 rounded-xl text-xs font-bold transition-all',
+                  authMode === tab.id
+                    ? 'bg-white text-[#102A43] shadow-sm'
+                    : 'text-[#486581] hover:text-[#102A43]'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {authError && (
+            <div
+              role="alert"
+              className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+            >
+              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+              <span>{authError}</span>
+            </div>
+          )}
+
+          {authNotice && (
+            <div
+              role="status"
+              className="relative z-10 rounded-xl bg-[#E6F5F0] border border-[#13B981]/40 px-4 py-3 text-xs sm:text-sm text-[#065F46] flex items-start gap-2.5"
+            >
+              <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[#087F5B]" />
+              <span>{authNotice}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleAuthSubmit} className="relative z-10 space-y-4">
+            {authMode === 'register' && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="member-auth-name"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                >
+                  {t('member.fullNameLabel')} *
+                </label>
+                <div className="relative">
+                  <UserIcon
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-auth-name"
+                    type="text"
+                    required
+                    maxLength={160}
+                    autoComplete="name"
+                    value={authFullName}
+                    onChange={(e) => setAuthFullName(e.target.value)}
+                    placeholder={t('member.fullNamePlaceholder')}
+                    className={`${authInputClass} pl-10`}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="member-auth-email"
+                className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+              >
+                {t('adminLogin.emailLabel')} *
+              </label>
+              <div className="relative">
+                <Mail
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                />
+                <input
+                  id="member-auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder={t('adminLogin.emailPlaceholder')}
+                  className={`${authInputClass} pl-10`}
+                />
+              </div>
+            </div>
+
+            {authMode !== 'forgot' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="member-auth-password"
+                    className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                  >
+                    {t('adminLogin.passwordLabel')} *
+                  </label>
+                  {authMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => switchMode('forgot')}
+                      className="text-xs font-semibold text-[#0756B8] hover:underline"
+                    >
+                      {t('adminLogin.forgotPasswordLink')}
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <Lock
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-auth-password"
+                    type={showAuthPassword ? 'text' : 'password'}
+                    required
+                    minLength={authMode === 'register' ? 8 : undefined}
+                    autoComplete={
+                      authMode === 'register' ? 'new-password' : 'current-password'
+                    }
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder={
+                      authMode === 'register'
+                        ? t('adminLogin.minEightPlaceholder')
+                        : t('adminLogin.passwordPlaceholder')
+                    }
+                    className={`${authInputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthPassword((prev) => !prev)}
+                    aria-label={
+                      showAuthPassword
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                  >
+                    {showAuthPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {authMode === 'register' && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="member-auth-confirm"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                >
+                  {t('adminLogin.confirmPasswordLabel')} *
+                </label>
+                <div className="relative">
+                  <Lock
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-auth-confirm"
+                    type={showAuthConfirm ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={authConfirmPassword}
+                    onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                    placeholder={t('adminLogin.confirmPasswordPlaceholder')}
+                    className={`${authInputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthConfirm((prev) => !prev)}
+                    aria-label={
+                      showAuthConfirm
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                  >
+                    {showAuthConfirm ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm disabled:opacity-60"
+            >
+              <span>
+                {authSubmitting
+                  ? t('common.loading')
+                  : authMode === 'login'
+                    ? t('member.signInBtn')
+                    : authMode === 'register'
+                      ? t('member.registerBtn')
+                      : t('adminLogin.sendResetBtn')}
+              </span>
+            </button>
+          </form>
         </div>
 
         <section className="space-y-4">
@@ -220,7 +706,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
   }
 
   const displayName =
-    currentUser.displayName?.trim() || currentUser.email?.split('@')[0] || t('member.memberBadge');
+    memberProfile?.fullName?.trim() ||
+    currentUser.displayName?.trim() ||
+    currentUser.email?.split('@')[0] ||
+    t('member.memberBadge');
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -248,6 +737,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       icon: <Bell size={15} />,
     },
     { id: 'resources', label: t('member.tabResources'), icon: <BookOpen size={15} /> },
+    { id: 'profile', label: t('member.tabProfile'), icon: <UserIcon size={15} /> },
   ];
 
   const handleMemberPrayerSubmit = async (e: React.FormEvent) => {
@@ -322,7 +812,46 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
     'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6 sm:space-y-8">
+      {/* Email Verification Banner */}
+      {!currentUser.emailVerified && (
+        <div
+          role="status"
+          className="rounded-2xl bg-[#FBF6EA] border border-[#D6A84F]/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <Mail size={19} className="text-[#93691C] shrink-0 mt-0.5" />
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-sm font-bold text-[#102A43]">
+                {t('member.verifyEmailBannerTitle')}
+              </p>
+              <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                {t('member.verifyEmailBannerDesc', { email: currentUser.email || '' })}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={resendingVerify}
+              onClick={() => void handleResendVerification()}
+              className="px-4 min-h-[42px] rounded-xl bg-white border border-[#D6A84F]/60 text-xs font-bold text-[#93691C] hover:bg-amber-50 disabled:opacity-60"
+            >
+              {resendingVerify ? t('common.loading') : t('member.resendVerificationBtn')}
+            </button>
+            <button
+              type="button"
+              disabled={checkingVerify}
+              onClick={() => void handleCheckVerification()}
+              className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-xl brand-gradient-primary text-white text-xs font-bold shadow-sm disabled:opacity-60"
+            >
+              <RefreshCw size={13} className={checkingVerify ? 'animate-spin' : ''} />
+              <span>{t('member.alreadyVerifiedBtn')}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Member Profile Header */}
       <header className="sacred-surface rounded-3xl p-5 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
@@ -339,29 +868,21 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
         </div>
 
         <div className="relative z-10 flex items-center gap-4 min-w-0">
-          {currentUser.photoURL ? (
-            <img
-              src={currentUser.photoURL}
-              alt={displayName}
-              referrerPolicy="no-referrer"
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-[#D6A84F] shrink-0"
-            />
-          ) : (
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl brand-gradient-primary text-white font-display text-xl font-bold flex items-center justify-center shrink-0">
-              {initials || 'MR'}
-            </div>
-          )}
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl brand-gradient-primary text-white font-display text-xl font-bold flex items-center justify-center shrink-0">
+            {initials || 'MR'}
+          </div>
 
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-[11px] font-bold uppercase tracking-wider">
-                {isAdmin || hasFinanceAccess
-                  ? t('member.adminRoleBadge')
-                  : t('member.memberBadge')}
+                {t('member.memberBadge')}
               </span>
-              <span className="text-xs text-[#087F5B] font-semibold">
-                {t('member.liveSyncLabel')}
-              </span>
+              {currentUser.emailVerified && (
+                <span className="inline-flex items-center gap-1 text-xs text-[#087F5B] font-semibold">
+                  <CheckCircle2 size={13} />
+                  {t('member.liveSyncLabel')}
+                </span>
+              )}
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43] truncate">
               {t('member.welcomeHeading', { name: displayName })}
@@ -373,19 +894,9 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {(isAdmin || hasFinanceAccess) && (
-            <button
-              type="button"
-              onClick={() => onNavigate('admin')}
-              className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs sm:text-sm font-semibold transition-all shadow-sm"
-            >
-              <ShieldCheck size={16} />
-              <span>{t('nav.admin')}</span>
-            </button>
-          )}
           <button
             type="button"
-            onClick={() => void signOutAdmin()}
+            onClick={() => void signOutMember()}
             className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-[#102A43] hover:bg-slate-50 transition-colors"
           >
             <LogOut size={16} />
@@ -711,7 +1222,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               </div>
             ) : (
               myTestimonies.map((item) => (
-                <article key={item.id} className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3 border-t-2 border-t-[#0756B8]/70">
+                <article
+                  key={item.id}
+                  className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3 border-t-2 border-t-[#0756B8]/70"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-display text-xl font-bold text-[#102A43]">
                       {getLocalizedField(lang, item.titlePt, item.titleEn)}
@@ -919,7 +1433,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           <div
             className={cn(
               'grid grid-cols-1 sm:grid-cols-2 gap-4',
-              (publicFinanceSummary?.isPublished || hasFinanceAccess) && 'lg:grid-cols-3'
+              publicFinanceSummary?.isPublished && 'lg:grid-cols-3'
             )}
           >
             <button
@@ -950,7 +1464,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               </p>
             </button>
 
-            {(publicFinanceSummary?.isPublished || hasFinanceAccess) && (
+            {publicFinanceSummary?.isPublished && (
               <button
                 type="button"
                 onClick={() => onNavigate('transparency')}
@@ -1005,6 +1519,262 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               </div>
             </section>
           )}
+        </div>
+      )}
+
+      {/* TAB: MY PROFILE & PASSWORD CHANGE */}
+      {activeTab === 'profile' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* Edit permitted profile fields */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#087F5B]"
+          >
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
+                <UserIcon size={20} className="text-[#087F5B]" />
+                <span>{t('member.profileTitle')}</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                {t('member.profileSubtitle')}
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1">
+                  {t('adminLogin.emailLabel')}
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-100 text-sm text-[#486581]">
+                  <span className="truncate">{currentUser.email}</span>
+                  <span
+                    className={cn(
+                      'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider shrink-0',
+                      (memberProfile?.status || 'active') === 'active'
+                        ? 'bg-[#E6F5F0] text-[#087F5B]'
+                        : 'bg-red-50 text-red-700'
+                    )}
+                  >
+                    {(memberProfile?.status || 'active') === 'active'
+                      ? t('admin.adminStatusActive')
+                      : t('admin.adminStatusDisabled')}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="member-profile-fullname"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('member.fullNameLabel')} *
+                </label>
+                <input
+                  id="member-profile-fullname"
+                  type="text"
+                  required
+                  maxLength={160}
+                  value={profileFullName}
+                  onChange={(e) => setProfileFullName(e.target.value)}
+                  placeholder={t('member.fullNamePlaceholder')}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="member-profile-phone"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('member.profilePhoneLabel')}
+                </label>
+                <input
+                  id="member-profile-phone"
+                  type="tel"
+                  maxLength={60}
+                  value={profilePhone}
+                  onChange={(e) => setProfilePhone(e.target.value)}
+                  placeholder={t('prayer.phonePlaceholder')}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="member-profile-city"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('member.profileCityLabel')}
+                </label>
+                <input
+                  id="member-profile-city"
+                  type="text"
+                  maxLength={120}
+                  value={profileCity}
+                  onChange={(e) => setProfileCity(e.target.value)}
+                  placeholder="Maputo, Matola, Beira..."
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingProfile || memberProfile?.status === 'inactive'}
+              className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+            >
+              {savingProfile ? t('common.saving') : t('common.save')}
+            </button>
+          </form>
+
+          {/* Change own password */}
+          <form
+            onSubmit={handleChangeMemberPassword}
+            className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#0756B8]"
+          >
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
+                <KeyRound size={20} className="text-[#0756B8]" />
+                <span>{t('member.changePasswordTitle')}</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                {t('member.changePasswordSubtitle')}
+              </p>
+            </div>
+
+            {pwdError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+              >
+                <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+                <span>{pwdError}</span>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label
+                  htmlFor="member-change-current-pwd"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('admin.currentPasswordLabel')} *
+                </label>
+                <div className="relative">
+                  <Lock
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-change-current-pwd"
+                    type={showCurrentPwd ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={currentPwd}
+                    onChange={(e) => setCurrentPwd(e.target.value)}
+                    placeholder="••••••••"
+                    className={`${inputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPwd((prev) => !prev)}
+                    aria-label={
+                      showCurrentPwd
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                  >
+                    {showCurrentPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="member-change-new-pwd"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('admin.newPasswordLabel')} *
+                </label>
+                <div className="relative">
+                  <KeyRound
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-change-new-pwd"
+                    type={showNewPwd ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPwd}
+                    onChange={(e) => setNewPwd(e.target.value)}
+                    placeholder={t('adminLogin.minEightPlaceholder')}
+                    className={`${inputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPwd((prev) => !prev)}
+                    aria-label={
+                      showNewPwd
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                  >
+                    {showNewPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="member-change-confirm-pwd"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1"
+                >
+                  {t('adminLogin.confirmPasswordLabel')} *
+                </label>
+                <div className="relative">
+                  <Lock
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  />
+                  <input
+                    id="member-change-confirm-pwd"
+                    type={showConfirmNewPwd ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmNewPwd}
+                    onChange={(e) => setConfirmNewPwd(e.target.value)}
+                    placeholder={t('adminLogin.confirmPasswordPlaceholder')}
+                    className={`${inputClass} pl-10 pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmNewPwd((prev) => !prev)}
+                    aria-label={
+                      showConfirmNewPwd
+                        ? t('adminLogin.hidePassword')
+                        : t('adminLogin.showPassword')
+                    }
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                  >
+                    {showConfirmNewPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={changingPwd}
+              className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+            >
+              {changingPwd ? t('common.saving') : t('member.changePasswordBtn')}
+            </button>
+          </form>
         </div>
       )}
 

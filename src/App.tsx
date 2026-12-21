@@ -85,7 +85,7 @@ const AppShell: React.FC = () => {
       contact: `${t('nav.contact')} | ${t('brand.shortName')}`,
       member: `${t('nav.member')} | ${t('brand.shortName')}`,
       admin: `${t('nav.admin')} | ${t('brand.shortName')}`,
-      'admin-login': `${t('adminLogin.pageTitle')} | ${t('brand.shortName')}`,
+      'admin-login': `${t('adminLogin.areaTitle')} | ${t('brand.shortName')}`,
     };
     document.title = sectionTitleMap[activeSection] || t('brand.name');
   }, [activeSection, i18n.language, t]);

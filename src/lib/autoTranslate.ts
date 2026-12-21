@@ -6,7 +6,7 @@ import {
   DEFAULT_SCHEDULES,
   DEFAULT_SERMONS,
   DEFAULT_SITE_CONTENT,
-} from '../data/defaults';
+} from '../data/defaultContent';
 
 const PT_TO_EN_MAP = new Map<string, string>();
 

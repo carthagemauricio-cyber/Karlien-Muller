@@ -1,6 +1,6 @@
 import express from "express";
 import path from "path";
-import * as dotenv from 'dotenv';
+import * as dotenv from "dotenv";
 
 dotenv.config();
 
@@ -8,7 +8,7 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json());
+  app.set("trust proxy", 1);
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
@@ -19,12 +19,10 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    // Note: Node 18+ __dirname is not available in ES modules without utilities, but we compile to CJS with esbuild usually, 
-    // or we can use process.cwd() works fine as we run from root.
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
     });
   }
 

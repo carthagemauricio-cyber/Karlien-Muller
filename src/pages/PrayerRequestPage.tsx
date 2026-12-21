@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { CheckCircle2, HeartHandshake, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useChurchStore } from '../store';
-import { signInAdminWithGoogle } from '../lib/firebase';
 import { PublicSection } from '../types';
 
 interface PrayerRequestPageProps {
@@ -112,7 +111,13 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
               </p>
               <button
                 type="button"
-                onClick={() => void signInAdminWithGoogle()}
+                onClick={() => {
+                  if (onNavigate) {
+                    onNavigate('member');
+                  } else if (typeof window !== 'undefined') {
+                    window.location.hash = '#member';
+                  }
+                }}
                 className="px-4 min-h-[44px] rounded-xl border border-[#0756B8]/30 bg-white text-xs font-bold text-[#0756B8] hover:bg-slate-50 shrink-0"
               >
                 {t('member.signInBtn')}
