@@ -178,22 +178,23 @@ export function App() {
       <ChurchProvider>
         <Toaster
           position="top-center"
+          gutter={8}
           containerStyle={{
-            top: 14,
+            top: 'max(12px, env(safe-area-inset-top))',
             left: 12,
             right: 12,
           }}
           toastOptions={{
-            duration: 3600,
+            duration: 3000,
             style: {
               background: '#102A43',
               color: '#FFFFFF',
               borderRadius: '14px',
               border: '1px solid rgba(214, 168, 79, 0.45)',
               boxShadow: '0 14px 32px -10px rgba(10, 29, 48, 0.35)',
-              fontSize: '14px',
+              fontSize: '13px',
               maxWidth: 'calc(100vw - 24px)',
-              padding: '12px 16px',
+              padding: '10px 14px',
             },
           }}
         />

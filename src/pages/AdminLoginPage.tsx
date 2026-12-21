@@ -140,15 +140,16 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     setErrorCode(null);
     setInfoMessage(null);
     setSubmitting(true);
+    toast.dismiss('admin-auth-toast');
     try {
       await loginAdminWithGoogle();
-      toast.success(t('adminLogin.welcomeSuccess'));
+      toast.success(t('adminLogin.welcomeSuccess'), { id: 'admin-auth-toast' });
       navigateTo('admin');
     } catch (err) {
       const mapped = mapAdminAuthError(err);
       setErrorCode(mapped.code);
       setErrorMessage(mapped.message);
-      toast.error(mapped.message);
+      toast.error(mapped.message, { id: 'admin-auth-toast' });
     } finally {
       setSubmitting(false);
     }
@@ -234,16 +235,17 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     }
 
     setSubmitting(true);
+    toast.dismiss('admin-auth-toast');
     try {
       await loginAdmin(cleanEmail, password);
       setPassword('');
-      toast.success(t('adminLogin.welcomeSuccess'));
+      toast.success(t('adminLogin.welcomeSuccess'), { id: 'admin-auth-toast' });
       navigateTo('admin');
     } catch (err) {
       const mapped = mapAdminAuthError(err);
       setErrorCode(mapped.code);
       setErrorMessage(mapped.message);
-      toast.error(mapped.message);
+      toast.error(mapped.message, { id: 'admin-auth-toast' });
     } finally {
       setSubmitting(false);
     }
@@ -306,8 +308,8 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12 sm:py-20">
-      <div className="sacred-surface rounded-3xl p-6 sm:p-9 space-y-6 relative overflow-hidden">
+    <div className="max-w-md mx-auto px-3 sm:px-4 py-6 sm:py-16">
+      <div className="sacred-surface rounded-3xl p-5 sm:p-9 space-y-5 sm:space-y-6 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
         <div
           className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
@@ -427,7 +429,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <label
                     htmlFor="admin-login-password"
                     className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"

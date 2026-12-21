@@ -66,6 +66,7 @@
 }
 
 html {
+  color-scheme: light only;
   scroll-behavior: smooth;
   overflow-x: clip;
 }
