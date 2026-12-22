@@ -18,6 +18,7 @@ import { MinistryLogo } from '../components/MinistryLogo';
 import { BurningTreeAccent } from '../components/BurningTreeAccent';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
+import { ThemeShowcaseSection } from '../components/ThemeShowcaseSection';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
@@ -85,7 +86,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const homeTestimonies = approvedTestimonies.slice(0, 2);
 
   return (
-    <div className="space-y-20 pb-20">
+    <div className="space-y-14 sm:space-y-20 pb-16 sm:pb-20 overflow-x-clip">
       {/* ATMOSPHERIC EMERALD & GOLD HERO WITH INSTITUTIONAL LOGO WATERMARK */}
       <section className="relative overflow-hidden bg-[#064536] dark:bg-[#091B14] text-white border-b border-[#C9A227]/30">
         {/* Background Sanctuary Imagery */}
@@ -148,31 +149,31 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </p>
 
             {/* Primary Call-To-Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 pt-3">
               <button
                 type="button"
                 onClick={() => onNavigate('prayer')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] hover:bg-[#E2C879] text-sm font-bold whitespace-nowrap transition-colors shadow-lg"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 min-h-[48px] rounded-xl bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] hover:bg-[#E2C879] text-sm font-bold text-center transition-colors shadow-lg"
               >
-                <HeartHandshake size={17} />
+                <HeartHandshake size={17} className="shrink-0" />
                 <span>{t('home.ctaPrayer')}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('about')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-xl bg-white text-[#243B32] hover:bg-[#EAF3EF] text-sm font-semibold whitespace-nowrap transition-colors shadow-md"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-3.5 min-h-[48px] rounded-xl bg-white text-[#243B32] hover:bg-[#EAF3EF] text-sm font-semibold text-center transition-colors shadow-md"
               >
                 <span>{t('home.ctaExplore')}</span>
-                <ArrowRight size={16} className="text-[#075B46]" />
+                <ArrowRight size={16} className="text-[#075B46] shrink-0" />
               </button>
 
               <button
                 type="button"
                 onClick={() => onNavigate('contact')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl border border-white/40 bg-white/10 backdrop-blur-xs text-white hover:bg-white/20 text-sm font-semibold whitespace-nowrap transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] rounded-xl border border-white/40 bg-white/10 backdrop-blur-xs text-white hover:bg-white/20 text-sm font-semibold text-center transition-colors"
               >
-                <PhoneCall size={15} className="text-[#C9A227] dark:text-[#D6B34A]" />
+                <PhoneCall size={15} className="text-[#E2C879] shrink-0" />
                 <span>{t('home.ctaContact')}</span>
               </button>
             </div>
@@ -220,6 +221,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+
+      {/* PERSONALIZAR APARÊNCIA — ALL THEMES ON HOME PAGE */}
+      <ThemeShowcaseSection />
 
       {/* LATEST ANNOUNCEMENTS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -556,7 +560,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
       {/* PRAYER CTA BAND */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#075B46] via-[#07688D] to-[#0B7659] text-white p-8 sm:p-12 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-8 border border-[#C9A227]/45 shadow-xl">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#064536] via-[#075B46] to-[#0B7659] dark:from-[#091B14] dark:via-[#11241C] dark:to-[#075B46] text-white p-6 sm:p-10 lg:p-14 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8 border border-[#C9A227]/45 shadow-xl">
           <div
             className="pointer-events-none select-none absolute -right-8 top-1/2 -translate-y-1/2 flex items-center justify-center"
             aria-hidden="true"
@@ -568,23 +572,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               className="w-56 h-56 sm:w-72 sm:h-72 opacity-[0.09]"
             />
           </div>
-          <div className="space-y-3 max-w-2xl relative z-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C9A227] dark:text-[#D6B34A]">
+          <div className="space-y-3 max-w-2xl relative z-10 min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E2C879]">
               {slogan}
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold leading-tight">
+            <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
               {t('home.prayerBannerTitle')}
             </h2>
-            <p className="text-sm sm:text-base text-slate-100 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#EAF3EF] leading-relaxed">
               {t('home.prayerBannerSubtitle')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('prayer')}
-            className="relative z-10 inline-flex items-center justify-center gap-2.5 px-7 py-4 min-h-[48px] rounded-xl bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-sm sm:text-base font-bold transition-colors shrink-0 shadow-lg"
+            className="relative z-10 w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 sm:py-4 min-h-[48px] rounded-xl bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] hover:bg-[#E2C879] text-sm sm:text-base font-bold transition-colors shrink-0 shadow-lg"
           >
-            <HeartHandshake size={18} className="text-[#075B46] dark:text-[#57C99E]" />
+            <HeartHandshake size={18} className="shrink-0" />
             <span>{t('home.prayerBannerBtn')}</span>
           </button>
         </div>

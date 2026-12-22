@@ -475,7 +475,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           </div>
 
           {/* Mode Tabs */}
-          <div className="relative z-10 grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638]">
+          <div className="relative z-10 grid grid-cols-1 min-[360px]:grid-cols-3 gap-1 p-1 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638]">
             {(
               [
                 { id: 'login', label: t('member.tabLogin') },

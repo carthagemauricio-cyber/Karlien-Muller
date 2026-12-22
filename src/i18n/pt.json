@@ -348,7 +348,10 @@
     "approvedTestimoniesLabel": "Testemunhos Aprovados",
     "syncEventPrayerReceived": "Novo pedido de oração recebido",
     "syncEventTestimonyReceived": "Novo testemunho submetido",
-    "syncEventUserRegistered": "Novo membro registado"
+    "syncEventUserRegistered": "Novo membro registado",
+    "mobileMenuOpen": "Abrir menu do painel",
+    "mobileMenuClose": "Fechar menu do painel",
+    "sectionsMenuLabel": "Secções do painel"
   },
   "adminLogin": {
     "areaTitle": "Painel Administrativo",
@@ -687,6 +690,21 @@
     "dark": "Escuro",
     "system": "Sistema",
     "tooltip": "Alternar tema (Claro, Escuro ou Sistema)",
-    "description": "Escolha entre o modo claro, escuro ou seguir automaticamente o sistema."
+    "description": "Escolha entre o modo claro, escuro ou seguir automaticamente o sistema.",
+    "sectionEyebrow": "Aparência do site",
+    "sectionTitle": "Personalizar aparência",
+    "sectionSubtitle": "Escolha o tema visual que prefere utilizar neste dispositivo. A sua escolha é guardada automaticamente e aplicada a todas as páginas.",
+    "lightTitle": "Modo Claro",
+    "lightDesc": "Verde esmeralda, dourado e branco em equilíbrio luminoso e limpo.",
+    "darkTitle": "Modo Escuro",
+    "darkDesc": "Verde profundo, dourado suave e fundos escuros confortáveis para a visão.",
+    "systemTitle": "Modo do Sistema",
+    "systemDesc": "Segue automaticamente a preferência de aparência clara ou escura do seu dispositivo.",
+    "activeBadge": "Ativo",
+    "selectBtn": "Selecionar",
+    "selectedBtn": "Tema ativo",
+    "systemDetectedLight": "Sistema detetado: Claro",
+    "systemDetectedDark": "Sistema detetado: Escuro",
+    "savedNote": "Preferência guardada automaticamente neste navegador."
   }
 }

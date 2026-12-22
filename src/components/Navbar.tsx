@@ -126,19 +126,19 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
         className="h-[3px] w-full bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]"
         aria-hidden="true"
       />
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[62px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-5">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-[62px] sm:h-[74px] flex items-center justify-between gap-1.5 sm:gap-5">
         {/* Zone 1: Official Crest + Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="flex items-center gap-2 sm:gap-3 text-left group min-w-0"
+          className="flex items-center gap-1.5 sm:gap-3 text-left group min-w-0"
         >
           <MinistryLogo
             logoImageUrl={siteContent.logoImageUrl}
             size="sm"
             variant="medallion"
           />
-          <span className="font-display text-base sm:text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] truncate max-w-[116px] sm:max-w-none whitespace-nowrap group-hover:text-[#075B46] dark:group-hover:text-[#D6B34A] transition-colors">
+          <span className="font-display text-sm sm:text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] truncate max-w-[92px] sm:max-w-none whitespace-nowrap group-hover:text-[#075B46] dark:group-hover:text-[#D6B34A] transition-colors">
             {t('brand.shortName')}
           </span>
         </button>
@@ -307,7 +307,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
               <p className="text-xs font-semibold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE] px-1">
                 {t('theme.label')}
               </p>
-              <ThemeSwitcher variant="segmented" className="w-full grid grid-cols-3" />
+              <ThemeSwitcher variant="segmented" fullWidth />
             </div>
 
             <div className="pt-2 mt-2 border-t border-[#D6E5DC] dark:border-[#294638] space-y-2">

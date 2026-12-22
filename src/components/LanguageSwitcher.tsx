@@ -46,9 +46,9 @@ export const LanguageSwitcher: React.FC<{
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={currentLang === 'pt' ? 'Idioma: Português (Moçambique)' : 'Language: English'}
-        className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[40px] sm:min-h-[44px]"
+        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[40px] sm:min-h-[44px]"
       >
-        <Globe size={15} className="text-[#075B46] dark:text-[#D6B34A] shrink-0" />
+        <Globe size={15} className="text-[#075B46] dark:text-[#D6B34A] shrink-0 hidden sm:inline" />
         <span>{currentLang === 'pt' ? '🇲🇿 PT' : '🇺🇸 EN'}</span>
         {!compact && (
           <span className="hidden xl:inline text-[#64766D] dark:text-[#B6C9BE] font-medium">
@@ -58,7 +58,7 @@ export const LanguageSwitcher: React.FC<{
         <ChevronDown
           size={14}
           className={cn(
-            'text-[#64766D] dark:text-[#B6C9BE] transition-transform duration-200',
+            'hidden sm:inline text-[#64766D] dark:text-[#B6C9BE] transition-transform duration-200',
             isOpen && 'rotate-180'
           )}
         />

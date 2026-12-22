@@ -1263,7 +1263,7 @@ export const AdminFinanceManager: React.FC = () => {
                               setReverseReason('');
                             }}
                             title={t('finance.actions.reverse')}
-                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20"
                           >
                             <RotateCcw size={15} />
                           </button>
@@ -1416,7 +1416,7 @@ export const AdminFinanceManager: React.FC = () => {
                               setReverseReason('');
                             }}
                             title={t('finance.actions.reverse')}
-                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50"
+                            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20"
                           >
                             <RotateCcw size={15} />
                           </button>

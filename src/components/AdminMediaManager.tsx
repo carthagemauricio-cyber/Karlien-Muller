@@ -1376,7 +1376,7 @@ export const AdminMediaManager: React.FC = () => {
                               setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold disabled:opacity-60"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 text-xs font-semibold disabled:opacity-60"
                         >
                           <Trash2 size={13} />
                           <span>Limpar</span>

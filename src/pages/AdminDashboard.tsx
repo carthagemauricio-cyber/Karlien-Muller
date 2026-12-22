@@ -21,6 +21,7 @@ import {
   LogOut,
   Mail,
   Megaphone,
+  Menu,
   MessageSquareQuote,
   Plus,
   Power,
@@ -166,6 +167,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   } = useChurchStore();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contentDraft, setContentDraft] = useState<SiteContent>(siteContent);
   const [saving, setSaving] = useState(false);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
@@ -601,28 +603,91 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
             </div>
 
-            <div className="flex overflow-x-auto gap-2 pb-1">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-colors',
-                    activeTab === tab.id
-                      ? 'brand-gradient-primary text-white shadow-sm ring-1 ring-[#C9A227]/40'
-                      : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/50'
-                  )}
+            {/* Collapsible Mobile Sidebar Navigation Menu */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen((prev) => !prev)}
+                aria-expanded={mobileNavOpen}
+                aria-label={mobileNavOpen ? t('admin.mobileMenuClose') : t('admin.mobileMenuOpen')}
+                className="w-full min-h-[46px] flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] shadow-xs transition-colors"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#D6B34A] flex items-center justify-center shrink-0">
+                    {mobileNavOpen ? <X size={16} /> : <Menu size={16} />}
+                  </span>
+                  <span className="text-sm font-semibold truncate">
+                    {activeTabObj?.label || t('admin.sectionsMenuLabel')}
+                  </span>
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#075B46] dark:text-[#D6B34A] shrink-0">
+                  {mobileNavOpen ? t('nav.close') : t('nav.menu')}
+                </span>
+              </button>
+
+              {mobileNavOpen && (
+                <nav
+                  aria-label={t('admin.sectionsMenuLabel')}
+                  className="rounded-2xl bg-[#075B46] dark:bg-[#091B14] border border-[#C9A227]/30 p-3 shadow-lg space-y-1 max-h-[60dvh] overflow-y-auto custom-scrollbar"
                 >
-                  {tab.icon}
-                  <span>{tab.label}</span>
-                  {typeof tab.badge === 'number' && tab.badge > 0 && (
-                    <span className="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-[#C9A227] text-[#091B14]">
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        setMobileNavOpen(false);
+                      }}
+                      className={cn(
+                        'w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all text-left',
+                        activeTab === tab.id
+                          ? 'bg-white/15 text-[#E2C879] border border-[#C9A227]/45'
+                          : 'text-[#DCECE5] hover:bg-white/10 hover:text-white border border-transparent'
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className={cn('shrink-0', activeTab === tab.id ? 'text-[#E2C879]' : 'text-white/85')}>
+                          {tab.icon}
+                        </span>
+                        <span className="truncate">{tab.label}</span>
+                      </span>
+                      {typeof tab.badge === 'number' && tab.badge > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-[#C9A227] text-[#091B14] shrink-0">
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </nav>
+              )}
+
+              {/* Quick Horizontal Tab Strip (scrollable cleanly inside viewport) */}
+              <div className="flex max-w-full overflow-x-auto gap-2 pb-1 custom-scrollbar">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setMobileNavOpen(false);
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-2 px-3.5 min-h-[44px] shrink-0 rounded-xl text-xs sm:text-sm font-semibold transition-colors',
+                      activeTab === tab.id
+                        ? 'brand-gradient-primary text-white shadow-sm ring-1 ring-[#C9A227]/40'
+                        : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/50'
+                    )}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    {typeof tab.badge === 'number' && tab.badge > 0 && (
+                      <span className="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-[#C9A227] text-[#091B14]">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1376,7 +1441,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
                     <Trash2 size={16} />
@@ -1632,7 +1697,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
                     <Trash2 size={16} />
@@ -1852,7 +1917,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           setBusyActionId(null);
                         }
                       }}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                       aria-label={t('common.delete')}
                     >
                       <Trash2 size={16} />
@@ -2041,7 +2106,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           setBusyActionId(null);
                         }
                       }}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                       aria-label={t('common.delete')}
                     >
                       <Trash2 size={16} />
@@ -2642,7 +2707,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
                         <Trash2 size={16} />
@@ -2844,7 +2909,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1 px-3.5 min-h-[44px] rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3.5 min-h-[44px] rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 text-xs font-semibold ml-auto disabled:opacity-50"
                       >
                         <Trash2 size={14} />
                         <span>{t('common.delete')}</span>
@@ -3028,7 +3093,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       setBusyActionId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-4 min-h-[44px] rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-4 min-h-[44px] rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 text-xs font-semibold ml-auto disabled:opacity-50"
                 >
                   <Trash2 size={15} />
                   <span>{t('common.delete')}</span>
@@ -3312,7 +3377,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
                         <Trash2 size={16} />
@@ -4124,7 +4189,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                     <button
                                       type="button"
                                       onClick={() => setConfirmRemoveAdminUid(adm.uid)}
-                                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white dark:bg-[#193328] border border-red-200 dark:border-[#D64545]/35 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:bg-red-50"
+                                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white dark:bg-[#193328] border border-red-200 dark:border-[#D64545]/35 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20"
                                     >
                                       <Trash2 size={14} />
                                       <span>{t('admin.adminRemoveBtn')}</span>

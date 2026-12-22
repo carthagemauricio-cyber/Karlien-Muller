@@ -9,6 +9,7 @@ interface ThemeSwitcherProps {
   tone?: 'light' | 'dark';
   compact?: boolean;
   iconOnly?: boolean;
+  fullWidth?: boolean;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
   tone = 'light',
   compact = false,
   iconOnly = false,
+  fullWidth = false,
   className,
 }) => {
   const { t } = useTranslation();
@@ -56,7 +58,10 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         role="radiogroup"
         aria-label={t('theme.label')}
         className={cn(
-          'inline-flex flex-wrap sm:flex-nowrap items-center gap-1 p-1 rounded-xl border',
+          fullWidth
+            ? 'grid grid-cols-3 w-full'
+            : 'inline-grid grid-cols-3 w-full sm:w-auto sm:inline-flex',
+          'items-center gap-1 p-1 rounded-xl border min-w-0',
           tone === 'dark'
             ? 'bg-[#0B1713] border-[#294638]'
             : 'bg-[#EAF3EF] dark:bg-[#0B1713] border-[#D6E5DC] dark:border-[#294638]',
@@ -73,7 +78,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
               aria-checked={active}
               onClick={() => setMode(id)}
               className={cn(
-                'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                'inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 min-h-[42px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer min-w-0',
                 active
                   ? 'bg-[#075B46] text-white dark:bg-[#16805E] dark:text-[#F4F8F5] shadow-xs ring-1 ring-[#C9A227]/40'
                   : tone === 'dark'
@@ -83,9 +88,9 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
             >
               <Icon
                 size={14}
-                className={cn(active ? 'text-[#E2C879]' : 'text-[#64766D] dark:text-[#B6C9BE]')}
+                className={cn('shrink-0', active ? 'text-[#E2C879]' : 'text-[#64766D] dark:text-[#B6C9BE]')}
               />
-              <span>{t(labelKey)}</span>
+              <span className="truncate">{t(labelKey)}</span>
             </button>
           );
         })}

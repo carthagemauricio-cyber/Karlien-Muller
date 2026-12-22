@@ -49,6 +49,7 @@ function applyThemeToDocument(mode: ThemeMode, resolved: ResolvedTheme): void {
 interface ThemeContextValue {
   mode: ThemeMode;
   resolvedTheme: ResolvedTheme;
+  systemPrefersDark: boolean;
   isDark: boolean;
   setMode: (mode: ThemeMode) => void;
 }
@@ -93,10 +94,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => ({
       mode,
       resolvedTheme,
+      systemPrefersDark: systemDark,
       isDark: resolvedTheme === 'dark',
       setMode,
     }),
-    [mode, resolvedTheme, setMode]
+    [mode, resolvedTheme, systemDark, setMode]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

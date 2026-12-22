@@ -348,7 +348,10 @@
     "approvedTestimoniesLabel": "Approved Testimonies",
     "syncEventPrayerReceived": "New prayer request received",
     "syncEventTestimonyReceived": "New testimony submitted",
-    "syncEventUserRegistered": "New member registered"
+    "syncEventUserRegistered": "New member registered",
+    "mobileMenuOpen": "Open dashboard menu",
+    "mobileMenuClose": "Close dashboard menu",
+    "sectionsMenuLabel": "Dashboard sections"
   },
   "adminLogin": {
     "areaTitle": "Painel Administrativo",
@@ -687,6 +690,21 @@
     "dark": "Dark",
     "system": "System",
     "tooltip": "Switch theme (Light, Dark, or System)",
-    "description": "Choose between light mode, dark mode, or automatically matching your device."
+    "description": "Choose between light mode, dark mode, or automatically matching your device.",
+    "sectionEyebrow": "Site appearance",
+    "sectionTitle": "Customize appearance",
+    "sectionSubtitle": "Choose the visual theme you prefer on this device. Your preference is saved automatically and applied across every page.",
+    "lightTitle": "Light Mode",
+    "lightDesc": "Emerald green, gold, and crisp white surfaces with balanced contrast.",
+    "darkTitle": "Dark Mode",
+    "darkDesc": "Deep green, soft gold, and elegant dark backgrounds for comfortable viewing.",
+    "systemTitle": "System Mode",
+    "systemDesc": "Automatically detects and follows your device light or dark appearance preference.",
+    "activeBadge": "Active",
+    "selectBtn": "Select",
+    "selectedBtn": "Active theme",
+    "systemDetectedLight": "Detected device mode: Light",
+    "systemDetectedDark": "Detected device mode: Dark",
+    "savedNote": "Preference saved automatically in this browser."
   }
 }
