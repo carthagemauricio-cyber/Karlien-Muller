@@ -18,7 +18,6 @@ import { MinistryLogo } from '../components/MinistryLogo';
 import { BurningTreeAccent } from '../components/BurningTreeAccent';
 import { SmartImage } from '../components/SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
-import { ThemeShowcaseSection } from '../components/ThemeShowcaseSection';
 import { BUNDLED_IMAGES } from '../data/defaults';
 import { resolveMediaUrl } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
@@ -221,9 +220,6 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
-
-      {/* PERSONALIZAR APARÊNCIA — ALL THEMES ON HOME PAGE */}
-      <ThemeShowcaseSection />
 
       {/* LATEST ANNOUNCEMENTS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
