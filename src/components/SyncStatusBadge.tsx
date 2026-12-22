@@ -31,33 +31,37 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
       case 'connected':
         return {
           label: t('admin.syncConnected'),
-          dotClass: 'bg-[#13B981]',
-          lightClass: 'bg-[#E6F5F0] border-[#13B981]/35 text-[#065F46]',
-          darkClass: 'bg-[#13B981]/15 border-[#13B981]/40 text-[#A7F3D0]',
+          dotClass: 'bg-[#16805E]',
+          lightClass:
+            'bg-[#DCECE5] dark:bg-[#16805E]/20 border-[#16805E]/35 text-[#064536] dark:text-[#A7F3D0]',
+          darkClass: 'bg-[#16805E]/25 border-[#16805E]/50 text-[#D8F3E8]',
           icon: <Wifi size={13} className="shrink-0" />,
         };
       case 'synchronizing':
         return {
           label: t('admin.syncSynchronizing'),
-          dotClass: 'bg-[#0756B8]',
-          lightClass: 'bg-[#EBF3FD] border-[#0756B8]/30 text-[#0756B8]',
-          darkClass: 'bg-[#0756B8]/25 border-[#60A5FA]/40 text-[#BFDBFE]',
+          dotClass: 'bg-[#C9A227]',
+          lightClass:
+            'bg-[#FBF5E3] dark:bg-[#C9A227]/15 border-[#C9A227]/45 text-[#7A5E0D] dark:text-[#E2C879]',
+          darkClass: 'bg-[#C9A227]/20 border-[#D6B34A]/45 text-[#E2C879]',
           icon: <RefreshCw size={13} className="shrink-0 animate-spin" />,
         };
       case 'reconnecting':
         return {
           label: t('admin.syncReconnecting'),
-          dotClass: 'bg-[#D6A84F]',
-          lightClass: 'bg-amber-50 border-amber-300 text-amber-900',
-          darkClass: 'bg-amber-500/20 border-amber-300/40 text-amber-100',
+          dotClass: 'bg-[#D99A27]',
+          lightClass:
+            'bg-[#FBF5E3] dark:bg-[#D99A27]/15 border-[#D99A27]/45 text-[#7A5E0D] dark:text-[#E2C879]',
+          darkClass: 'bg-[#D99A27]/20 border-[#E2C879]/40 text-[#FBF5E3]',
           icon: <RefreshCw size={13} className="shrink-0 animate-spin" />,
         };
       case 'offline':
         return {
           label: t('admin.syncOffline'),
-          dotClass: 'bg-red-500',
-          lightClass: 'bg-red-50 border-red-200 text-red-800',
-          darkClass: 'bg-red-500/20 border-red-300/40 text-red-100',
+          dotClass: 'bg-[#D64545]',
+          lightClass:
+            'bg-red-50 dark:bg-[#D64545]/20 border-[#D64545]/35 text-[#9B2C2C] dark:text-red-200',
+          darkClass: 'bg-[#D64545]/25 border-[#D64545]/45 text-red-100',
           icon: <CloudOff size={13} className="shrink-0" />,
         };
     }

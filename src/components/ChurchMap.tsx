@@ -36,9 +36,9 @@ const ChurchMarkerWithWindow: React.FC<{
         title={title}
       >
         <Pin
-          background="#087F5B"
-          borderColor="#102A43"
-          glyphColor="#D6A84F"
+          background="#075B46"
+          borderColor="#243B32"
+          glyphColor="#C9A227"
           scale={1.25}
         />
       </AdvancedMarker>
@@ -48,9 +48,9 @@ const ChurchMarkerWithWindow: React.FC<{
           maxWidth={260}
           onCloseClick={() => setInfoOpen(false)}
         >
-          <div className="p-1 text-[#102A43]">
+          <div className="p-1 text-[#243B32] dark:text-[#F4F8F5]">
             <p className="font-semibold text-sm">{title}</p>
-            {address && <p className="text-xs text-[#486581] mt-1">{address}</p>}
+            {address && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">{address}</p>}
           </div>
         </InfoWindow>
       )}
@@ -86,14 +86,14 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   if (!apiKey || quotaExceeded) {
     return (
-      <div className="h-[360px] w-full rounded-2xl border border-slate-200 bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mb-3">
+      <div className="h-[360px] w-full rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mb-3">
           <MapPin size={22} />
         </div>
-        <p className="font-display text-xl font-semibold text-[#102A43] mb-1">
+        <p className="font-display text-xl font-semibold text-[#243B32] dark:text-[#F4F8F5] mb-1">
           {title}
         </p>
-        <p className="text-sm text-[#486581] max-w-md mb-4">
+        <p className="text-sm text-[#64766D] dark:text-[#B6C9BE] max-w-md mb-4">
           {quotaExceeded
             ? t('maps.quotaExceededBanner')
             : address || t('contact.mapNotConfigured')}
@@ -113,7 +113,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="h-[380px] md:h-[420px] w-full rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+      <div className="h-[380px] md:h-[420px] w-full rounded-2xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] shadow-sm">
         <APIProvider apiKey={apiKey} libraries={['marker']}>
           <GoogleMap
             key={`${centerLat},${centerLng}`}
@@ -133,7 +133,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           </GoogleMap>
         </APIProvider>
       </div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#486581]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#64766D] dark:text-[#B6C9BE]">
         <span>
           {address ? address : t('contact.mapPlaceholderInfo')}
         </span>
@@ -141,7 +141,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-bold text-[#0756B8] hover:text-[#087F5B] transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#075B46] transition-colors shrink-0"
         >
           <span>{t('contact.mapDirections')}</span>
           <ExternalLink size={13} />

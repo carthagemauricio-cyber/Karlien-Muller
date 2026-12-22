@@ -671,5 +671,22 @@
     "galleryHeading": "Galeria Publicada do Ministério",
     "galleryBadge": "Galeria do Ministério",
     "googleSignInError": "Não foi possível iniciar sessão."
+  },
+  "refresh": {
+    "button": "Atualizar",
+    "loading": "A atualizar...",
+    "tooltip": "Atualizar dados",
+    "success": "Dados atualizados com sucesso!",
+    "partialSuccess": "Alguns dados foram atualizados, mas não foi possível aceder a todas as secções.",
+    "error": "Não foi possível atualizar os dados. Verifique a ligação à internet e tente novamente.",
+    "offlineError": "Sem ligação à internet. Os dados atuais foram mantidos — tente novamente quando estiver online."
+  },
+  "theme": {
+    "label": "Aparência",
+    "light": "Claro",
+    "dark": "Escuro",
+    "system": "Sistema",
+    "tooltip": "Alternar tema (Claro, Escuro ou Sistema)",
+    "description": "Escolha entre o modo claro, escuro ou seguir automaticamente o sistema."
   }
 }

@@ -158,7 +158,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
 
   if (!authReady || adminAuthState === 'INITIALIZING') {
     return (
-      <div className="max-w-lg mx-auto px-4 py-16 text-center text-sm text-[#486581]">
+      <div className="max-w-lg mx-auto px-4 py-16 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
         {t('common.restoringSession')}
       </div>
     );
@@ -171,25 +171,25 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     return (
       <div className="max-w-lg mx-auto px-4 py-12 sm:py-16">
         <div className="sacred-surface rounded-3xl p-6 sm:p-10 text-center space-y-6 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
-          <div className="w-16 h-16 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]" />
+          <div className="w-16 h-16 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
             <ShieldCheck size={32} />
           </div>
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#075B46] dark:text-[#57C99E]">
               {t('adminLogin.areaTitle')}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('adminLogin.activeSessionTitle')}
             </h1>
             {displayName && (
-              <p className="text-sm font-semibold text-[#102A43]">{displayName}</p>
+              <p className="text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5]">{displayName}</p>
             )}
             {adminUser?.email && adminUser.email !== displayName && (
-              <p className="text-xs text-[#486581]">{adminUser.email}</p>
+              <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">{adminUser.email}</p>
             )}
             <div className="pt-1">
-              <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-xs font-bold">
+              <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] text-[#0B7659] dark:text-[#6CD0A9] text-xs font-bold">
                 {getRoleLabel(adminRecord?.role)}
               </span>
             </div>
@@ -208,7 +208,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 await logoutAdmin();
                 toast.success(t('adminLogin.loggedOutSuccess'), { id: 'admin-auth-toast' });
               }}
-              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50"
+              className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]"
             >
               <LogOut size={16} />
               <span>{t('admin.signOutBtn')}</span>
@@ -306,12 +306,12 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
+    'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   return (
     <div className="max-w-md mx-auto px-3 sm:px-4 py-6 sm:py-16">
       <div className="sacred-surface rounded-3xl p-5 sm:p-9 space-y-5 sm:space-y-6 relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]" />
+        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]" />
         <div
           className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
           aria-hidden="true"
@@ -332,22 +332,22 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
               variant="medallion"
             />
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
             {mode === 'forgot' ? t('adminLogin.forgotTitle') : t('adminLogin.areaTitle')}
           </h1>
-          <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
             {mode === 'forgot' ? t('adminLogin.forgotSubtitle') : t('adminLogin.subtitle')}
           </p>
         </div>
 
         {currentUser && adminAuthState === 'UNAUTHENTICATED' && (
-          <div className="relative z-10 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 space-y-2">
+          <div className="relative z-10 rounded-xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 dark:border-[#D6B34A]/35 px-4 py-3 text-xs sm:text-sm text-[#6E530B] dark:text-[#E2C879] space-y-2">
             <p>{t('adminLogin.memberRestrictedDesc', { email: currentUser.email || '' })}</p>
             <div className="flex flex-wrap gap-2 pt-0.5">
               <button
                 type="button"
                 onClick={() => navigateTo('member')}
-                className="text-xs font-semibold text-[#0756B8] hover:underline"
+                className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:underline"
               >
                 {t('adminLogin.goToMemberArea')}
               </button>
@@ -358,7 +358,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                   await logoutAdmin();
                   toast.success(t('adminLogin.loggedOutSuccess'), { id: 'admin-auth-toast' });
                 }}
-                className="text-xs font-semibold text-[#486581] hover:underline"
+                className="text-xs font-semibold text-[#64766D] dark:text-[#B6C9BE] hover:underline"
               >
                 {t('admin.signOutBtn')}
               </button>
@@ -369,7 +369,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
         {!errorMessage && !infoMessage && adminAuthState === 'SESSION_EXPIRED' && (
           <div
             role="alert"
-            className="relative z-10 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5"
+            className="relative z-10 rounded-xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 dark:border-[#D6B34A]/35 px-4 py-3 text-xs sm:text-sm text-[#6E530B] dark:text-[#E2C879] flex items-start gap-2.5"
           >
             <ShieldAlert size={16} className="shrink-0 mt-0.5 text-amber-700" />
             <span>{t('adminLogin.sessionExpiredNotice')}</span>
@@ -379,10 +379,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
         {!errorMessage && !infoMessage && adminAuthState === 'AUTHENTICATION_ERROR' && (
           <div
             role="alert"
-            className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 space-y-2.5"
+            className="relative z-10 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 space-y-2.5"
           >
             <div className="flex items-start gap-2.5">
-              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
               <span>{t('adminLogin.networkError')}</span>
             </div>
             <button
@@ -400,7 +400,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                   setSubmitting(false);
                 }
               }}
-              className="px-4 min-h-[40px] rounded-lg bg-white border border-red-300 text-xs font-semibold text-red-800 hover:bg-red-100/60 disabled:opacity-60"
+              className="px-4 min-h-[40px] rounded-lg bg-white dark:bg-[#193328] border border-red-300 text-xs font-semibold text-[#9B2C2C] dark:text-red-200 hover:bg-red-100/60 disabled:opacity-60"
             >
               {submitting ? t('common.loading') : t('common.retry')}
             </button>
@@ -410,10 +410,10 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
         {errorMessage && (
           <div
             role="alert"
-            className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 space-y-2.5"
+            className="relative z-10 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 space-y-2.5"
           >
             <div className="flex items-start gap-2.5">
-              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
               <span>{errorMessage}</span>
             </div>
             {errorCode === 'auth/email-not-verified-owner' && password && (
@@ -421,7 +421,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 type="button"
                 disabled={resendingVerification}
                 onClick={() => void handleResendOwnerVerification()}
-                className="w-full sm:w-auto px-4 min-h-[40px] rounded-lg bg-white border border-red-300 text-xs font-semibold text-red-800 hover:bg-red-100/60 disabled:opacity-60"
+                className="w-full sm:w-auto px-4 min-h-[40px] rounded-lg bg-white dark:bg-[#193328] border border-red-300 text-xs font-semibold text-[#9B2C2C] dark:text-red-200 hover:bg-red-100/60 disabled:opacity-60"
               >
                 {resendingVerification
                   ? t('common.loading')
@@ -434,9 +434,9 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
         {infoMessage && (
           <div
             role="status"
-            className="relative z-10 rounded-xl bg-[#E6F5F0] border border-[#13B981]/40 px-4 py-3 text-xs sm:text-sm text-[#065F46] flex items-start gap-2.5"
+            className="relative z-10 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#16805E]/40 px-4 py-3 text-xs sm:text-sm text-[#064536] flex items-start gap-2.5"
           >
-            <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[#087F5B]" />
+            <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[#075B46] dark:text-[#57C99E]" />
             <span>{infoMessage}</span>
           </div>
         )}
@@ -447,14 +447,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
               <div className="space-y-1.5">
                 <label
                   htmlFor="admin-login-email"
-                  className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                  className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5]"
                 >
                   {t('adminLogin.emailLabel')}
                 </label>
                 <div className="relative">
                   <Mail
                     size={16}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                   />
                   <input
                     id="admin-login-email"
@@ -474,7 +474,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <label
                     htmlFor="admin-login-password"
-                    className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                    className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5]"
                   >
                     {t('adminLogin.passwordLabel')}
                   </label>
@@ -486,7 +486,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                       setErrorCode(null);
                       setInfoMessage(null);
                     }}
-                    className="text-xs font-semibold text-[#0756B8] hover:underline py-1"
+                    className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:underline py-1"
                   >
                     {t('adminLogin.forgotPasswordLink')}
                   </button>
@@ -494,7 +494,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 <div className="relative">
                   <Lock
                     size={16}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                   />
                   <input
                     id="admin-login-password"
@@ -514,7 +514,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                         ? t('adminLogin.hidePassword')
                         : t('adminLogin.showPassword')
                     }
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#486581] hover:text-[#102A43]"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-lg text-[#64766D] dark:text-[#B6C9BE] hover:text-[#243B32]"
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -534,18 +534,18 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
             </form>
 
             <div className="flex items-center gap-3" aria-hidden="true">
-              <div className="h-px flex-1 bg-slate-200" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#627D98]">
+              <div className="h-px flex-1 bg-[#DCECE5] dark:bg-[#294638]" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                 {t('adminLogin.orDivider')}
               </span>
-              <div className="h-px flex-1 bg-slate-200" />
+              <div className="h-px flex-1 bg-[#DCECE5] dark:bg-[#294638]" />
             </div>
 
             <button
               type="button"
               disabled={submitting}
               onClick={() => void handleGoogleSignIn()}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 active:bg-slate-100 text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] active:bg-slate-100 text-sm font-semibold transition-all shadow-sm disabled:opacity-60"
             >
               <GoogleGlyph />
               <span>
@@ -564,14 +564,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
             <div className="space-y-1.5">
               <label
                 htmlFor="admin-forgot-email"
-                className="block text-xs font-bold uppercase tracking-wider text-[#334E68]"
+                className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5]"
               >
                 {t('adminLogin.emailLabel')}
               </label>
               <div className="relative">
                 <Mail
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                 />
                 <input
                   id="admin-forgot-email"
@@ -606,7 +606,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 setErrorCode(null);
                 setInfoMessage(null);
               }}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#486581] hover:text-[#102A43]"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#64766D] dark:text-[#B6C9BE] hover:text-[#243B32]"
             >
               <ArrowLeft size={15} />
               <span>{t('adminLogin.backToLogin')}</span>

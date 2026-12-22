@@ -13,7 +13,9 @@ import {
   doc,
   DocumentData,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -161,6 +163,7 @@ interface ChurchContextValue {
   lastSyncedAt: string | null;
   recentSyncEvents: AdminSyncEvent[];
   unreadSyncCount: number;
+  isRefreshing: boolean;
   markSyncEventsRead: () => void;
   loginAdminWithGoogle: () => Promise<void>;
   loginAdmin: (email: string, password: string) => Promise<void>;
@@ -189,8 +192,8 @@ interface ChurchContextValue {
   deleteAdminAccount: (uid: string) => Promise<void>;
   sendPasswordResetToAdmin: (email: string) => Promise<void>;
   recheckAdminSession: () => Promise<boolean>;
-  refreshPublicData: () => Promise<void>;
-  refreshAdminData: () => Promise<void>;
+  refreshPublicData: (options?: { silent?: boolean }) => Promise<boolean>;
+  refreshAdminData: (options?: { silent?: boolean }) => Promise<boolean>;
   saveSiteContent: (content: SiteContent) => Promise<void>;
   saveSchedule: (schedule: ChurchSchedule) => Promise<void>;
   deleteSchedule: (id: string) => Promise<void>;
@@ -507,7 +510,9 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [recentSyncEvents, setRecentSyncEvents] = useState<AdminSyncEvent[]>([]);
   const [unreadSyncCount, setUnreadSyncCount] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [listenerRestartKey, setListenerRestartKey] = useState(0);
+  const refreshInFlightRef = useRef(false);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimerRef = useRef<number | null>(null);
   const seenEventKeysRef = useRef<Set<string>>(new Set());
@@ -898,156 +903,86 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return syncAdminAuthState(auth.currentUser);
   }, [syncAdminAuthState]);
 
-  const refreshPublicData = useCallback(async () => {
-    setLoadingPublic(true);
-    try {
-      const [
-        siteSnap,
-        schedSnap,
-        annSnap,
-        sermonSnap,
-        eventSnap,
-        testSnap,
-        bookSnap,
-      ] = await Promise.all([
-        getDoc(doc(db, 'site_content', 'main')).catch(() => null),
-        getDocs(
-          query(collection(db, 'church_schedules'), where('isPublished', '==', true), limit(50))
-        ).catch(() => null),
-        getDocs(
-          query(collection(db, 'announcements'), where('isActive', '==', true), limit(30))
-        ).catch(() => null),
-        getDocs(query(collection(db, 'sermons'), where('isPublished', '==', true), limit(60))).catch(
-          () => null
-        ),
-        getDocs(query(collection(db, 'events'), where('isPublished', '==', true), limit(40))).catch(
-          () => null
-        ),
-        getDocs(query(collection(db, 'testimonies'), where('status', '==', 'approved'), limit(60))).catch(
-          () => null
-        ),
-        getDocs(query(collection(db, 'books'), where('isPublished', '==', true), limit(100))).catch(
-          () => null
-        ),
-      ]);
+  const refreshPublicData = useCallback(
+    async (options?: { silent?: boolean }): Promise<boolean> => {
+      if (refreshInFlightRef.current) return false;
+      const silent = Boolean(options?.silent);
 
-      const isSeeded = Boolean(siteSnap && siteSnap.exists());
-      if (isSeeded && siteSnap) {
-        setHasFirestoreSeed(true);
-        const data = siteSnap.data() as Record<string, unknown>;
-        setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!silent) {
+          toast.error(
+            i18n.t(
+              'refresh.offlineError',
+              'Sem ligação à internet. Os dados atuais foram mantidos — tente novamente quando estiver online.'
+            ),
+            { id: 'manual-refresh-toast' }
+          );
+        }
+        return false;
       }
 
-      if (schedSnap && (!schedSnap.empty || isSeeded)) {
-        const list = schedSnap.docs
-          .map((d) => d.data() as ChurchSchedule)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setSchedules(list);
-      }
+      refreshInFlightRef.current = true;
+      setIsRefreshing(true);
+      setLoadingPublic(true);
+      try {
+        const results = await Promise.allSettled([
+          getDocFromServer(doc(db, 'site_content', 'main')),
+          getDocsFromServer(
+            query(collection(db, 'church_schedules'), where('isPublished', '==', true), limit(50))
+          ),
+          getDocsFromServer(
+            query(collection(db, 'announcements'), where('isActive', '==', true), limit(30))
+          ),
+          getDocsFromServer(
+            query(collection(db, 'sermons'), where('isPublished', '==', true), limit(60))
+          ),
+          getDocsFromServer(
+            query(collection(db, 'events'), where('isPublished', '==', true), limit(40))
+          ),
+          getDocsFromServer(
+            query(collection(db, 'testimonies'), where('status', '==', 'approved'), limit(60))
+          ),
+          getDocsFromServer(
+            query(collection(db, 'books'), where('isPublished', '==', true), limit(100))
+          ),
+          getDocFromServer(doc(db, 'finance_public', 'summary')),
+        ]);
 
-      if (annSnap && (!annSnap.empty || isSeeded)) {
-        const list = annSnap.docs
-          .map((d) => d.data() as Announcement)
-          .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''));
-        setAnnouncements(list);
-      }
+        const [
+          siteRes,
+          schedRes,
+          annRes,
+          sermonRes,
+          eventRes,
+          testRes,
+          bookRes,
+          financeSummaryRes,
+        ] = results;
 
-      if (sermonSnap && (!sermonSnap.empty || isSeeded)) {
-        const list = sermonSnap.docs
-          .map((d) => d.data() as Sermon)
-          .sort((a, b) => Number(b.featured) - Number(a.featured));
-        setSermons(list);
-      }
+        const fulfilledCount = results.filter((r) => r.status === 'fulfilled').length;
+        if (fulfilledCount === 0) {
+          if (!silent) {
+            toast.error(
+              i18n.t(
+                'refresh.error',
+                'Não foi possível atualizar os dados. Verifique a ligação à internet e tente novamente.'
+              ),
+              { id: 'manual-refresh-toast' }
+            );
+          }
+          return false;
+        }
 
-      if (eventSnap && (!eventSnap.empty || isSeeded)) {
-        const list = eventSnap.docs
-          .map((d) => d.data() as ChurchEvent)
-          .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-        setEvents(list);
-      }
+        const siteSnap = siteRes.status === 'fulfilled' ? siteRes.value : null;
+        const isSeeded = Boolean(siteSnap && siteSnap.exists());
+        if (isSeeded && siteSnap) {
+          setHasFirestoreSeed(true);
+          const data = siteSnap.data() as Record<string, unknown>;
+          setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
+        }
 
-      if (testSnap) {
-        const list = testSnap.docs
-          .map((d) => {
-            const raw = d.data() as Testimony;
-            return {
-              ...raw,
-              createdAt: timestampToIso(raw.createdAt),
-            };
-          })
-          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setApprovedTestimonies(list);
-      }
-
-      if (bookSnap) {
-        const list = bookSnap.docs
-          .map((d) => {
-            const raw = d.data() as DigitalBook;
-            return {
-              ...raw,
-              createdAt: timestampToIso(raw.createdAt),
-              updatedAt: timestampToIso(raw.updatedAt),
-            };
-          })
-          .sort((a, b) => {
-            const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
-            if (featDiff !== 0) return featDiff;
-            return (b.createdAt || '').localeCompare(a.createdAt || '');
-          });
-        setBooks(list);
-      }
-    } finally {
-      setLoadingPublic(false);
-    }
-  }, []);
-
-  const refreshAdminData = useCallback(async () => {
-    if (!adminAuthenticated || !auth.currentUser) return;
-    try {
-      const [
-        siteSnap,
-        schedSnap,
-        annSnap,
-        sermonSnap,
-        eventSnap,
-        prayerSnap,
-        testimonySnap,
-        bookSnap,
-        mediaSnap,
-        memberSnap,
-        financeSummarySnap,
-        financeTxSnap,
-        adminSnap,
-      ] = await Promise.all([
-        getDoc(doc(db, 'site_content', 'main')).catch(() => null),
-        getDocs(query(collection(db, 'church_schedules'), limit(100))).catch(() => null),
-        getDocs(query(collection(db, 'announcements'), limit(100))).catch(() => null),
-        getDocs(query(collection(db, 'sermons'), limit(120))).catch(() => null),
-        getDocs(query(collection(db, 'events'), limit(100))).catch(() => null),
-        getDocs(query(collection(db, 'prayer_requests'), limit(200))).catch(() => null),
-        getDocs(query(collection(db, 'testimonies'), limit(200))).catch(() => null),
-        getDocs(query(collection(db, 'books'), limit(200))).catch(() => null),
-        getDocs(query(collection(db, 'media_assets'), limit(250))).catch(() => null),
-        getDocs(query(collection(db, 'members'), limit(300))).catch(() => null),
-        getDoc(doc(db, 'finance_public', 'summary')).catch(() => null),
-        hasFinanceAccess
-          ? getDocs(query(collection(db, 'finance_transactions'), limit(500))).catch(() => null)
-          : Promise.resolve(null),
-        isSuperAdmin
-          ? getDocs(query(collection(db, 'admins'), limit(100))).catch(() => null)
-          : Promise.resolve(null),
-      ]);
-
-      const isSeeded = Boolean(siteSnap && siteSnap.exists());
-      setHasFirestoreSeed(isSeeded);
-      if (isSeeded && siteSnap) {
-        const data = siteSnap.data() as Record<string, unknown>;
-        setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
-      }
-
-      if (schedSnap && (!schedSnap.empty || isSeeded)) {
-        setSchedules(
-          schedSnap.docs
+        if (schedRes.status === 'fulfilled' && (!schedRes.value.empty || isSeeded)) {
+          const list = schedRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
@@ -1056,13 +991,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 updatedAt: timestampToIso(raw.updatedAt),
               };
             })
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-        );
-      }
+            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+          setSchedules(list);
+        }
 
-      if (annSnap && (!annSnap.empty || isSeeded)) {
-        setAnnouncements(
-          annSnap.docs
+        if (annRes.status === 'fulfilled' && (!annRes.value.empty || isSeeded)) {
+          const list = annRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
@@ -1071,13 +1005,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 updatedAt: timestampToIso(raw.updatedAt),
               };
             })
-            .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''))
-        );
-      }
+            .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''));
+          setAnnouncements(list);
+        }
 
-      if (sermonSnap && (!sermonSnap.empty || isSeeded)) {
-        setSermons(
-          sermonSnap.docs
+        if (sermonRes.status === 'fulfilled' && (!sermonRes.value.empty || isSeeded)) {
+          const list = sermonRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
@@ -1086,13 +1019,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 updatedAt: timestampToIso(raw.updatedAt),
               };
             })
-            .sort((a, b) => Number(b.featured) - Number(a.featured))
-        );
-      }
+            .sort((a, b) => Number(b.featured) - Number(a.featured));
+          setSermons(list);
+        }
 
-      if (eventSnap && (!eventSnap.empty || isSeeded)) {
-        setEvents(
-          eventSnap.docs
+        if (eventRes.status === 'fulfilled' && (!eventRes.value.empty || isSeeded)) {
+          const list = eventRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
@@ -1101,46 +1033,27 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 updatedAt: timestampToIso(raw.updatedAt),
               };
             })
-            .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
-        );
-      }
+            .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+          setEvents(list);
+        }
 
-      if (prayerSnap) {
-        setPrayerRequests(
-          prayerSnap.docs
+        if (testRes.status === 'fulfilled') {
+          const list = testRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
-                ...(raw as unknown as PrayerRequest),
+                ...(raw as unknown as Testimony),
                 id: asString(raw.id, d.id),
                 createdAt: timestampToIso(raw.createdAt),
                 updatedAt: timestampToIso(raw.updatedAt),
-                respondedAt: timestampToIso(raw.respondedAt),
               };
             })
-            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-        );
-      }
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setApprovedTestimonies(list);
+        }
 
-      if (testimonySnap) {
-        const list = testimonySnap.docs
-          .map((d) => {
-            const raw = d.data() as Record<string, unknown>;
-            return {
-              ...(raw as unknown as Testimony),
-              id: asString(raw.id, d.id),
-              createdAt: timestampToIso(raw.createdAt),
-              updatedAt: timestampToIso(raw.updatedAt),
-            };
-          })
-          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        setAllTestimonies(list);
-        setApprovedTestimonies(list.filter((item) => item.status === 'approved'));
-      }
-
-      if (bookSnap) {
-        setBooks(
-          bookSnap.docs
+        if (bookRes.status === 'fulfilled') {
+          const list = bookRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
@@ -1154,113 +1067,446 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
               if (featDiff !== 0) return featDiff;
               return (b.createdAt || '').localeCompare(a.createdAt || '');
-            })
-        );
+            });
+          setBooks(list);
+        }
+
+        if (financeSummaryRes.status === 'fulfilled') {
+          if (financeSummaryRes.value.exists()) {
+            setPublicFinanceSummary(
+              buildPublicFinanceSummaryFromSnap(
+                financeSummaryRes.value.data() as Record<string, unknown>
+              )
+            );
+          } else {
+            setPublicFinanceSummary(null);
+          }
+        }
+
+        setLastSyncedAt(new Date().toISOString());
+        if (!silent) {
+          toast.success(
+            i18n.t('refresh.success', 'Dados atualizados com sucesso!'),
+            { id: 'manual-refresh-toast' }
+          );
+        }
+        return true;
+      } catch {
+        if (!silent) {
+          toast.error(
+            i18n.t(
+              'refresh.error',
+              'Não foi possível atualizar os dados. Verifique a ligação à internet e tente novamente.'
+            ),
+            { id: 'manual-refresh-toast' }
+          );
+        }
+        return false;
+      } finally {
+        refreshInFlightRef.current = false;
+        setIsRefreshing(false);
+        setLoadingPublic(false);
+      }
+    },
+    []
+  );
+
+  const refreshAdminData = useCallback(
+    async (options?: { silent?: boolean }): Promise<boolean> => {
+      if (!adminAuthenticated || !auth.currentUser) return false;
+      if (refreshInFlightRef.current) return false;
+      const silent = Boolean(options?.silent);
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncConnectionState('offline');
+        if (!silent) {
+          toast.error(
+            i18n.t(
+              'refresh.offlineError',
+              'Sem ligação à internet. Os dados atuais foram mantidos — tente novamente quando estiver online.'
+            ),
+            { id: 'manual-refresh-toast' }
+          );
+        }
+        return false;
       }
 
-      if (mediaSnap) {
-        setMediaAssets(
-          mediaSnap.docs
-            .map((d) => normalizeMediaAsset(d.data() as Record<string, unknown>, d.id))
-            .sort((a, b) => {
-              const aDate = a.updatedAt || a.createdAt || '';
-              const bDate = b.updatedAt || b.createdAt || '';
-              return bDate.localeCompare(aDate);
-            })
-        );
-      }
+      refreshInFlightRef.current = true;
+      setIsRefreshing(true);
+      setSyncConnectionState('synchronizing');
 
-      if (memberSnap) {
-        setMembers(
-          memberSnap.docs
+      try {
+        const results = await Promise.allSettled([
+          getDocFromServer(doc(db, 'site_content', 'main')),
+          getDocsFromServer(query(collection(db, 'church_schedules'), limit(100))),
+          getDocsFromServer(query(collection(db, 'announcements'), limit(100))),
+          getDocsFromServer(query(collection(db, 'sermons'), limit(120))),
+          getDocsFromServer(query(collection(db, 'events'), limit(100))),
+          getDocsFromServer(query(collection(db, 'prayer_requests'), limit(200))),
+          getDocsFromServer(query(collection(db, 'testimonies'), limit(200))),
+          getDocsFromServer(query(collection(db, 'books'), limit(200))),
+          getDocsFromServer(query(collection(db, 'media_assets'), limit(250))),
+          getDocsFromServer(query(collection(db, 'members'), limit(300))),
+          getDocFromServer(doc(db, 'finance_public', 'summary')),
+          hasFinanceAccess
+            ? getDocsFromServer(query(collection(db, 'finance_transactions'), limit(500)))
+            : Promise.resolve(null),
+          isSuperAdmin
+            ? getDocsFromServer(query(collection(db, 'admins'), limit(100)))
+            : Promise.resolve(null),
+          getDocsFromServer(
+            query(collection(db, 'admin_events'), orderBy('createdAt', 'desc'), limit(40))
+          ),
+        ]);
+
+        const [
+          siteRes,
+          schedRes,
+          annRes,
+          sermonRes,
+          eventRes,
+          prayerRes,
+          testimonyRes,
+          bookRes,
+          mediaRes,
+          memberRes,
+          financeSummaryRes,
+          financeTxRes,
+          adminRes,
+          adminEventsRes,
+        ] = results;
+
+        const fulfilledCount = results.filter((r) => r.status === 'fulfilled').length;
+        const failedCount = results.filter((r) => r.status === 'rejected').length;
+
+        // If every single server fetch failed, preserve all existing state and notify clearly
+        if (fulfilledCount === 0) {
+          setSyncConnectionState(
+            typeof navigator !== 'undefined' && navigator.onLine === false
+              ? 'offline'
+              : 'reconnecting'
+          );
+          if (!silent) {
+            toast.error(
+              i18n.t(
+                'refresh.error',
+                'Não foi possível atualizar os dados. Verifique a ligação à internet e tente novamente.'
+              ),
+              { id: 'manual-refresh-toast' }
+            );
+          }
+          return false;
+        }
+
+        const siteSnap = siteRes.status === 'fulfilled' ? siteRes.value : null;
+        const isSeeded = Boolean(siteSnap && siteSnap.exists());
+        if (siteSnap) {
+          setHasFirestoreSeed(isSeeded);
+          if (isSeeded) {
+            const data = siteSnap.data() as Record<string, unknown>;
+            setSiteContent(pickSiteContent(data, timestampToIso(data.updatedAt)));
+          }
+        }
+
+        if (schedRes.status === 'fulfilled' && (!schedRes.value.empty || isSeeded)) {
+          setSchedules(
+            schedRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as ChurchSchedule),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          );
+        }
+
+        if (annRes.status === 'fulfilled' && (!annRes.value.empty || isSeeded)) {
+          setAnnouncements(
+            annRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as Announcement),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''))
+          );
+        }
+
+        if (sermonRes.status === 'fulfilled' && (!sermonRes.value.empty || isSeeded)) {
+          setSermons(
+            sermonRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as Sermon),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => Number(b.featured) - Number(a.featured))
+          );
+        }
+
+        if (eventRes.status === 'fulfilled' && (!eventRes.value.empty || isSeeded)) {
+          setEvents(
+            eventRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as ChurchEvent),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
+          );
+        }
+
+        if (prayerRes.status === 'fulfilled') {
+          setPrayerRequests(
+            prayerRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as PrayerRequest),
+                  id: asString(raw.id, d.id),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                  respondedAt: timestampToIso(raw.respondedAt),
+                };
+              })
+              .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+          );
+        }
+
+        if (testimonyRes.status === 'fulfilled') {
+          const list = testimonyRes.value.docs
             .map((d) => {
               const raw = d.data() as Record<string, unknown>;
               return {
-                ...(raw as unknown as MemberProfile),
-                uid: asString(raw.uid, d.id),
-                status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
-                createdAt: timestampToIso(raw.createdAt),
-                updatedAt: timestampToIso(raw.updatedAt),
-              };
-            })
-            .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''))
-        );
-      }
-
-      if (financeSummarySnap && financeSummarySnap.exists()) {
-        setPublicFinanceSummary(
-          buildPublicFinanceSummaryFromSnap(financeSummarySnap.data() as Record<string, unknown>)
-        );
-      } else {
-        setPublicFinanceSummary(null);
-      }
-
-      if (financeTxSnap) {
-        setFinanceTransactions(
-          financeTxSnap.docs
-            .map((d) => {
-              const raw = d.data() as Record<string, unknown>;
-              return {
-                ...(raw as unknown as FinanceTransaction),
+                ...(raw as unknown as Testimony),
                 id: asString(raw.id, d.id),
-                amountMzn: Number(raw.amountMzn) || 0,
-                status: raw.status === 'reversed' ? ('reversed' as const) : ('confirmed' as const),
                 createdAt: timestampToIso(raw.createdAt),
                 updatedAt: timestampToIso(raw.updatedAt),
-                reversedAt: timestampToIso(raw.reversedAt),
               };
             })
-            .sort((a, b) => {
-              const dateCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
-              if (dateCmp !== 0) return dateCmp;
-              return (b.createdAt || '').localeCompare(a.createdAt || '');
-            })
-        );
-      } else if (!hasFinanceAccess) {
-        setFinanceTransactions([]);
-      }
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setAllTestimonies(list);
+          setApprovedTestimonies(list.filter((item) => item.status === 'approved'));
+        }
 
-      if (adminSnap) {
-        setAdmins(
-          adminSnap.docs
-            .map((d) => {
-              const raw = d.data() as Record<string, unknown>;
-              const role: AdminUserRecord['role'] =
-                raw.role === 'super_admin' ||
-                raw.role === 'admin' ||
-                raw.role === 'editor' ||
-                raw.role === 'treasurer'
-                  ? raw.role
-                  : 'admin';
-              return {
-                uid: asString(raw.uid, d.id),
-                email: asString(raw.email),
-                displayName: asString(raw.displayName) || undefined,
-                role,
-                status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
-                permissions: Array.isArray(raw.permissions)
-                  ? (raw.permissions as AdminSectionPermission[])
-                  : undefined,
-                financeAccess:
-                  role === 'super_admin' || role === 'treasurer'
-                    ? true
-                    : Boolean(raw.financeAccess),
-                createdAt: timestampToIso(raw.createdAt),
-                updatedAt: timestampToIso(raw.updatedAt),
-              };
-            })
-            .sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email))
+        if (bookRes.status === 'fulfilled') {
+          setBooks(
+            bookRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as DigitalBook),
+                  id: asString(raw.id, d.id),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => {
+                const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+                if (featDiff !== 0) return featDiff;
+                return (b.createdAt || '').localeCompare(a.createdAt || '');
+              })
+          );
+        }
+
+        if (mediaRes.status === 'fulfilled') {
+          setMediaAssets(
+            mediaRes.value.docs
+              .map((d) => normalizeMediaAsset(d.data() as Record<string, unknown>, d.id))
+              .sort((a, b) => {
+                const aDate = a.updatedAt || a.createdAt || '';
+                const bDate = b.updatedAt || b.createdAt || '';
+                return bDate.localeCompare(aDate);
+              })
+          );
+        }
+
+        if (memberRes.status === 'fulfilled') {
+          setMembers(
+            memberRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as MemberProfile),
+                  uid: asString(raw.uid, d.id),
+                  status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''))
+          );
+        }
+
+        if (financeSummaryRes.status === 'fulfilled') {
+          if (financeSummaryRes.value.exists()) {
+            setPublicFinanceSummary(
+              buildPublicFinanceSummaryFromSnap(
+                financeSummaryRes.value.data() as Record<string, unknown>
+              )
+            );
+          } else {
+            setPublicFinanceSummary(null);
+          }
+        }
+
+        if (financeTxRes.status === 'fulfilled' && financeTxRes.value) {
+          setFinanceTransactions(
+            financeTxRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as FinanceTransaction),
+                  id: asString(raw.id, d.id),
+                  amountMzn: Number(raw.amountMzn) || 0,
+                  status:
+                    raw.status === 'reversed' ? ('reversed' as const) : ('confirmed' as const),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                  reversedAt: timestampToIso(raw.reversedAt),
+                };
+              })
+              .sort((a, b) => {
+                const dateCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
+                if (dateCmp !== 0) return dateCmp;
+                return (b.createdAt || '').localeCompare(a.createdAt || '');
+              })
+          );
+        } else if (!hasFinanceAccess) {
+          setFinanceTransactions([]);
+        }
+
+        if (adminRes.status === 'fulfilled' && adminRes.value) {
+          setAdmins(
+            adminRes.value.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                const role: AdminUserRecord['role'] =
+                  raw.role === 'super_admin' ||
+                  raw.role === 'admin' ||
+                  raw.role === 'editor' ||
+                  raw.role === 'treasurer'
+                    ? raw.role
+                    : 'admin';
+                return {
+                  uid: asString(raw.uid, d.id),
+                  email: asString(raw.email),
+                  displayName: asString(raw.displayName) || undefined,
+                  role,
+                  status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
+                  permissions: Array.isArray(raw.permissions)
+                    ? (raw.permissions as AdminSectionPermission[])
+                    : undefined,
+                  financeAccess:
+                    role === 'super_admin' || role === 'treasurer'
+                      ? true
+                      : Boolean(raw.financeAccess),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email))
+          );
+        } else if (!isSuperAdmin) {
+          setAdmins([]);
+        }
+
+        if (adminEventsRes.status === 'fulfilled') {
+          const items: AdminSyncEvent[] = adminEventsRes.value.docs.map((d) => {
+            const raw = d.data() as Record<string, unknown>;
+            return {
+              id: asString(raw.id, d.id),
+              type: asString(raw.type, 'CONTENT_UPDATED') as AdminSyncEventType,
+              entity: asString(raw.entity),
+              entityId: asString(raw.entityId),
+              summary: asString(raw.summary),
+              actorUid: asString(raw.actorUid),
+              actorEmail: asString(raw.actorEmail),
+              actorName: asString(raw.actorName) || undefined,
+              createdAt: timestampToIso(raw.createdAt),
+            };
+          });
+          const currentUid = auth.currentUser?.uid;
+          let newlyDiscoveredFromOthers = 0;
+          for (const item of items) {
+            const isNew = rememberSeenEventKey(seenEventKeysRef.current, item.id);
+            if (isNew && item.actorUid && item.actorUid !== currentUid) {
+              newlyDiscoveredFromOthers += 1;
+            }
+          }
+          if (newlyDiscoveredFromOthers > 0) {
+            setUnreadSyncCount((prev) => Math.min(prev + newlyDiscoveredFromOthers, 99));
+          }
+          setRecentSyncEvents((prev) => {
+            const merged = new Map<string, AdminSyncEvent>();
+            for (const ev of [...items, ...prev]) {
+              merged.set(ev.id, ev);
+            }
+            return Array.from(merged.values())
+              .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+              .slice(0, 40);
+          });
+        }
+
+        setLastSyncedAt(new Date().toISOString());
+        setSyncConnectionState('connected');
+
+        if (!silent) {
+          if (failedCount > 0) {
+            toast(
+              i18n.t(
+                'refresh.partialSuccess',
+                'Alguns dados foram atualizados, mas não foi possível aceder a todas as secções.'
+              ),
+              { id: 'manual-refresh-toast', icon: '⚠️' }
+            );
+          } else {
+            toast.success(
+              i18n.t('refresh.success', 'Dados atualizados com sucesso!'),
+              { id: 'manual-refresh-toast' }
+            );
+          }
+        }
+        return true;
+      } catch (error) {
+        setSyncConnectionState(
+          typeof navigator !== 'undefined' && navigator.onLine === false
+            ? 'offline'
+            : 'reconnecting'
         );
-      } else if (!isSuperAdmin) {
-        setAdmins([]);
+        handleFirestoreError(error, OperationType.LIST, 'admin/manual-refresh', {
+          rethrow: false,
+          useAdminAuth: true,
+        });
+        if (!silent) {
+          toast.error(
+            i18n.t(
+              'refresh.error',
+              'Não foi possível atualizar os dados. Verifique a ligação à internet e tente novamente.'
+            ),
+            { id: 'manual-refresh-toast' }
+          );
+        }
+        return false;
+      } finally {
+        refreshInFlightRef.current = false;
+        setIsRefreshing(false);
       }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'admin/bootstrap', {
-        rethrow: false,
-        useAdminAuth: true,
-      });
-    }
-  }, [adminAuthenticated, hasFinanceAccess, isSuperAdmin]);
+    },
+    [adminAuthenticated, hasFinanceAccess, isSuperAdmin]
+  );
 
   const pushUniqueSyncEvent = useCallback(
     (event: AdminSyncEvent, options?: { notify?: boolean; countUnread?: boolean }) => {
@@ -3858,6 +4104,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       lastSyncedAt,
       recentSyncEvents,
       unreadSyncCount,
+      isRefreshing,
       markSyncEventsRead,
       loginAdminWithGoogle,
       loginAdmin,
@@ -3942,6 +4189,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       lastSyncedAt,
       recentSyncEvents,
       unreadSyncCount,
+      isRefreshing,
       markSyncEventsRead,
       loginAdminWithGoogle,
       loginAdmin,

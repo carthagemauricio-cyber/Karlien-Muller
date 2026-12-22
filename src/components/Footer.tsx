@@ -44,17 +44,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   ];
 
   return (
-    <footer className="relative overflow-hidden bg-[#102A43] text-white border-t border-[#D6A84F]/40">
+    <footer className="relative overflow-hidden bg-[#064536] dark:bg-[#091B14] text-[#F4F8F5] border-t border-[#C9A227]/45">
       <div
-        className="h-1 w-full bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]"
+        className="h-1 w-full bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -top-32 right-0 w-96 h-96 rounded-full bg-[#0756B8]/15 blur-3xl"
+        className="pointer-events-none absolute -top-32 right-0 w-96 h-96 rounded-full bg-[#0B7659]/25 blur-3xl"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -bottom-32 left-0 w-96 h-96 rounded-full bg-[#087F5B]/15 blur-3xl"
+        className="pointer-events-none absolute -bottom-32 left-0 w-96 h-96 rounded-full bg-[#C9A227]/12 blur-3xl"
         aria-hidden="true"
       />
       <div
@@ -82,16 +82,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 <h2 className="font-display text-2xl font-bold text-white leading-tight">
                   {t('brand.name')}
                 </h2>
-                <p className="text-xs tracking-[0.2em] uppercase text-[#D6A84F] font-semibold mt-0.5">
+                <p className="text-xs tracking-[0.2em] uppercase text-[#E2C879] font-semibold mt-0.5">
                   {slogan}
                 </p>
               </div>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed max-w-md">{subtitle}</p>
+            <p className="text-sm text-[#DCECE5] leading-relaxed max-w-md">{subtitle}</p>
           </div>
 
           <div className="md:col-span-4">
-            <h3 className="text-xs uppercase tracking-[0.18em] text-[#D6A84F] font-semibold mb-4">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[#E2C879] font-semibold mb-4">
               {t('footer.navigation')}
             </h3>
             <ul className="grid grid-cols-2 gap-y-1 gap-x-4 text-sm">
@@ -100,7 +100,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <button
                     type="button"
                     onClick={() => onNavigate(link.id)}
-                    className="min-h-[44px] flex items-center text-slate-200 hover:text-[#13B981] transition-colors text-left"
+                    className="min-h-[44px] flex items-center text-[#DCECE5] hover:text-[#E2C879] transition-colors text-left"
                   >
                     {link.label}
                   </button>
@@ -110,20 +110,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </div>
 
           <div className="md:col-span-3 space-y-4">
-            <h3 className="text-xs uppercase tracking-[0.18em] text-[#D6A84F] font-semibold">
+            <h3 className="text-xs uppercase tracking-[0.18em] text-[#E2C879] font-semibold">
               {t('footer.connect')}
             </h3>
-            <div className="space-y-2.5 text-sm text-slate-200">
+            <div className="space-y-2.5 text-sm text-[#DCECE5]">
               <div className="flex items-start gap-2.5">
-                <MapPin size={16} className="text-[#13B981] shrink-0 mt-0.5" />
+                <MapPin size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span>{address || `[${t('contact.notConfigured')}]`}</span>
               </div>
               <div className="flex items-start gap-2.5">
-                <Phone size={16} className="text-[#13B981] shrink-0 mt-0.5" />
+                <Phone size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span>{siteContent.contactPhone || `[${t('contact.notConfigured')}]`}</span>
               </div>
               <div className="flex items-start gap-2.5">
-                <Mail size={16} className="text-[#13B981] shrink-0 mt-0.5" />
+                <Mail size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span className="break-all">{siteContent.contactEmail || `[${t('contact.notConfigured')}]`}</span>
               </div>
             </div>
@@ -131,19 +131,19 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
-              className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-[#D6A84F]/45 bg-white/5 text-[#F4E7C8] hover:bg-white/10 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-[#C9A227]/50 bg-white/5 text-[#FBF5E3] hover:bg-white/10 text-xs font-semibold transition-colors"
             >
-              <ShieldCheck size={14} className="text-[#D6A84F]" />
+              <ShieldCheck size={14} className="text-[#E2C879]" />
               <span>{t('footer.adminLink')}</span>
             </button>
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-300">
+        <div className="mt-12 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B6C9BE]">
           <p>
             © {new Date().getFullYear()} {t('brand.name')}. {t('footer.rights')}
           </p>
-          <p className="tracking-widest uppercase text-[#D6A84F] font-semibold">{slogan}</p>
+          <p className="tracking-widest uppercase text-[#E2C879] font-semibold">{slogan}</p>
         </div>
       </div>
     </footer>

@@ -491,18 +491,18 @@ export const AdminMediaManager: React.FC = () => {
   }, [sectionSlots, filter, searchQuery, healthMap]);
 
   const inputClass =
-    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]';
-  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1';
+    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#243B32] mb-1';
 
   return (
     <div className="space-y-7">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-bold text-[#102A43]">
+          <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
             {t('admin.tabMedia')}
           </h2>
-          <p className="text-xs sm:text-sm text-[#486581] mt-1">
+          <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] mt-1">
             {t('admin.mediaSubtitle')}
           </p>
         </div>
@@ -512,9 +512,9 @@ export const AdminMediaManager: React.FC = () => {
             type="button"
             disabled={scanningAll}
             onClick={runHealthScan}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#102A43] disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-xs sm:text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
           >
-            <Activity size={16} className={scanningAll ? 'animate-pulse text-[#0756B8]' : 'text-[#0756B8]'} />
+            <Activity size={16} className={scanningAll ? 'animate-pulse text-[#0B7659] dark:text-[#6CD0A9]' : 'text-[#0B7659] dark:text-[#6CD0A9]'} />
             <span>
               {scanningAll ? 'A verificar imagens...' : 'Verificar Imagens Quebradas'}
             </span>
@@ -538,38 +538,38 @@ export const AdminMediaManager: React.FC = () => {
 
       {/* Summary Diagnostics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#0756B8]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#0B7659]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             Imagens na Nuvem
           </p>
-          <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular">
+          <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
             {mediaAssets.length}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#087F5B]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#075B46]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             {t('common.published')}
           </p>
-          <p className="font-display text-3xl font-bold text-[#087F5B] font-mono-tabular">
+          <p className="font-display text-3xl font-bold text-[#075B46] dark:text-[#57C99E] font-mono-tabular">
             {publishedAssetCount}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#D6A84F]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#C9A227]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             {t('common.draft')} / {t('admin.statusArchived')}
           </p>
-          <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular">
+          <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
             {draftAssetCount} / {archivedAssetCount}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#102A43]">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#243B32]">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             Espaços nas Secções ({sectionSlots.length})
           </p>
           <p
             className={cn(
               'font-display text-2xl font-bold font-mono-tabular',
-              brokenAssetCount + brokenSlotCount > 0 ? 'text-red-700' : 'text-[#0756B8]'
+              brokenAssetCount + brokenSlotCount > 0 ? 'text-[#B83232] dark:text-red-300' : 'text-[#0B7659] dark:text-[#6CD0A9]'
             )}
           >
             {brokenAssetCount + brokenSlotCount} / {missingSlotCount} vazias
@@ -581,14 +581,14 @@ export const AdminMediaManager: React.FC = () => {
       {showUploader && (
         <form
           onSubmit={handleConfirmUpload}
-          className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-5 border-[#0756B8]/40"
+          className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-5 border-[#0B7659]/40"
         >
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="flex items-center justify-between border-b border-[#D6E5DC] dark:border-[#294638] pb-3">
             <div>
-              <h3 className="font-display text-xl font-bold text-[#102A43]">
+              <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 Carregar e Pré-visualizar Imagem Antes de Publicar
               </h3>
-              <p className="text-xs text-[#486581] mt-0.5">
+              <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
                 Formatos aceites: JPG, JPEG, PNG e WebP (até 15 MB). A imagem é guardada na resolução original sem cortes.
               </p>
             </div>
@@ -598,7 +598,7 @@ export const AdminMediaManager: React.FC = () => {
                 clearPendingUpload();
                 setShowUploader(false);
               }}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
               aria-label={t('common.cancel')}
             >
               <X size={18} />
@@ -623,14 +623,14 @@ export const AdminMediaManager: React.FC = () => {
               </label>
 
               {pendingPreviewUrl ? (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden">
+                <div className="rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] overflow-hidden">
                   <img
                     src={pendingPreviewUrl}
                     alt={newTitle || 'Pré-visualização'}
                     className="w-full h-auto max-h-80 object-contain block mx-auto"
                   />
-                  <div className="p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="text-[#243B53] font-mono-tabular">
+                  <div className="p-3 bg-white dark:bg-[#193328] border-t border-[#D6E5DC] dark:border-[#294638] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
                       {pendingDims && (
                         <span>
                           {pendingDims.width} × {pendingDims.height} px ·{' '}
@@ -638,7 +638,7 @@ export const AdminMediaManager: React.FC = () => {
                         </span>
                       )}
                       {pendingFile && (
-                        <span className="text-[#486581]">
+                        <span className="text-[#64766D] dark:text-[#B6C9BE]">
                           {' '}
                           · {formatBytes(pendingFile.size)}
                         </span>
@@ -659,7 +659,7 @@ export const AdminMediaManager: React.FC = () => {
                           sectionLabel: SECTION_LABELS[newSection],
                         })
                       }
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#0756B8] hover:text-[#102A43]"
+                      className="inline-flex items-center gap-1.5 font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#243B32]"
                     >
                       <Maximize2 size={14} />
                       <span>Zoom & Verificação</span>
@@ -667,8 +667,8 @@ export const AdminMediaManager: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-[#486581] space-y-2">
-                  <ImageIcon size={28} className="mx-auto text-[#0756B8]" />
+                <div className="rounded-2xl border border-dashed border-[#C2D7CC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-8 text-center text-xs text-[#64766D] dark:text-[#B6C9BE] space-y-2">
+                  <ImageIcon size={28} className="mx-auto text-[#0B7659] dark:text-[#6CD0A9]" />
                   <p>
                     Seleccione uma imagem para pré-visualizar o resultado final completo antes de publicar.
                   </p>
@@ -731,9 +731,9 @@ export const AdminMediaManager: React.FC = () => {
               </div>
 
               {uploading && (
-                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[#DCECE5] dark:bg-[#294638] overflow-hidden">
                   <div
-                    className="h-full bg-[#087F5B] transition-all"
+                    className="h-full bg-[#075B46] transition-all"
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
@@ -746,7 +746,7 @@ export const AdminMediaManager: React.FC = () => {
                     clearPendingUpload();
                     setShowUploader(false);
                   }}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 text-sm font-semibold"
+                  className="px-4 py-2.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
@@ -791,7 +791,7 @@ export const AdminMediaManager: React.FC = () => {
                 'px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                 filter === tab.id
                   ? 'brand-gradient-primary text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#334E68] hover:border-[#0756B8]/50'
+                  : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/50'
               )}
             >
               {tab.label}
@@ -802,14 +802,14 @@ export const AdminMediaManager: React.FC = () => {
         <div className="relative w-full md:w-72">
           <Search
             size={15}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#486581]"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE]"
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Pesquisar por título, ficheiro ou autor..."
-            className="w-full pl-9 pr-3.5 py-2 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]"
+            className="w-full pl-9 pr-3.5 py-2 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
           />
         </div>
       </div>
@@ -831,16 +831,16 @@ export const AdminMediaManager: React.FC = () => {
               setSavingMeta(false);
             }
           }}
-          className="sacred-surface rounded-3xl p-6 space-y-4 border-[#0756B8]/40"
+          className="sacred-surface rounded-3xl p-6 space-y-4 border-[#0B7659]/40"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-xl font-bold text-[#102A43]">
+            <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
               Editar Informações da Imagem
             </h3>
             <button
               type="button"
               onClick={() => setEditingAsset(null)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-slate-100 text-[#334E68]"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
             >
               <X size={18} />
             </button>
@@ -911,7 +911,7 @@ export const AdminMediaManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingAsset(null)}
-                className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] hover:bg-slate-50 text-sm font-semibold"
+                className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
               >
                 {t('common.cancel')}
               </button>
@@ -930,12 +930,12 @@ export const AdminMediaManager: React.FC = () => {
       {/* Media Assets Library (All Uploaded & Published Images Across Admins) */}
       {filter !== 'sections' && (
         <section className="space-y-4">
-          <h3 className="font-display text-2xl font-bold text-[#102A43]">
+          <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
             Repositório de Imagens Originais ({filteredAssets.length})
           </h3>
 
           {filteredAssets.length === 0 ? (
-            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
+            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
               Nenhuma imagem encontrada nesta vista. Carregue uma imagem acima ou carregue imagens nas secções do painel.
             </div>
           ) : (
@@ -953,7 +953,7 @@ export const AdminMediaManager: React.FC = () => {
                     key={asset.id}
                     className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
                   >
-                    <div className="w-full bg-slate-100 border-b border-slate-200 overflow-hidden">
+                    <div className="w-full bg-[#DCECE5] dark:bg-[#11241C] border-b border-[#D6E5DC] dark:border-[#294638] overflow-hidden">
                       <SmartImage
                         src={asset.url}
                         alt={asset.titlePt}
@@ -980,17 +980,17 @@ export const AdminMediaManager: React.FC = () => {
                     <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                          <span className="uppercase tracking-wider text-[#0756B8]">
+                          <span className="uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9]">
                             {SECTION_LABELS[asset.section]}
                           </span>
                           <span
                             className={cn(
                               'px-2 py-0.5 rounded-md',
                               asset.status === 'published'
-                                ? 'bg-[#E6F5F0] text-[#087F5B]'
+                                ? 'bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E]'
                                 : asset.status === 'archived'
-                                  ? 'bg-slate-200 text-slate-700'
-                                  : 'bg-[#FBF6EA] text-[#93691C]'
+                                  ? 'bg-[#DCECE5] dark:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5]'
+                                  : 'bg-[#FBF5E3] dark:bg-[#2A2210] text-[#8B6C12] dark:text-[#E2C879]'
                             )}
                           >
                             {asset.status === 'published'
@@ -1004,8 +1004,8 @@ export const AdminMediaManager: React.FC = () => {
                               className={cn(
                                 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md',
                                 health.ok
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-red-50 text-red-700'
+                                  ? 'bg-[#DCECE5] dark:bg-[#16805E]/20 text-[#075B46] dark:text-[#6CD0A9]'
+                                  : 'bg-red-50 dark:bg-[#D64545]/15 text-[#B83232] dark:text-red-300'
                               )}
                             >
                               {health.ok ? (
@@ -1023,16 +1023,16 @@ export const AdminMediaManager: React.FC = () => {
                           )}
                         </div>
 
-                        <h4 className="font-display text-xl font-bold text-[#102A43] leading-snug">
+                        <h4 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-snug">
                           {asset.titlePt}
                         </h4>
                         {asset.descriptionPt && (
-                          <p className="text-xs text-[#334E68] leading-relaxed line-clamp-3">
+                          <p className="text-xs text-[#243B32] dark:text-[#F4F8F5] leading-relaxed line-clamp-3">
                             {asset.descriptionPt}
                           </p>
                         )}
 
-                        <div className="text-[11px] text-[#486581] space-y-0.5 pt-1 font-mono-tabular">
+                        <div className="text-[11px] text-[#64766D] dark:text-[#B6C9BE] space-y-0.5 pt-1 font-mono-tabular">
                           <p className="truncate">
                             {asset.fileName} · {asset.contentType.replace('image/', '').toUpperCase()}
                           </p>
@@ -1043,17 +1043,17 @@ export const AdminMediaManager: React.FC = () => {
                           {publishedDateLabel && (
                             <p className="font-sans">
                               {asset.status === 'published' ? 'Publicada em: ' : 'Registada em: '}
-                              <span className="text-[#102A43] font-medium">{publishedDateLabel}</span>
+                              <span className="text-[#243B32] dark:text-[#F4F8F5] font-medium">{publishedDateLabel}</span>
                             </p>
                           )}
                           <p className="font-sans truncate">
-                            Carregada por: <span className="text-[#102A43] font-medium">{asset.uploadedByEmail}</span>
+                            Carregada por: <span className="text-[#243B32] dark:text-[#F4F8F5] font-medium">{asset.uploadedByEmail}</span>
                           </p>
                         </div>
                       </div>
 
                       {/* Actions */}
-                      <div className="pt-3 border-t border-slate-200 space-y-2">
+                      <div className="pt-3 border-t border-[#D6E5DC] dark:border-[#294638] space-y-2">
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
@@ -1071,7 +1071,7 @@ export const AdminMediaManager: React.FC = () => {
                                 uploadedByEmail: asset.uploadedByEmail,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-xs font-semibold text-[#102A43]"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                           >
                             <Maximize2 size={13} />
                             <span>Zoom</span>
@@ -1088,13 +1088,13 @@ export const AdminMediaManager: React.FC = () => {
                                 status: asset.status,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-xs font-semibold text-[#102A43]"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                           >
                             <Edit3 size={13} />
                             <span>{t('common.edit')}</span>
                           </button>
 
-                          <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-xs font-semibold text-[#102A43] cursor-pointer">
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] cursor-pointer">
                             <RefreshCw size={13} className={isReplacing ? 'animate-spin' : ''} />
                             <span>{isReplacing ? 'A substituir...' : 'Substituir'}</span>
                             <input
@@ -1125,7 +1125,7 @@ export const AdminMediaManager: React.FC = () => {
                                   setBusyActionId(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E6F5F0] hover:bg-[#087F5B]/15 text-xs font-semibold text-[#087F5B] disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#075B46]/15 text-xs font-semibold text-[#075B46] dark:text-[#57C99E] disabled:opacity-60"
                             >
                               <Eye size={13} />
                               <span>Publicar</span>
@@ -1145,7 +1145,7 @@ export const AdminMediaManager: React.FC = () => {
                                   setBusyActionId(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#102A43] disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                             >
                               <EyeOff size={13} />
                               <span>Despublicar</span>
@@ -1167,7 +1167,7 @@ export const AdminMediaManager: React.FC = () => {
                                   setBusyActionId(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#334E68] disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                             >
                               <Archive size={13} />
                               <span>{t('admin.archive')}</span>
@@ -1187,7 +1187,7 @@ export const AdminMediaManager: React.FC = () => {
                                   setBusyActionId(null);
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FBF6EA] hover:bg-[#D6A84F]/20 text-xs font-semibold text-[#93691C] disabled:opacity-60"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FBF5E3] dark:bg-[#2A2210] hover:bg-[#C9A227]/20 text-xs font-semibold text-[#8B6C12] dark:text-[#E2C879] disabled:opacity-60"
                             >
                               <span>Mover para Rascunho</span>
                             </button>
@@ -1195,13 +1195,13 @@ export const AdminMediaManager: React.FC = () => {
                         </div>
 
                         {confirmDeleteId === asset.id ? (
-                          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-red-50 border border-red-200 text-xs">
-                            <span className="font-semibold text-red-800">Eliminar imagem?</span>
+                          <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 text-xs">
+                            <span className="font-semibold text-[#9B2C2C] dark:text-red-200">Eliminar imagem?</span>
                             <div className="flex gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="px-2 py-1 rounded-lg bg-white text-[#102A43] font-semibold"
+                                className="px-2 py-1 rounded-lg bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] font-semibold"
                               >
                                 Não
                               </button>
@@ -1230,7 +1230,7 @@ export const AdminMediaManager: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(asset.id)}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline pt-1"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:underline pt-1"
                           >
                             <Trash2 size={13} />
                             <span>{t('common.delete')}</span>
@@ -1249,12 +1249,12 @@ export const AdminMediaManager: React.FC = () => {
       {/* Section-Linked Images Across Entire Website */}
       {sectionSlots.length > 0 &&
         (filter === 'all' || filter === 'sections' || filter === 'broken' || filter === 'published') && (
-        <section className="space-y-4 pt-4 border-t border-slate-200">
+        <section className="space-y-4 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
           <div>
-            <h3 className="font-display text-2xl font-bold text-[#102A43]">
+            <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
               Imagens Vinculadas às Secções do Site ({filteredSlots.length})
             </h3>
-            <p className="text-xs text-[#486581] mt-0.5">
+            <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
               Substitua ou verifique directamente qualquer imagem do Logo, Hero, Liderança, Eventos ou Capas da Biblioteca.
             </p>
           </div>
@@ -1269,7 +1269,7 @@ export const AdminMediaManager: React.FC = () => {
                   key={slot.key}
                   className="sacred-surface rounded-2xl p-4 flex flex-col sm:flex-row gap-4 items-start"
                 >
-                  <div className="w-full sm:w-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shrink-0">
+                  <div className="w-full sm:w-36 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] shrink-0">
                     {hasUrl ? (
                       <SmartImage
                         src={slot.url}
@@ -1285,8 +1285,8 @@ export const AdminMediaManager: React.FC = () => {
                         }
                       />
                     ) : (
-                      <div className="h-24 flex flex-col items-center justify-center text-[11px] text-[#486581] p-2 text-center">
-                        <ImageIcon size={18} className="mb-1 text-slate-400" />
+                      <div className="h-24 flex flex-col items-center justify-center text-[11px] text-[#64766D] dark:text-[#B6C9BE] p-2 text-center">
+                        <ImageIcon size={18} className="mb-1 text-[#64766D] dark:text-[#B6C9BE]" />
                         <span>Sem imagem definida</span>
                       </div>
                     )}
@@ -1294,15 +1294,15 @@ export const AdminMediaManager: React.FC = () => {
 
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                      <span className="uppercase tracking-wider text-[#0756B8]">
+                      <span className="uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9]">
                         {slot.sectionLabel}
                       </span>
                       <span
                         className={cn(
                           'px-2 py-0.5 rounded-md',
                           slot.isPublished
-                            ? 'bg-[#E6F5F0] text-[#087F5B]'
-                            : 'bg-slate-200 text-slate-700'
+                            ? 'bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E]'
+                            : 'bg-[#DCECE5] dark:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5]'
                         )}
                       >
                         {slot.isPublished ? t('common.published') : t('common.draft')}
@@ -1312,8 +1312,8 @@ export const AdminMediaManager: React.FC = () => {
                           className={cn(
                             'inline-flex items-center gap-1 px-2 py-0.5 rounded-md',
                             health.ok
-                              ? 'bg-[#E6F5F0] text-[#087F5B]'
-                              : 'bg-red-50 text-red-700'
+                              ? 'bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E]'
+                              : 'bg-red-50 dark:bg-[#D64545]/15 text-[#B83232] dark:text-red-300'
                           )}
                         >
                           {health.ok
@@ -1323,7 +1323,7 @@ export const AdminMediaManager: React.FC = () => {
                       )}
                     </div>
 
-                    <h4 className="font-display text-lg font-bold text-[#102A43] truncate">
+                    <h4 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
                       {slot.recordTitle}
                     </h4>
 
@@ -1338,14 +1338,14 @@ export const AdminMediaManager: React.FC = () => {
                               sectionLabel: slot.sectionLabel,
                             })
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#EBF3FD] text-xs font-semibold text-[#102A43]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                         >
                           <Maximize2 size={13} />
                           <span>Resolução / Zoom</span>
                         </button>
                       )}
 
-                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#102A43] text-white hover:bg-[#0756B8] text-xs font-semibold cursor-pointer transition-colors">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#075B46] dark:bg-[#16805E] text-white hover:bg-[#0B7659] text-xs font-semibold cursor-pointer transition-colors">
                         <Upload size={13} />
                         <span>{isReplacing ? 'A substituir...' : 'Substituir Imagem'}</span>
                         <input
@@ -1376,7 +1376,7 @@ export const AdminMediaManager: React.FC = () => {
                               setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold disabled:opacity-60"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold disabled:opacity-60"
                         >
                           <Trash2 size={13} />
                           <span>Limpar</span>

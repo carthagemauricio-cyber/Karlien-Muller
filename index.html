@@ -3,8 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#087F5B" />
-    <meta name="color-scheme" content="light only" />
+    <meta name="theme-color" content="#075B46" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var key = 'mr_theme_mode';
+          var stored = window.localStorage.getItem(key);
+          var mode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light';
+          var prefersDark =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.dataset.themeMode = mode;
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', isDark ? '#0B1713' : '#075B46');
+          }
+        } catch (e) {
+          /* ignore storage access errors */
+        }
+      })();
+    </script>
     <title>Ministério Reavivamento – Cura e Libertação | Reavivamento • Cura • Libertação</title>
     <meta
       name="description"

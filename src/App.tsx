@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { ChurchProvider, useChurchStore } from './store';
+import { ThemeProvider, useTheme } from './lib/theme';
 import { PublicSection } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MinistryLogo } from './components/MinistryLogo';
@@ -42,6 +43,50 @@ function getInitialSection(): PublicSection {
   const hash = window.location.hash.replace('#', '') as PublicSection;
   return VALID_SECTIONS.includes(hash) ? hash : 'home';
 }
+
+const ThemedToaster: React.FC = () => {
+  const { isDark } = useTheme();
+  return (
+    <Toaster
+      position="top-center"
+      gutter={8}
+      containerStyle={{
+        top: 'max(12px, env(safe-area-inset-top))',
+        left: 12,
+        right: 12,
+      }}
+      toastOptions={{
+        duration: 3000,
+        style: {
+          background: isDark ? '#193328' : '#064536',
+          color: '#F4F8F5',
+          borderRadius: '14px',
+          border: isDark
+            ? '1px solid rgba(214, 179, 74, 0.5)'
+            : '1px solid rgba(201, 162, 39, 0.55)',
+          boxShadow: isDark
+            ? '0 14px 32px -10px rgba(0, 0, 0, 0.6)'
+            : '0 14px 32px -10px rgba(6, 69, 54, 0.35)',
+          fontSize: '13px',
+          maxWidth: 'calc(100vw - 24px)',
+          padding: '10px 14px',
+        },
+        success: {
+          iconTheme: {
+            primary: '#16805E',
+            secondary: '#F4F8F5',
+          },
+        },
+        error: {
+          iconTheme: {
+            primary: '#D64545',
+            secondary: '#F4F8F5',
+          },
+        },
+      }}
+    />
+  );
+};
 
 const AppShell: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -108,16 +153,16 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50/70 text-[#102A43]">
+    <div className="min-h-screen flex flex-col bg-[#EAF3EF] dark:bg-[#0B1713] text-[#243B32] dark:text-[#F4F8F5] transition-colors">
       {gmpQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+        <div className="bg-[#FBF5E3] dark:bg-[#2A2210] border-b border-[#C9A227]/40 text-[#5C4408] dark:text-[#E2C879] px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
+              className="underline font-semibold hover:opacity-80"
             >
               maps developer site
             </a>{' '}
@@ -136,8 +181,8 @@ const AppShell: React.FC = () => {
               size="md"
               variant="medallion"
             />
-            <div className="w-8 h-8 rounded-full border-2 border-[#087F5B]/25 border-t-[#087F5B] animate-spin" />
-            <p className="text-sm font-medium text-[#486581]">
+            <div className="w-8 h-8 rounded-full border-2 border-[#075B46]/25 dark:border-[#D6B34A]/25 border-t-[#075B46] dark:border-t-[#D6B34A] animate-spin" />
+            <p className="text-sm font-medium text-[#64766D] dark:text-[#B6C9BE]">
               {t('common.restoringSession')}
             </p>
           </div>
@@ -176,31 +221,12 @@ const AppShell: React.FC = () => {
 export function App() {
   return (
     <ErrorBoundary>
-      <ChurchProvider>
-        <Toaster
-          position="top-center"
-          gutter={8}
-          containerStyle={{
-            top: 'max(12px, env(safe-area-inset-top))',
-            left: 12,
-            right: 12,
-          }}
-          toastOptions={{
-            duration: 3000,
-            style: {
-              background: '#102A43',
-              color: '#FFFFFF',
-              borderRadius: '14px',
-              border: '1px solid rgba(214, 168, 79, 0.45)',
-              boxShadow: '0 14px 32px -10px rgba(10, 29, 48, 0.35)',
-              fontSize: '13px',
-              maxWidth: 'calc(100vw - 24px)',
-              padding: '10px 14px',
-            },
-          }}
-        />
-        <AppShell />
-      </ChurchProvider>
+      <ThemeProvider>
+        <ChurchProvider>
+          <ThemedToaster />
+          <AppShell />
+        </ChurchProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

@@ -66,6 +66,8 @@ import { SmartImage } from '../components/SmartImage';
 import { MinistryLogo } from '../components/MinistryLogo';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
 import { SyncStatusBadge } from '../components/SyncStatusBadge';
+import { RefreshButton } from '../components/RefreshButton';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { AdminLoginPage } from './AdminLoginPage';
 import {
   isFirestoreMediaUrl,
@@ -130,7 +132,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     lastSyncedAt,
     recentSyncEvents,
     unreadSyncCount,
+    isRefreshing,
     markSyncEventsRead,
+    refreshAdminData,
     logoutAdmin,
     changeAdminPassword,
     createAdminAccount,
@@ -310,7 +314,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   if (adminAuthState === 'INITIALIZING') {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-[#486581]">
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
         {t('common.loading')}
       </div>
     );
@@ -407,8 +411,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8] min-h-[44px]';
-  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#334E68] mb-1';
+    'w-full px-3.5 py-2.5 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A] min-h-[44px]';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#243B32] mb-1';
 
   const overviewStats = [
     ...(hasSectionAccess('media') || hasSectionAccess('content')
@@ -467,7 +471,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
         {/* Desktop SaaS Sidebar Navigation */}
-        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#102A43] text-white rounded-3xl p-4 shadow-xl sticky top-24 max-h-[calc(100dvh-7rem)] border border-white/10 relative overflow-hidden">
+        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-[#075B46] dark:bg-[#091B14] text-white rounded-3xl p-4 shadow-xl sticky top-24 max-h-[calc(100dvh-7rem)] border border-[#C9A227]/25 relative overflow-hidden">
           <div
             className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
             aria-hidden="true"
@@ -481,11 +485,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
           <div className="relative z-10 px-2.5 pt-1 pb-4 border-b border-white/10 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#C9A227]/20 text-[#E2C879] border border-[#C9A227]/40 text-[11px] font-bold uppercase tracking-wider">
                 {currentRoleLabel}
               </span>
             </div>
-            <p className="text-xs font-medium text-slate-300 truncate">
+            <p className="text-xs font-medium text-[#DCECE5]/80 truncate">
               {t('adminLogin.sharedSessionSubtitle')}
             </p>
             <h2 className="font-display text-lg font-bold text-white leading-tight">
@@ -505,12 +509,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 className={cn(
                   'w-full min-h-[44px] flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all text-left',
                   activeTab === tab.id
-                    ? 'brand-gradient-primary text-white shadow-md'
-                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white/15 text-[#E2C879] border border-[#C9A227]/45 shadow-sm'
+                    : 'text-[#DCECE5] hover:bg-white/10 hover:text-white border border-transparent'
                 )}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="shrink-0">{tab.icon}</span>
+                  <span className={cn('shrink-0', activeTab === tab.id ? 'text-[#E2C879]' : 'text-white/85')}>
+                    {tab.icon}
+                  </span>
                   <span className="truncate">{tab.label}</span>
                 </span>
                 {typeof tab.badge === 'number' && tab.badge > 0 && (
@@ -518,8 +524,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     className={cn(
                       'px-1.5 py-0.5 rounded-md text-[11px] font-bold shrink-0',
                       activeTab === tab.id
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[#D6A84F] text-[#102A43]'
+                        ? 'bg-[#C9A227] text-[#091B14]'
+                        : 'bg-[#C9A227] text-[#091B14]'
                     )}
                   >
                     {tab.badge}
@@ -545,7 +551,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         <div className="flex-1 min-w-0 w-full space-y-6">
           {/* Mobile & Tablet Header + Scrollable Tabs */}
           <div className="lg:hidden space-y-4">
-            <div className="relative overflow-hidden rounded-3xl bg-[#102A43] text-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="relative overflow-hidden rounded-3xl bg-[#075B46] dark:bg-[#091B14] border border-[#C9A227]/25 text-white p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div
                 className="pointer-events-none select-none absolute -right-8 -bottom-10 flex items-center justify-center"
                 aria-hidden="true"
@@ -559,7 +565,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
               <div className="relative z-10 min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-[#C9A227]/20 text-[#E2C879] border border-[#C9A227]/40 text-[11px] font-bold uppercase tracking-wider">
                     {currentRoleLabel}
                   </span>
                   <SyncStatusBadge
@@ -568,23 +574,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     tone="dark"
                   />
                 </div>
-                <p className="text-xs font-medium text-slate-300 truncate">
+                <p className="text-xs font-medium text-[#DCECE5]/85 truncate">
                   {t('adminLogin.sharedSessionSubtitle')}
                 </p>
                 <h1 className="font-display text-2xl font-bold text-white">
                   {t('admin.title')}
                 </h1>
-                <p className="text-xs text-slate-300">{t('admin.subtitle')}</p>
+                <p className="text-xs text-[#DCECE5]/85">{t('admin.subtitle')}</p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="relative z-10 inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white self-start sm:self-auto"
-              >
-                <LogOut size={16} />
-                <span>{t('admin.signOutBtn')}</span>
-              </button>
+              <div className="relative z-10 flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <ThemeSwitcher iconOnly tone="dark" />
+                <RefreshButton
+                  onRefresh={() => refreshAdminData()}
+                  isRefreshing={isRefreshing}
+                  tone="dark"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] sm:min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 text-sm font-semibold text-white"
+                >
+                  <LogOut size={16} />
+                  <span>{t('admin.signOutBtn')}</span>
+                </button>
+              </div>
             </div>
 
             <div className="flex overflow-x-auto gap-2 pb-1">
@@ -596,21 +610,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   className={cn(
                     'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-colors',
                     activeTab === tab.id
-                      ? 'brand-gradient-primary text-white shadow-sm'
-                      : 'bg-white border border-slate-200 text-[#102A43] hover:border-[#0756B8]/50'
+                      ? 'brand-gradient-primary text-white shadow-sm ring-1 ring-[#C9A227]/40'
+                      : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/50'
                   )}
                 >
                   {tab.icon}
                   <span>{tab.label}</span>
                   {typeof tab.badge === 'number' && tab.badge > 0 && (
-                    <span
-                      className={cn(
-                        'ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold',
-                        activeTab === tab.id
-                          ? 'bg-white/20 text-white'
-                          : 'bg-[#D6A84F] text-[#102A43]'
-                      )}
-                    >
+                    <span className="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-[#C9A227] text-[#091B14]">
                       {tab.badge}
                     </span>
                   )}
@@ -622,22 +629,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* Desktop Workspace Header Bar */}
           <div className="hidden lg:flex sacred-surface rounded-3xl p-6 items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#087F5B]">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#075B46] dark:text-[#57C99E]">
                 {activeTabObj?.label || t('admin.title')}
               </p>
-              <h1 className="font-display text-3xl font-bold text-[#102A43]">
+              <h1 className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {activeTabObj?.label || t('admin.title')}
               </h1>
-              <p className="text-sm text-[#486581]">{t('admin.subtitle')}</p>
+              <p className="text-sm text-[#64766D] dark:text-[#B6C9BE]">{t('admin.subtitle')}</p>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
+              <ThemeSwitcher iconOnly tone="light" />
+              <RefreshButton
+                onRefresh={() => refreshAdminData()}
+                isRefreshing={isRefreshing}
+                tone="light"
+              />
               <SyncStatusBadge
                 state={syncConnectionState}
                 lastSyncedAt={lastSyncedAt}
                 tone="light"
               />
-              <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] shrink-0">
-                <ShieldCheck size={14} className="text-[#087F5B]" />
+              <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] shrink-0">
+                <ShieldCheck size={14} className="text-[#075B46] dark:text-[#D6B34A]" />
                 <span>{currentRoleLabel}</span>
               </div>
             </div>
@@ -645,13 +658,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
           {/* Init Firestore Banner */}
           {hasSectionAccess('content') && !hasFirestoreSeed && (
-            <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/30 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#0B7659]/30 dark:border-[#16805E]/40 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <h2 className="font-display text-xl font-bold text-[#102A43] flex items-center gap-2">
-                  <Database size={18} className="text-[#0756B8]" />
+                <h2 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
+                  <Database size={18} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                   <span>{t('admin.initBannerTitle')}</span>
                 </h2>
-                <p className="text-sm text-[#334E68]">{t('admin.initBannerDesc')}</p>
+                <p className="text-sm text-[#243B32] dark:text-[#F4F8F5]">{t('admin.initBannerDesc')}</p>
               </div>
               <button
                 type="button"
@@ -673,12 +686,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <button
                       type="button"
                       onClick={() => setActiveTab('prayers')}
-                      className="sacred-surface rounded-2xl p-5 text-left hover:border-[#D6A84F]/60 hover:shadow-md transition-all border-l-4 border-l-[#D6A84F]"
+                      className="sacred-surface rounded-2xl p-5 text-left hover:border-[#C9A227]/70 hover:shadow-md transition-all border-t-2 border-t-[#C9A227]"
                     >
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                         {t('admin.pendingPrayersLabel')}
                       </p>
-                      <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                      <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular mt-1">
                         {pendingPrayersCount}
                       </p>
                     </button>
@@ -688,24 +701,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       <button
                         type="button"
                         onClick={() => setActiveTab('testimonies')}
-                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all border-l-4 border-l-[#0756B8]"
+                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/60 hover:shadow-md transition-all border-t-2 border-t-[#0B7659]"
                       >
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                           {t('admin.pendingTestimoniesLabel')}
                         </p>
-                        <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                        <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular mt-1">
                           {pendingTestimoniesCount}
                         </p>
                       </button>
                       <button
                         type="button"
                         onClick={() => setActiveTab('testimonies')}
-                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#087F5B]/50 hover:shadow-md transition-all border-l-4 border-l-[#087F5B]"
+                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#16805E]/60 hover:shadow-md transition-all border-t-2 border-t-[#16805E]"
                       >
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                           {t('admin.approvedTestimoniesLabel')}
                         </p>
-                        <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                        <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular mt-1">
                           {approvedTestimoniesCount}
                         </p>
                       </button>
@@ -717,10 +730,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
                 {overviewStats.map((stat, idx) => {
                   const topBorders = [
-                    'border-t-[#087F5B]',
-                    'border-t-[#0756B8]',
-                    'border-t-[#D6A84F]',
-                    'border-t-[#102A43]',
+                    'border-t-[#075B46] dark:border-t-[#16805E]',
+                    'border-t-[#0B7659] dark:border-t-[#16805E]',
+                    'border-t-[#C9A227] dark:border-t-[#D6B34A]',
+                    'border-t-[#064536] dark:border-t-[#D6B34A]',
                   ];
                   return (
                     <button
@@ -728,14 +741,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       type="button"
                       onClick={() => setActiveTab(stat.tab)}
                       className={cn(
-                        'sacred-surface rounded-2xl p-6 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all space-y-2 min-h-[116px] border-t-4',
+                        'sacred-surface rounded-2xl p-6 text-left hover:border-[#C9A227]/60 hover:shadow-md transition-all space-y-2 min-h-[116px] border-t-2',
                         topBorders[idx % topBorders.length]
                       )}
                     >
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                         {stat.label}
                       </p>
-                      <p className="font-display text-4xl font-bold text-[#102A43] font-mono-tabular">
+                      <p className="font-display text-4xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
                         {stat.count}
                       </p>
                     </button>
@@ -748,38 +761,46 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2">
-                      <Activity size={18} className="text-[#087F5B] shrink-0" />
-                      <h2 className="font-display text-lg font-bold text-[#102A43]">
+                      <Activity size={18} className="text-[#075B46] dark:text-[#57C99E] shrink-0" />
+                      <h2 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
                         {t('admin.liveActivityTitle')}
                       </h2>
                       {unreadSyncCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-[#D6A84F] text-[#102A43] text-[11px] font-bold font-mono-tabular">
+                        <span className="px-2 py-0.5 rounded-md bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] text-[11px] font-bold font-mono-tabular">
                           {unreadSyncCount}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-[#486581]">
+                    <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
                       {t('admin.liveActivitySubtitle')}
                     </p>
                   </div>
-                  {unreadSyncCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={markSyncEventsRead}
-                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#102A43] self-start sm:self-auto shrink-0"
-                    >
-                      <CheckCheck size={14} className="text-[#087F5B]" />
-                      <span>{t('admin.markAllRead')}</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+                    <RefreshButton
+                      onRefresh={() => refreshAdminData()}
+                      isRefreshing={isRefreshing}
+                      tone="light"
+                      size="sm"
+                    />
+                    {unreadSyncCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={markSyncEventsRead}
+                        className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
+                      >
+                        <CheckCheck size={14} className="text-[#075B46] dark:text-[#57C99E]" />
+                        <span>{t('admin.markAllRead')}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {recentSyncEvents.length === 0 ? (
-                  <p className="text-sm text-[#486581] py-3 border-t border-slate-100">
+                  <p className="text-sm text-[#64766D] dark:text-[#B6C9BE] py-3 border-t border-[#D6E5DC] dark:border-[#294638]">
                     {t('admin.liveActivityEmpty')}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 border-t border-slate-100 max-h-72 overflow-y-auto custom-scrollbar">
+                  <ul className="divide-y divide-[#D6E5DC] dark:divide-[#294638] border-t border-[#D6E5DC] dark:border-[#294638] max-h-72 overflow-y-auto custom-scrollbar">
                     {recentSyncEvents.slice(0, 12).map((ev) => {
                       const timeLabel = ev.createdAt
                         ? new Date(ev.createdAt).toLocaleTimeString(
@@ -793,15 +814,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           className="py-2.5 flex items-start justify-between gap-3 text-xs sm:text-sm"
                         >
                           <div className="min-w-0 space-y-0.5">
-                            <p className="font-medium text-[#102A43] break-words">
+                            <p className="font-medium text-[#243B32] dark:text-[#F4F8F5] break-words">
                               {ev.summary}
                             </p>
-                            <p className="text-[11px] text-[#486581] truncate">
+                            <p className="text-[11px] text-[#64766D] dark:text-[#B6C9BE] truncate">
                               {ev.actorName || ev.actorEmail}
                             </p>
                           </div>
                           {timeLabel && (
-                            <span className="text-[11px] text-[#627D98] font-mono-tabular whitespace-nowrap shrink-0 pt-0.5">
+                            <span className="text-[11px] text-[#64766D] dark:text-[#B6C9BE] font-mono-tabular whitespace-nowrap shrink-0 pt-0.5">
                               {timeLabel}
                             </span>
                           )}
@@ -810,6 +831,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     })}
                   </ul>
                 )}
+              </section>
+
+              {/* Appearance & Theme Settings Card */}
+              <section className="sacred-surface rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1 min-w-0">
+                  <h2 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                    {t('theme.label')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE]">
+                    {t('theme.description')}
+                  </p>
+                </div>
+                <ThemeSwitcher variant="segmented" />
               </section>
             </div>
           )}
@@ -824,12 +858,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
       {/* INSTITUTIONAL CONTENT & IMAGES */}
       {activeTab === 'content' && hasSectionAccess('content') && (
         <form onSubmit={handleSaveSiteContent} className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-8">
-          <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/25 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-[#102A43]">
-            <Globe size={17} className="text-[#0756B8] shrink-0 mt-0.5" />
+          <div className="rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#0B7659]/25 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5]">
+            <Globe size={17} className="text-[#0B7659] dark:text-[#6CD0A9] shrink-0 mt-0.5" />
             <span>{t('admin.bilingualHint')}</span>
           </div>
           {/* Media */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 border-b border-slate-200">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 border-b border-[#D6E5DC] dark:border-[#294638]">
             <div className="space-y-2">
               <ImageField
                 label="Logo Oficial"
@@ -844,7 +878,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   onClick={() =>
                     setContentDraft({ ...contentDraft, logoImageUrl: OFFICIAL_LOGO_PATH })
                   }
-                  className="text-xs font-semibold text-[#0756B8] hover:text-[#102A43] underline"
+                  className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#243B32] underline"
                 >
                   {t('admin.restoreOfficialLogo')}
                 </button>
@@ -903,7 +937,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Welcome & Leadership */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div>
               <label className={labelClass}>Mensagem de Boas-Vindas</label>
               <textarea
@@ -927,7 +961,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* About Us Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div className="md:col-span-2">
               <label className={labelClass}>História do Ministério</label>
               <textarea
@@ -991,7 +1025,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Contact & Map */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-slate-200">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div>
               <label className={labelClass}>Telefone</label>
               <input
@@ -1257,7 +1291,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingSchedule.isPublished}
@@ -1270,7 +1304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingSchedule.isFeatured}
@@ -1289,7 +1323,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <button
                     type="button"
                     onClick={() => setEditingSchedule(null)}
-                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                    className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
@@ -1312,10 +1346,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div>
-                  <p className="font-display text-xl font-bold text-[#102A43]">
+                  <p className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {getLocalizedField(lang, s.titlePt, s.titleEn)}
                   </p>
-                  <p className="text-xs text-[#486581] mt-1">
+                  <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">
                     {!s.isPublished ? `${t('common.draft')} · ` : ''}
                     {getLocalizedField(lang, s.dayPt, s.dayEn)} · {s.timeLabel}
                   </p>
@@ -1324,7 +1358,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <button
                     type="button"
                     onClick={() => setEditingSchedule(s)}
-                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                    className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                   >
                     {t('common.edit')}
                   </button>
@@ -1342,7 +1376,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
                     <Trash2 size={16} />
@@ -1520,7 +1554,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingSermon.isPublished}
@@ -1530,7 +1564,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingSermon.featured}
@@ -1545,7 +1579,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <button
                     type="button"
                     onClick={() => setEditingSermon(null)}
-                    className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                    className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
@@ -1568,10 +1602,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <p className="font-display text-xl font-bold text-[#102A43]">
+                  <p className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {getLocalizedField(lang, sr.titlePt, sr.titleEn)}
                   </p>
-                  <p className="text-xs text-[#486581] mt-1">
+                  <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">
                     {!sr.isPublished ? `${t('common.draft')} · ` : ''}
                     {sr.speaker} · {sr.scriptureRef}
                   </p>
@@ -1580,7 +1614,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <button
                     type="button"
                     onClick={() => setEditingSermon(sr)}
-                    className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                    className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                   >
                     {t('common.edit')}
                   </button>
@@ -1598,7 +1632,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                     aria-label={t('common.delete')}
                   >
                     <Trash2 size={16} />
@@ -1616,7 +1650,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* Events */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold text-[#102A43]">
+              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('events.upcomingEvents')}
               </h2>
               <button
@@ -1740,7 +1774,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 />
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <div className="flex flex-wrap gap-5">
-                    <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                    <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                       <input
                         type="checkbox"
                         checked={editingEvent.isPublished}
@@ -1750,7 +1784,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       />
                       <span>{t('common.published')}</span>
                     </label>
-                    <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                    <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                       <input
                         type="checkbox"
                         checked={editingEvent.isFeatured}
@@ -1765,7 +1799,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <button
                       type="button"
                       onClick={() => setEditingEvent(null)}
-                      className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                      className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                     >
                       {t('common.cancel')}
                     </button>
@@ -1788,10 +1822,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-xl font-bold text-[#102A43]">
+                    <p className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {getLocalizedField(lang, ev.titlePt, ev.titleEn)}
                     </p>
-                    <p className="text-xs text-[#486581] mt-1">
+                    <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">
                       {!ev.isPublished ? `${t('common.draft')} · ` : ''}
                       {ev.dateLabel} · {getLocalizedField(lang, ev.locationPt, ev.locationEn)}
                     </p>
@@ -1800,7 +1834,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <button
                       type="button"
                       onClick={() => setEditingEvent(ev)}
-                      className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                      className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                     >
                       {t('common.edit')}
                     </button>
@@ -1818,7 +1852,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           setBusyActionId(null);
                         }
                       }}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                       aria-label={t('common.delete')}
                     >
                       <Trash2 size={16} />
@@ -1830,9 +1864,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           </div>
 
           {/* Announcements */}
-          <div className="space-y-4 pt-6 border-t border-slate-200">
+          <div className="space-y-4 pt-6 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-bold text-[#102A43]">
+              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('events.announcementsTitle')}
               </h2>
               <button
@@ -1937,7 +1971,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingAnnouncement.isActive}
@@ -1954,7 +1988,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <button
                       type="button"
                       onClick={() => setEditingAnnouncement(null)}
-                      className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                      className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                     >
                       {t('common.cancel')}
                     </button>
@@ -1977,10 +2011,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-xl font-bold text-[#102A43]">
+                    <p className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {getLocalizedField(lang, ann.titlePt, ann.titleEn)}
                     </p>
-                    <p className="text-xs text-[#486581] mt-1">
+                    <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">
                       {ann.isActive ? t('common.active') : t('common.inactive')} ·{' '}
                       {ann.publishedDate}
                     </p>
@@ -1989,7 +2023,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <button
                       type="button"
                       onClick={() => setEditingAnnouncement(ann)}
-                      className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                      className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                     >
                       {t('common.edit')}
                     </button>
@@ -2007,7 +2041,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           setBusyActionId(null);
                         }
                       }}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                       aria-label={t('common.delete')}
                     >
                       <Trash2 size={16} />
@@ -2025,10 +2059,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#102A43]">
+              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('admin.tabLibrary')}
               </h2>
-              <p className="text-xs text-[#486581] mt-1">{t('admin.librarySubtitle')}</p>
+              <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-1">{t('admin.librarySubtitle')}</p>
             </div>
             <button
               type="button"
@@ -2094,14 +2128,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               }}
               className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-5"
             >
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="font-display text-xl font-bold text-[#102A43]">
+              <div className="flex items-center justify-between border-b border-[#D6E5DC] dark:border-[#294638] pb-3">
+                <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {editingBook.id ? t('admin.libraryEditBook') : t('admin.libraryAddBook')}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setEditingBook(null)}
-                  className="p-2 rounded-lg hover:bg-slate-100 text-[#334E68]"
+                  className="p-2 rounded-lg hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
                   aria-label={t('common.cancel')}
                 >
                   <X size={18} />
@@ -2184,14 +2218,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </div>
 
               {/* PDF & Cover Uploads (Firebase Storage) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-200">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-[#D6E5DC] dark:border-[#294638]">
                 {/* PDF Upload */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className={labelClass + ' mb-0'}>
                       {t('admin.libraryPdfLabel')}
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#102A43] text-white hover:bg-[#0756B8] text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white hover:bg-[#0B7659] text-xs font-semibold cursor-pointer transition-colors">
                       <Upload size={14} />
                       <span>
                         {uploadingPdf
@@ -2257,20 +2291,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
 
                   {uploadingPdf && (
-                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[#DCECE5] dark:bg-[#294638] overflow-hidden">
                       <div
-                        className="h-full bg-[#0756B8] transition-all"
+                        className="h-full bg-[#0B7659] transition-all"
                         style={{ width: `${pdfProgress}%` }}
                       />
                     </div>
                   )}
 
                   {editingBook.fileName && (
-                    <div className="flex items-center gap-2 text-xs text-[#243B53] bg-white px-3 py-2 rounded-xl border border-slate-200">
-                      <FileText size={14} className="text-[#087F5B] shrink-0" />
+                    <div className="flex items-center gap-2 text-xs text-[#243B32] dark:text-[#F4F8F5] bg-white dark:bg-[#193328] px-3 py-2 rounded-xl border border-[#D6E5DC] dark:border-[#294638]">
+                      <FileText size={14} className="text-[#075B46] dark:text-[#57C99E] shrink-0" />
                       <span className="truncate font-medium">{editingBook.fileName}</span>
                       {formatBookSize(editingBook.fileSizeBytes) && (
-                        <span className="ml-auto font-mono-tabular text-[#486581] shrink-0">
+                        <span className="ml-auto font-mono-tabular text-[#64766D] dark:text-[#B6C9BE] shrink-0">
                           {formatBookSize(editingBook.fileSizeBytes)}
                         </span>
                       )}
@@ -2278,7 +2312,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#486581] mb-1">
+                    <label className="block text-[11px] font-semibold text-[#64766D] dark:text-[#B6C9BE] mb-1">
                       {t('admin.libraryPdfUrlLabel')}
                     </label>
                     <input
@@ -2310,7 +2344,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             fileSizeBytes: 0,
                           })
                         }
-                        className="mt-1.5 text-xs font-semibold text-red-700 hover:underline"
+                        className="mt-1.5 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:underline"
                       >
                         {t('common.delete')}
                       </button>
@@ -2319,12 +2353,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </div>
 
                 {/* Cover Upload */}
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <label className={labelClass + ' mb-0'}>
                       {t('admin.libraryCoverLabel')}
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#087F5B] text-white hover:bg-[#066346] text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#075B46] text-white hover:bg-[#064536] text-xs font-semibold cursor-pointer transition-colors">
                       <Upload size={14} />
                       <span>
                         {uploadingCover
@@ -2378,9 +2412,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
 
                   {uploadingCover && (
-                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[#DCECE5] dark:bg-[#294638] overflow-hidden">
                       <div
-                        className="h-full bg-[#087F5B] transition-all"
+                        className="h-full bg-[#075B46] transition-all"
                         style={{ width: `${coverProgress}%` }}
                       />
                     </div>
@@ -2388,7 +2422,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
                   <div className="flex flex-col sm:flex-row items-start gap-3">
                     {editingBook.coverImageUrl && isSafeUrl(editingBook.coverImageUrl) && (
-                      <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0">
+                      <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] shrink-0">
                         <SmartImage
                           src={editingBook.coverImageUrl}
                           alt={editingBook.titlePt || 'Capa'}
@@ -2438,7 +2472,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                 sectionLabel: t('admin.tabLibrary'),
                               })
                             }
-                            className="text-xs font-semibold text-[#0756B8] hover:underline"
+                            className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:underline"
                           >
                             Pré-visualizar Capa (Zoom)
                           </button>
@@ -2453,7 +2487,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                 coverStoragePath: '',
                               })
                             }
-                            className="text-xs font-semibold text-red-700 hover:underline"
+                            className="text-xs font-semibold text-[#B83232] dark:text-red-300 hover:underline"
                           >
                             {t('common.delete')}
                           </button>
@@ -2466,7 +2500,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                 <div className="flex flex-wrap gap-5">
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={editingBook.isPublished}
@@ -2476,7 +2510,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                     <span>{t('common.published')}</span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-[#102A43]">
+                  <label className="flex items-center gap-2 text-sm text-[#243B32] dark:text-[#F4F8F5]">
                     <input
                       type="checkbox"
                       checked={Boolean(editingBook.isFeatured)}
@@ -2492,7 +2526,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <button
                     type="button"
                     onClick={() => setEditingBook(null)}
-                    className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                    className="px-4 py-2.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                   >
                     {t('common.cancel')}
                   </button>
@@ -2509,7 +2543,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           )}
 
           {books.length === 0 ? (
-            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
+            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
               {t('admin.libraryNoBooks')}
             </div>
           ) : (
@@ -2522,7 +2556,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     className="sacred-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="w-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 text-[#0756B8] flex items-center justify-center shrink-0">
+                      <div className="w-20 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[#0B7659] dark:text-[#6CD0A9] flex items-center justify-center shrink-0">
                         {book.coverImageUrl && isSafeUrl(book.coverImageUrl) ? (
                           <SmartImage
                             src={book.coverImageUrl}
@@ -2538,21 +2572,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             }
                           />
                         ) : (
-                          <div className="h-24 flex items-center justify-center text-[#0756B8]">
+                          <div className="h-24 flex items-center justify-center text-[#0B7659] dark:text-[#6CD0A9]">
                             <BookMarked size={20} />
                           </div>
                         )}
                       </div>
                       <div className="space-y-1">
-                        <h3 className="font-display text-xl font-bold text-[#102A43]">
+                        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                           {getLocalizedField(lang, book.titlePt, book.titleEn)}
                         </h3>
-                        <p className="text-xs text-[#486581]">
+                        <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
                           {book.author}
                           {book.publishedYear ? ` · ${book.publishedYear}` : ''}
                           {sizeLabel ? ` · PDF ${sizeLabel}` : ''}
                         </p>
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#087F5B]">
+                        <p className="text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
                           {book.isPublished ? t('common.published') : t('common.draft')}
                           {book.isFeatured ? ` · ${t('common.featured')}` : ''}
                         </p>
@@ -2574,7 +2608,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold disabled:opacity-60"
                       >
                         {book.isPublished ? <EyeOff size={14} /> : <Eye size={14} />}
                         <span>
@@ -2590,7 +2624,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           setCoverProgress(0);
                           setEditingBook(book);
                         }}
-                        className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                        className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                       >
                         {t('common.edit')}
                       </button>
@@ -2608,7 +2642,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
                         <Trash2 size={16} />
@@ -2642,7 +2676,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   'px-3.5 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
                   prayerFilter === f.id
                     ? 'brand-gradient-primary text-white shadow-sm'
-                    : 'bg-white border border-slate-200 text-[#334E68]'
+                    : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5]'
                 )}
               >
                 {f.label}
@@ -2662,16 +2696,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <div key={req.id} className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="font-semibold text-base text-[#102A43]">
+                        <h3 className="font-semibold text-base text-[#243B32] dark:text-[#F4F8F5]">
                           {req.fullName}
                         </h3>
-                        <p className="text-xs text-[#486581] break-all">
+                        <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] break-all">
                           {req.phone ? `${req.phone} · ` : ''}
                           {req.submittedByEmail ? `${req.submittedByEmail} · ` : ''}
                           {req.createdAt?.slice(0, 10)}
                         </p>
                       </div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#0756B8] shrink-0">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9] shrink-0">
                         {req.status === 'pending'
                           ? t('admin.statusPending')
                           : req.status === 'prayed'
@@ -2680,25 +2714,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       </span>
                     </div>
 
-                    <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
                       {req.requestText}
                     </p>
 
                     {req.adminResponse && (
-                      <div className="rounded-xl bg-[#E6F5F0] border border-[#087F5B]/25 p-3.5 space-y-1">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#087F5B]">
+                      <div className="rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#075B46]/25 p-3.5 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
                           {t('admin.prayerReplySavedLabel')}
                           {req.respondedByEmail ? ` · ${req.respondedByEmail}` : ''}
                           {req.respondedAt ? ` · ${req.respondedAt.slice(0, 10)}` : ''}
                         </p>
-                        <p className="text-sm text-[#102A43] leading-relaxed whitespace-pre-line">
+                        <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
                           {req.adminResponse}
                         </p>
                       </div>
                     )}
 
-                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-[#334E68]">
+                    <div className="rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-3.5 space-y-2.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5]">
                         {t('admin.prayerReplyLabel')}
                       </label>
                       <textarea
@@ -2765,7 +2799,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               setBusyActionId(null);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-[#087F5B] text-white text-xs font-semibold disabled:opacity-60"
+                          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-[#075B46] text-white text-xs font-semibold disabled:opacity-60"
                         >
                           <Check size={14} />
                           <span>{t('admin.markPrayed')}</span>
@@ -2791,7 +2825,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               setBusyActionId(null);
                             }
                           }}
-                          className="px-3.5 min-h-[44px] rounded-lg bg-slate-100 hover:bg-slate-200 text-[#102A43] text-xs font-semibold disabled:opacity-60"
+                          className="px-3.5 min-h-[44px] rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold disabled:opacity-60"
                         >
                           {t('admin.archive')}
                         </button>
@@ -2810,7 +2844,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1 px-3.5 min-h-[44px] rounded-lg text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3.5 min-h-[44px] rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
                       >
                         <Trash2 size={14} />
                         <span>{t('common.delete')}</span>
@@ -2884,7 +2918,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <button
                   type="button"
                   onClick={() => setEditingTestimony(null)}
-                  className="px-4 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                  className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
@@ -2903,15 +2937,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             <div key={item.id} className="sacred-surface rounded-2xl p-6 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-display text-xl font-bold text-[#102A43]">
+                  <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {item.titlePt}
                   </h3>
-                  <p className="text-xs text-[#486581]">
+                  <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
                     {item.authorName}
                     {item.location ? ` · ${item.location}` : ''}
                   </p>
                 </div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#0756B8]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9]">
                   {item.status === 'pending'
                     ? t('admin.statusPending')
                     : item.status === 'approved'
@@ -2920,7 +2954,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </span>
               </div>
 
-              <p className="text-sm text-[#334E68] leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
                 {item.storyPt}
               </p>
 
@@ -2943,7 +2977,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[#087F5B] text-white text-xs font-semibold disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[#075B46] text-white text-xs font-semibold disabled:opacity-60"
                   >
                     <Check size={14} />
                     <span>{t('admin.approve')}</span>
@@ -2967,7 +3001,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         setBusyActionId(null);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[#102A43] text-xs font-semibold disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold disabled:opacity-60"
                   >
                     <X size={14} />
                     <span>{t('admin.reject')}</span>
@@ -2976,7 +3010,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <button
                   type="button"
                   onClick={() => setEditingTestimony(item)}
-                  className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                  className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                 >
                   {t('common.edit')}
                 </button>
@@ -2994,7 +3028,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       setBusyActionId(null);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-4 min-h-[44px] rounded-xl text-red-700 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-4 min-h-[44px] rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 text-xs font-semibold ml-auto disabled:opacity-50"
                 >
                   <Trash2 size={15} />
                   <span>{t('common.delete')}</span>
@@ -3013,7 +3047,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               <div className="relative flex-1">
                 <Search
                   size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#486581] pointer-events-none"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                 />
                 <input
                   type="search"
@@ -3028,7 +3062,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 onChange={(e) =>
                   setMemberStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
                 }
-                className="px-3.5 min-h-[44px] rounded-xl border border-slate-200 bg-white text-sm font-semibold text-[#102A43]"
+                className="px-3.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5]"
               >
                 <option value="all">{t('common.all')}</option>
                 <option value="active">{t('common.active')}</option>
@@ -3071,16 +3105,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   setSaving(false);
                 }
               }}
-              className="sacred-surface rounded-3xl p-6 space-y-4 border-2 border-[#0756B8]/35"
+              className="sacred-surface rounded-3xl p-6 space-y-4 border-2 border-[#0B7659]/35"
             >
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl font-bold text-[#102A43]">
+                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {editingMember.uid ? t('admin.membersEditTitle') : t('admin.membersAddBtn')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setEditingMember(null)}
-                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-slate-100 text-[#334E68]"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
                   aria-label={t('common.close')}
                 >
                   <X size={18} />
@@ -3176,7 +3210,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <button
                   type="button"
                   onClick={() => setEditingMember(null)}
-                  className="px-5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-[#102A43] text-sm font-semibold"
+                  className="px-5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
@@ -3185,7 +3219,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           )}
 
           {filteredMembers.length === 0 ? (
-            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#486581]">
+            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
               {t('admin.membersEmpty')}
             </div>
           ) : (
@@ -3201,31 +3235,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-display text-xl font-bold text-[#102A43]">
+                        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                           {member.fullName}
                         </h3>
                         <span
                           className={cn(
                             'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
                             member.status === 'active'
-                              ? 'bg-[#E6F5F0] text-[#087F5B]'
-                              : 'bg-slate-200 text-slate-700'
+                              ? 'bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E]'
+                              : 'bg-[#DCECE5] dark:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5]'
                           )}
                         >
                           {member.status === 'active' ? t('common.active') : t('common.inactive')}
                         </span>
                       </div>
-                      <p className="text-xs text-[#486581] break-all">
+                      <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] break-all">
                         {[member.email, member.phone, member.city].filter(Boolean).join(' · ') ||
                           `ID: ${member.uid}`}
                       </p>
                       {linkedPrayers > 0 && (
-                        <p className="text-xs font-semibold text-[#0756B8]">
+                        <p className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9]">
                           {linkedPrayers} {t('admin.tabPrayers').toLowerCase()}
                         </p>
                       )}
                       {member.pastoralNotes && (
-                        <p className="text-xs text-[#334E68] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mt-1">
+                        <p className="text-xs text-[#243B32] dark:text-[#F4F8F5] bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] rounded-xl px-3 py-2 mt-1">
                           {member.pastoralNotes}
                         </p>
                       )}
@@ -3234,7 +3268,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       <button
                         type="button"
                         onClick={() => setEditingMember(member)}
-                        className="px-4 min-h-[44px] rounded-xl bg-slate-100 hover:bg-[#EBF3FD] text-[#102A43] text-xs font-semibold"
+                        className="px-4 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-[#243B32] dark:text-[#F4F8F5] text-xs font-semibold"
                       >
                         {t('common.edit')}
                       </button>
@@ -3255,7 +3289,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#102A43] hover:bg-slate-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] disabled:opacity-50"
                       >
                         <Power size={14} />
                         <span>
@@ -3278,7 +3312,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             setBusyActionId(null);
                           }
                         }}
-                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-red-700 hover:bg-red-50 disabled:opacity-50"
+                        className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#B83232] dark:text-red-300 hover:bg-red-50 disabled:opacity-50"
                         aria-label={t('common.delete')}
                       >
                         <Trash2 size={16} />
@@ -3301,20 +3335,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             {/* Active Session & Own Password Change */}
             <div className={cn('space-y-6', isSuperAdmin ? 'xl:col-span-5' : 'xl:col-span-7')}>
-              <div className="sacred-surface rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-4 border-t-[#087F5B]">
+              <div className="sacred-surface rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t-4 border-t-[#075B46]">
                 <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#087F5B]">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
                     <ShieldCheck size={15} />
                     <span>{t('adminLogin.activeSessionTitle')}</span>
                   </div>
-                  <p className="text-sm font-bold text-[#102A43] truncate">
+                  <p className="text-sm font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
                     {adminRecord?.displayName || adminUser?.displayName || adminUser?.email}
                   </p>
                   {adminUser?.email && (
-                    <p className="text-xs text-[#486581] truncate">{adminUser.email}</p>
+                    <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] truncate">{adminUser.email}</p>
                   )}
                   <div className="pt-0.5">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#EBF3FD] text-[#0756B8] text-[11px] font-bold">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] text-[#0B7659] dark:text-[#6CD0A9] text-[11px] font-bold">
                       {getAdminRoleLabel(adminRecord?.role)}
                     </span>
                   </div>
@@ -3322,7 +3356,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 <button
                   type="button"
                   onClick={() => void handleLogout()}
-                  className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50 shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] shrink-0"
                 >
                   <LogOut size={16} />
                   <span>{t('admin.signOutBtn')}</span>
@@ -3388,11 +3422,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5"
               >
                 <div className="space-y-1">
-                  <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
-                    <KeyRound size={20} className="text-[#0756B8]" />
+                  <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
+                    <KeyRound size={20} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                     <span>{t('admin.changeSharedPasswordTitle')}</span>
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
                     {t('admin.changeSharedPasswordDesc')}
                   </p>
                 </div>
@@ -3400,9 +3434,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 {pwdChangeError && (
                   <div
                     role="alert"
-                    className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+                    className="rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
                   >
-                    <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+                    <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
                     <span>{pwdChangeError}</span>
                   </div>
                 )}
@@ -3415,7 +3449,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                       />
                       <input
                         id="admin-change-current-pwd"
@@ -3435,7 +3469,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             ? t('adminLogin.hidePassword')
                             : t('adminLogin.showPassword')
                         }
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#64766D] dark:text-[#B6C9BE]"
                       >
                         {showCurrentSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -3449,7 +3483,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <div className="relative">
                       <KeyRound
                         size={16}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                       />
                       <input
                         id="admin-change-new-pwd"
@@ -3470,7 +3504,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             ? t('adminLogin.hidePassword')
                             : t('adminLogin.showPassword')
                         }
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#64766D] dark:text-[#B6C9BE]"
                       >
                         {showNewSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -3484,7 +3518,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     <div className="relative">
                       <Lock
                         size={16}
-                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#627D98] pointer-events-none"
+                        className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE] pointer-events-none"
                       />
                       <input
                         id="admin-change-confirm-pwd"
@@ -3505,7 +3539,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             ? t('adminLogin.hidePassword')
                             : t('adminLogin.showPassword')
                         }
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#64766D] dark:text-[#B6C9BE]"
                       >
                         {showConfirmSharedPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -3599,20 +3633,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       setCreatingAdmin(false);
                     }
                   }}
-                  className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#0756B8]"
+                  className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#0B7659]"
                 >
                   <div className="space-y-1">
-                    <h2 className="font-display text-2xl font-bold text-[#102A43] flex items-center gap-2">
-                      <UserPlus size={20} className="text-[#0756B8]" />
+                    <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
+                      <UserPlus size={20} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                       <span>{t('admin.addAdminTitle')}</span>
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
                       {t('admin.addAdminHint')}
                     </p>
                   </div>
 
                   {/* Mode Toggle */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638]">
                     <button
                       type="button"
                       onClick={() => {
@@ -3622,8 +3656,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       className={cn(
                         'min-h-[42px] px-3 rounded-xl text-xs font-bold transition-all',
                         adminCreateMode === 'password'
-                          ? 'bg-white text-[#102A43] shadow-sm'
-                          : 'text-[#486581] hover:text-[#102A43]'
+                          ? 'bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] shadow-sm'
+                          : 'text-[#64766D] dark:text-[#B6C9BE] hover:text-[#243B32]'
                       )}
                     >
                       {t('admin.createModePassword')}
@@ -3637,8 +3671,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       className={cn(
                         'min-h-[42px] px-3 rounded-xl text-xs font-bold transition-all',
                         adminCreateMode === 'uid'
-                          ? 'bg-white text-[#102A43] shadow-sm'
-                          : 'text-[#486581] hover:text-[#102A43]'
+                          ? 'bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] shadow-sm'
+                          : 'text-[#64766D] dark:text-[#B6C9BE] hover:text-[#243B32]'
                       )}
                     >
                       {t('admin.createModeUid')}
@@ -3648,9 +3682,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   {createAdminError && (
                     <div
                       role="alert"
-                      className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2.5"
+                      className="rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
                     >
-                      <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+                      <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
                       <span>{createAdminError}</span>
                     </div>
                   )}
@@ -3714,7 +3748,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                 ? t('adminLogin.hidePassword')
                                 : t('adminLogin.showPassword')
                             }
-                            className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#486581]"
+                            className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#64766D] dark:text-[#B6C9BE]"
                           >
                             {showNewAdminPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                           </button>
@@ -3757,12 +3791,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
 
                   {(newAdminRole === 'admin' || newAdminRole === 'editor') && (
-                    <label className="flex items-center gap-2.5 text-sm text-[#102A43] cursor-pointer">
+                    <label className="flex items-center gap-2.5 text-sm text-[#243B32] dark:text-[#F4F8F5] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={newAdminFinance}
                         onChange={(e) => setNewAdminFinance(e.target.checked)}
-                        className="w-4 h-4 accent-[#087F5B]"
+                        className="w-4 h-4 accent-[#075B46]"
                       />
                       <span>{t('admin.financeAccessLabel')}</span>
                     </label>
@@ -3780,8 +3814,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               className={cn(
                                 'flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium cursor-pointer transition-colors',
                                 checked
-                                  ? 'bg-[#E6F5F0] border-[#087F5B]/40 text-[#102A43]'
-                                  : 'bg-slate-50 border-slate-200 text-[#486581]'
+                                  ? 'bg-[#DCECE5] dark:bg-[#11241C] border-[#075B46]/40 text-[#243B32] dark:text-[#F4F8F5]'
+                                  : 'bg-[#EAF3EF] dark:bg-[#11241C] border-[#D6E5DC] dark:border-[#294638] text-[#64766D] dark:text-[#B6C9BE]'
                               )}
                             >
                               <input
@@ -3794,7 +3828,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       : [...prev, perm]
                                   )
                                 }
-                                className="w-4 h-4 accent-[#087F5B] shrink-0"
+                                className="w-4 h-4 accent-[#075B46] shrink-0"
                               />
                               <span className="truncate">{getSectionPermissionLabel(perm)}</span>
                             </label>
@@ -3819,17 +3853,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 {/* Registered Administrators List */}
                 <div className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-4">
                   <div className="space-y-1">
-                    <h2 className="font-display text-2xl font-bold text-[#102A43]">
+                    <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {t('admin.adminAccountsTitle')}
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#486581] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
                       {t('admin.adminAccountsSubtitle')}
                     </p>
-                    <p className="text-xs text-[#627D98]">{t('admin.adminNoCustomClaimsNote')}</p>
+                    <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">{t('admin.adminNoCustomClaimsNote')}</p>
                   </div>
 
                   {admins.length === 0 ? (
-                    <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-sm text-[#486581]">
+                    <div className="rounded-2xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-5 text-sm text-[#64766D] dark:text-[#B6C9BE]">
                       {t('admin.adminEmptyList')}
                     </div>
                   ) : (
@@ -3845,20 +3879,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                         return (
                           <div
                             key={adm.uid}
-                            className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3"
+                            className="rounded-2xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-4 space-y-3"
                           >
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                               <div className="min-w-0 space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <p className="text-sm font-bold text-[#102A43] truncate">
+                                  <p className="text-sm font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
                                     {adm.displayName || adm.email}
                                   </p>
                                   <span
                                     className={cn(
                                       'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider',
                                       isActive
-                                        ? 'bg-[#E6F5F0] text-[#087F5B]'
-                                        : 'bg-red-50 text-red-700'
+                                        ? 'bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E]'
+                                        : 'bg-red-50 dark:bg-[#D64545]/15 text-[#B83232] dark:text-red-300'
                                     )}
                                   >
                                     {isActive
@@ -3866,13 +3900,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       : t('admin.adminStatusDisabled')}
                                   </span>
                                   {isOwner && (
-                                    <span className="px-2 py-0.5 rounded-md bg-[#FBF6EA] border border-[#D6A84F]/40 text-[11px] font-bold text-[#93691C]">
+                                    <span className="px-2 py-0.5 rounded-md bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 text-[11px] font-bold text-[#8B6C12] dark:text-[#E2C879]">
                                       {t('admin.primaryOwnerBadge')}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-[#486581] truncate">{adm.email}</p>
-                                <p className="text-[11px] font-mono text-[#627D98] truncate">
+                                <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] truncate">{adm.email}</p>
+                                <p className="text-[11px] font-mono text-[#64766D] dark:text-[#B6C9BE] truncate">
                                   UID: {adm.uid}
                                 </p>
                               </div>
@@ -3897,7 +3931,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       setBusyActionId(null);
                                     }
                                   }}
-                                  className="px-2.5 py-2 min-h-[40px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#102A43] disabled:opacity-60"
+                                  className="px-2.5 py-2 min-h-[40px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                                 >
                                   <option value="super_admin">{t('admin.roleSuperAdmin')}</option>
                                   <option value="admin">{t('admin.roleAdmin')}</option>
@@ -3911,14 +3945,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             {adm.role === 'editor' && (
                               <div className="pt-1 space-y-2">
                                 {isEditingSections ? (
-                                  <div className="space-y-2 rounded-xl bg-white border border-slate-200 p-3">
+                                  <div className="space-y-2 rounded-xl bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] p-3">
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                       {ALL_ADMIN_SECTION_PERMISSIONS.map((perm) => {
                                         const checked = editingAdminSections.includes(perm);
                                         return (
                                           <label
                                             key={perm}
-                                            className="flex items-center gap-1.5 text-xs text-[#102A43] cursor-pointer"
+                                            className="flex items-center gap-1.5 text-xs text-[#243B32] dark:text-[#F4F8F5] cursor-pointer"
                                           >
                                             <input
                                               type="checkbox"
@@ -3930,7 +3964,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                                     : [...prev, perm]
                                                 )
                                               }
-                                              className="w-3.5 h-3.5 accent-[#087F5B]"
+                                              className="w-3.5 h-3.5 accent-[#075B46]"
                                             />
                                             <span className="truncate">
                                               {getSectionPermissionLabel(perm)}
@@ -3962,7 +3996,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       <button
                                         type="button"
                                         onClick={() => setEditingAdminSectionsUid(null)}
-                                        className="px-3 min-h-[36px] rounded-lg border border-slate-200 bg-white text-xs font-semibold text-[#486581]"
+                                        className="px-3 min-h-[36px] rounded-lg border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs font-semibold text-[#64766D] dark:text-[#B6C9BE]"
                                       >
                                         {t('common.cancel')}
                                       </button>
@@ -3974,13 +4008,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       adm.permissions.map((perm) => (
                                         <span
                                           key={perm}
-                                          className="px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-medium text-[#334E68]"
+                                          className="px-2 py-0.5 rounded bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[11px] font-medium text-[#243B32] dark:text-[#F4F8F5]"
                                         >
                                           {getSectionPermissionLabel(perm)}
                                         </span>
                                       ))
                                     ) : (
-                                      <span className="text-xs text-[#627D98]">
+                                      <span className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
                                         {t('admin.noSectionsAssigned')}
                                       </span>
                                     )}
@@ -3991,7 +4025,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                           setEditingAdminSectionsUid(adm.uid);
                                           setEditingAdminSections(adm.permissions || []);
                                         }}
-                                        className="text-xs font-bold text-[#0756B8] hover:underline ml-1"
+                                        className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline ml-1"
                                       >
                                         {t('admin.editSectionsBtn')}
                                       </button>
@@ -4002,7 +4036,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             )}
 
                             {/* Action Buttons */}
-                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#D6E5DC] dark:border-[#294638]">
                               <button
                                 type="button"
                                 disabled={busyActionId === adm.uid}
@@ -4019,7 +4053,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                     setBusyActionId(null);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#102A43] hover:bg-slate-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#DCECE5] dark:hover:bg-[#193328] disabled:opacity-50"
                               >
                                 <Mail size={14} />
                                 <span>{t('admin.sendPasswordResetBtn')}</span>
@@ -4047,8 +4081,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                     className={cn(
                                       'inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border text-xs font-semibold disabled:opacity-50',
                                       isActive
-                                        ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100'
-                                        : 'bg-[#E6F5F0] border-[#087F5B]/30 text-[#087F5B] hover:bg-emerald-100'
+                                        ? 'bg-[#FBF5E3] dark:bg-[#2A2210] border-[#C9A227]/40 dark:border-[#D6B34A]/35 text-[#7A5D0D] dark:text-[#E2C879] hover:bg-amber-100'
+                                        : 'bg-[#DCECE5] dark:bg-[#11241C] border-[#075B46]/30 dark:border-[#16805E]/40 text-[#075B46] dark:text-[#57C99E] hover:bg-emerald-100'
                                     )}
                                   >
                                     <Power size={14} />
@@ -4081,7 +4115,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                       <button
                                         type="button"
                                         onClick={() => setConfirmRemoveAdminUid(null)}
-                                        className="px-2.5 min-h-[38px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#486581]"
+                                        className="px-2.5 min-h-[38px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs font-semibold text-[#64766D] dark:text-[#B6C9BE]"
                                       >
                                         {t('common.cancel')}
                                       </button>
@@ -4090,7 +4124,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                                     <button
                                       type="button"
                                       onClick={() => setConfirmRemoveAdminUid(adm.uid)}
-                                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50"
+                                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl bg-white dark:bg-[#193328] border border-red-200 dark:border-[#D64545]/35 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:bg-red-50"
                                     >
                                       <Trash2 size={14} />
                                       <span>{t('admin.adminRemoveBtn')}</span>

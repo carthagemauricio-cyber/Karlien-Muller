@@ -46,25 +46,28 @@ export const LanguageSwitcher: React.FC<{
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={currentLang === 'pt' ? 'Idioma: Português (Moçambique)' : 'Language: English'}
-        className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-white text-[#102A43] hover:border-[#0756B8]/50 hover:bg-slate-50 transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[44px]"
+        className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[40px] sm:min-h-[44px]"
       >
-        <Globe size={15} className="text-[#087F5B] shrink-0" />
+        <Globe size={15} className="text-[#075B46] dark:text-[#D6B34A] shrink-0" />
         <span>{currentLang === 'pt' ? '🇲🇿 PT' : '🇺🇸 EN'}</span>
         {!compact && (
-          <span className="hidden xl:inline text-slate-600 font-medium">
+          <span className="hidden xl:inline text-[#64766D] dark:text-[#B6C9BE] font-medium">
             {currentLang === 'pt' ? '· Moçambique' : '· English'}
           </span>
         )}
         <ChevronDown
           size={14}
-          className={cn('text-slate-500 transition-transform duration-200', isOpen && 'rotate-180')}
+          className={cn(
+            'text-[#64766D] dark:text-[#B6C9BE] transition-transform duration-200',
+            isOpen && 'rotate-180'
+          )}
         />
       </button>
 
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-52 origin-top-right bg-white rounded-xl border border-slate-200 shadow-xl z-50 p-1.5"
+          className="absolute right-0 mt-2 w-52 origin-top-right bg-white dark:bg-[#193328] rounded-xl border border-[#D6E5DC] dark:border-[#294638] shadow-xl z-50 p-1.5"
         >
           <button
             type="button"
@@ -72,15 +75,15 @@ export const LanguageSwitcher: React.FC<{
             className={cn(
               'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
               currentLang === 'pt'
-                ? 'bg-[#E6F5F0] text-[#087F5B] font-semibold'
-                : 'text-[#102A43] hover:bg-slate-50'
+                ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
+                : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
             )}
           >
             <span className="flex items-center gap-2.5">
               <span>🇲🇿</span>
               <span>Português (MZ)</span>
             </span>
-            {currentLang === 'pt' && <Check size={16} className="text-[#087F5B]" />}
+            {currentLang === 'pt' && <Check size={16} className="text-[#C9A227] dark:text-[#D6B34A]" />}
           </button>
           <button
             type="button"
@@ -88,15 +91,15 @@ export const LanguageSwitcher: React.FC<{
             className={cn(
               'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
               currentLang === 'en'
-                ? 'bg-[#EBF3FD] text-[#0756B8] font-semibold'
-                : 'text-[#102A43] hover:bg-slate-50'
+                ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
+                : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
             )}
           >
             <span className="flex items-center gap-2.5">
               <span>🇺🇸</span>
               <span>English</span>
             </span>
-            {currentLang === 'en' && <Check size={16} className="text-[#0756B8]" />}
+            {currentLang === 'en' && <Check size={16} className="text-[#C9A227] dark:text-[#D6B34A]" />}
           </button>
         </div>
       )}

@@ -671,5 +671,22 @@
     "galleryHeading": "Published Ministry Gallery",
     "galleryBadge": "Ministry Gallery",
     "googleSignInError": "Could not sign in."
+  },
+  "refresh": {
+    "button": "Refresh",
+    "loading": "Refreshing...",
+    "tooltip": "Refresh data",
+    "success": "Data refreshed successfully!",
+    "partialSuccess": "Some data was refreshed, but not all sections could be reached.",
+    "error": "Could not refresh data. Check your internet connection and try again.",
+    "offlineError": "No internet connection. Existing data was preserved — try again when back online."
+  },
+  "theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "tooltip": "Switch theme (Light, Dark, or System)",
+    "description": "Choose between light mode, dark mode, or automatically matching your device."
   }
 }

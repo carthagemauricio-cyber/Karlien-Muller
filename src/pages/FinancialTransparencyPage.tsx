@@ -48,38 +48,38 @@ export const FinancialTransparencyPage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
       {/* Header */}
       <div className="max-w-3xl space-y-3">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#087F5B]">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
           {t('finance.publicPage.eyebrow')}
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#102A43] leading-tight">
+        <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
           {t('finance.publicPage.title')}
         </h1>
-        <p className="text-base text-[#334E68] leading-relaxed">
+        <p className="text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('finance.publicPage.subtitle')}
         </p>
       </div>
 
       {/* Privacy Notice */}
-      <div className="rounded-2xl bg-[#EBF3FD] border border-[#0756B8]/25 p-4 sm:p-5 flex items-start gap-3.5">
-        <ShieldCheck size={20} className="text-[#0756B8] shrink-0 mt-0.5" />
-        <p className="text-xs sm:text-sm text-[#102A43] leading-relaxed">
+      <div className="rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#0B7659]/25 p-4 sm:p-5 flex items-start gap-3.5">
+        <ShieldCheck size={20} className="text-[#0B7659] dark:text-[#6CD0A9] shrink-0 mt-0.5" />
+        <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('finance.publicPage.privacyNotice')}
         </p>
       </div>
 
       {!isVisible ? (
         <div className="sacred-surface rounded-3xl p-10 sm:p-14 text-center max-w-2xl mx-auto space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#E6F5F0] text-[#087F5B] flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
             <Lock size={26} />
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#102A43]">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
             {t('finance.publicPage.unpublishedTitle')}
           </h2>
-          <p className="text-sm text-[#486581] leading-relaxed">
+          <p className="text-sm text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
             {t('finance.publicPage.unpublishedDesc')}
           </p>
           {hasFinanceAccess && (
-            <p className="text-xs text-[#087F5B] font-semibold pt-2">
+            <p className="text-xs text-[#075B46] dark:text-[#57C99E] font-semibold pt-2">
               {lang === 'en'
                 ? 'Finance Admin Notice: Enable public visibility under "Church Funds -> Member Transparency" when ready to share.'
                 : 'Nota da Tesouraria: Active a publicação no Painel Administrativo em "Fundos da Igreja → Transparência para Membros" quando desejar publicar.'}
@@ -91,7 +91,7 @@ export const FinancialTransparencyPage: React.FC = () => {
           <div className="space-y-8">
             {/* Pastoral Note if provided */}
             {stewardshipNote.trim().length > 0 && (
-              <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-2 border-t-4 border-t-[#D6A84F] relative overflow-hidden">
+              <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-2 border-t-4 border-t-[#C9A227] relative overflow-hidden">
                 <div
                   className="pointer-events-none select-none absolute -right-6 -bottom-6 flex items-center justify-center"
                   aria-hidden="true"
@@ -103,10 +103,10 @@ export const FinancialTransparencyPage: React.FC = () => {
                     className="w-40 h-40 opacity-[0.04]"
                   />
                 </div>
-                <p className="relative z-10 text-xs font-bold uppercase tracking-[0.18em] text-[#93691C]">
+                <p className="relative z-10 text-xs font-bold uppercase tracking-[0.18em] text-[#8B6C12] dark:text-[#E2C879]">
                   {t('brand.shortName')}
                 </p>
-                <p className="relative z-10 text-sm sm:text-base text-[#102A43] leading-relaxed whitespace-pre-line max-w-3xl">
+                <p className="relative z-10 text-sm sm:text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line max-w-3xl">
                   {stewardshipNote}
                 </p>
               </div>
@@ -115,14 +115,14 @@ export const FinancialTransparencyPage: React.FC = () => {
             {/* Aggregated Approved Totals */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {publicFinanceSummary.showIncome && (
-                <div className="sacred-surface rounded-2xl p-6 space-y-2 border-t-4 border-t-[#087F5B]">
+                <div className="sacred-surface rounded-2xl p-6 space-y-2 border-t-4 border-t-[#075B46]">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                       {t('finance.publicPage.totalIncome')}
                     </p>
-                    <TrendingUp size={18} className="text-[#087F5B]" />
+                    <TrendingUp size={18} className="text-[#075B46] dark:text-[#57C99E]" />
                   </div>
-                  <p className="font-mono-tabular text-3xl font-bold text-[#087F5B]">
+                  <p className="font-mono-tabular text-3xl font-bold text-[#075B46] dark:text-[#57C99E]">
                     {formatMzn(publicFinanceSummary.totalIncomeMzn, lang)}
                   </p>
                 </div>
@@ -131,31 +131,31 @@ export const FinancialTransparencyPage: React.FC = () => {
               {publicFinanceSummary.showExpenses && (
                 <div className="sacred-surface rounded-2xl p-6 space-y-2 border-t-4 border-t-red-600">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                       {t('finance.publicPage.totalExpenses')}
                     </p>
-                    <TrendingDown size={18} className="text-red-700" />
+                    <TrendingDown size={18} className="text-[#B83232] dark:text-red-300" />
                   </div>
-                  <p className="font-mono-tabular text-3xl font-bold text-red-700">
+                  <p className="font-mono-tabular text-3xl font-bold text-[#B83232] dark:text-red-300">
                     {formatMzn(publicFinanceSummary.totalExpensesMzn, lang)}
                   </p>
                 </div>
               )}
 
               {publicFinanceSummary.showBalance && (
-                <div className="sacred-surface rounded-2xl p-6 space-y-2 border-t-4 border-t-[#0756B8]">
+                <div className="sacred-surface rounded-2xl p-6 space-y-2 border-t-4 border-t-[#0B7659]">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                       {t('finance.publicPage.currentBalance')}
                     </p>
-                    <Wallet size={18} className="text-[#0756B8]" />
+                    <Wallet size={18} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                   </div>
                   <p
                     className={cn(
                       'font-mono-tabular text-3xl font-bold',
                       publicFinanceSummary.currentBalanceMzn >= 0
-                        ? 'text-[#0756B8]'
-                        : 'text-red-700'
+                        ? 'text-[#0B7659] dark:text-[#6CD0A9]'
+                        : 'text-[#B83232] dark:text-red-300'
                     )}
                   >
                     {formatMzn(publicFinanceSummary.currentBalanceMzn, lang)}
@@ -167,24 +167,24 @@ export const FinancialTransparencyPage: React.FC = () => {
                 <>
                   <div className="sacred-surface rounded-2xl p-6 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                         {t('finance.publicPage.tithesTotal')}
                       </p>
-                      <Landmark size={18} className="text-[#087F5B]" />
+                      <Landmark size={18} className="text-[#075B46] dark:text-[#57C99E]" />
                     </div>
-                    <p className="font-mono-tabular text-2xl font-bold text-[#102A43]">
+                    <p className="font-mono-tabular text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {formatMzn(publicFinanceSummary.totalTithesMzn, lang)}
                     </p>
                   </div>
 
                   <div className="sacred-surface rounded-2xl p-6 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                         {t('finance.publicPage.offeringsTotal')}
                       </p>
-                      <Wallet size={18} className="text-[#0756B8]" />
+                      <Wallet size={18} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                     </div>
-                    <p className="font-mono-tabular text-2xl font-bold text-[#102A43]">
+                    <p className="font-mono-tabular text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {formatMzn(publicFinanceSummary.totalOfferingsMzn, lang)}
                     </p>
                   </div>
@@ -194,12 +194,12 @@ export const FinancialTransparencyPage: React.FC = () => {
               {publicFinanceSummary.showIncome && (
                 <div className="sacred-surface rounded-2xl p-6 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                       {t('finance.publicPage.donationsTotal')}
                     </p>
-                    <TrendingUp size={18} className="text-[#D6A84F]" />
+                    <TrendingUp size={18} className="text-[#C9A227] dark:text-[#D6B34A]" />
                   </div>
-                  <p className="font-mono-tabular text-2xl font-bold text-[#102A43]">
+                  <p className="font-mono-tabular text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {formatMzn(publicFinanceSummary.totalDonationsAndOtherMzn, lang)}
                   </p>
                 </div>
@@ -236,8 +236,8 @@ export const FinancialTransparencyPage: React.FC = () => {
                       aName: getFinanceCategoryLabel('tithe', lang),
                       bName: getFinanceCategoryLabel('offering', lang),
                     }))}
-                    aColor="#087F5B"
-                    bColor="#0756B8"
+                    aColor="#075B46"
+                    bColor="#0B7659"
                     aLegend={getFinanceCategoryLabel('tithe', lang)}
                     bLegend={getFinanceCategoryLabel('offering', lang)}
                     lang={lang}
@@ -252,7 +252,7 @@ export const FinancialTransparencyPage: React.FC = () => {
                       label: m.label,
                       value: m.runningBalanceMzn,
                     }))}
-                    color="#0756B8"
+                    color="#0B7659"
                     variant="area"
                     allowNegative
                     lang={lang}
@@ -274,7 +274,7 @@ export const FinancialTransparencyPage: React.FC = () => {
             )}
 
             {publicFinanceSummary.updatedAt && (
-              <p className="text-xs text-[#627D98] text-right font-mono-tabular">
+              <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] text-right font-mono-tabular">
                 {t('finance.publicPage.lastUpdated')}:{' '}
                 {new Date(publicFinanceSummary.updatedAt).toLocaleDateString(
                   lang === 'en' ? 'en-GB' : 'pt-MZ'

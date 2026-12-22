@@ -146,13 +146,13 @@ export function generateFinancialStatementPdf(options: {
   const metrics = computeFinanceMetrics(transactions);
 
   // Header
-  doc.setFillColor(16, 42, 67); // Deep Navy (#102A43)
+  doc.setFillColor(7, 91, 70); // Primary Emerald (#075B46)
   doc.rect(0, 0, 297, 28, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.text('Ministério Reavivamento – Cura e Libertação', 14, 12);
   doc.setFontSize(10);
-  doc.setTextColor(214, 168, 79); // Elegant Gold (#D6A84F)
+  doc.setTextColor(201, 162, 39); // Premium Gold (#C9A227)
   doc.text(`${reportTitle} · ${periodLabel}`, 14, 19);
   doc.setFontSize(8.5);
   doc.setTextColor(226, 232, 240);
@@ -274,13 +274,13 @@ export function generateTransactionVoucherPdf(
       ? 'CHURCH EXPENSE VOUCHER'
       : 'COMPROVATIVO DE DESPESA DA IGREJA';
 
-  doc.setFillColor(16, 42, 67); // Deep Navy (#102A43)
+  doc.setFillColor(7, 91, 70); // Primary Emerald (#075B46)
   doc.rect(0, 0, 210, 34, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.text('Ministério Reavivamento – Cura e Libertação', 16, 14);
   doc.setFontSize(11);
-  doc.setTextColor(214, 168, 79); // Elegant Gold (#D6A84F)
+  doc.setTextColor(201, 162, 39); // Premium Gold (#C9A227)
   doc.text(docTitle, 16, 23);
   doc.setFontSize(9);
   doc.setTextColor(226, 232, 240);

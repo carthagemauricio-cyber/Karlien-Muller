@@ -82,13 +82,13 @@ export const ImageField: React.FC<ImageFieldProps> = ({
 
   return (
     <div className="space-y-2.5">
-      <label className="block text-xs font-bold uppercase tracking-wider text-[#334E68]">
+      <label className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5]">
         {label}
       </label>
 
       <div className="flex flex-col sm:flex-row gap-3 items-start">
         {value && isSafeUrl(value) && (
-          <div className="w-full sm:w-52 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shrink-0 relative">
+          <div className="w-full sm:w-52 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] shrink-0 relative">
             <SmartImage
               src={value}
               alt={label}
@@ -97,11 +97,11 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               imgClassName="max-h-44"
               errorLabel="Imagem indisponível"
             />
-            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white border-t border-slate-200">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white dark:bg-[#193328] border-t border-[#D6E5DC] dark:border-[#294638]">
               <button
                 type="button"
                 onClick={openModalPreview}
-                className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-bold text-[#0756B8] hover:text-[#087F5B]"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#075B46]"
               >
                 <Eye size={14} />
                 <span>Pré-visualizar</span>
@@ -110,7 +110,7 @@ export const ImageField: React.FC<ImageFieldProps> = ({
                 type="button"
                 onClick={() => onChange('')}
                 aria-label="Remover imagem"
-                className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-semibold text-red-700 hover:underline"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:underline"
               >
                 <X size={14} />
                 <span>Limpar</span>
@@ -129,12 +129,12 @@ export const ImageField: React.FC<ImageFieldProps> = ({
                 ? '[Imagem original guardada sem cortes]'
                 : 'https://...'
             }
-            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-base sm:text-sm text-[#102A43] focus:outline-none focus:bg-white focus:border-[#0756B8]"
+            className="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-[#102A43] cursor-pointer transition-colors">
-              <Upload size={14} className="text-[#087F5B]" />
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] cursor-pointer transition-colors">
+              <Upload size={14} className="text-[#075B46] dark:text-[#57C99E]" />
               <span>
                 {uploading ? `${t('common.loading')} ${progress}%` : t('admin.uploadImage')}
               </span>
@@ -151,7 +151,7 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               <button
                 type="button"
                 onClick={openModalPreview}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl border border-[#0756B8]/30 bg-[#EBF3FD] hover:bg-[#dceafb] text-xs font-bold text-[#0756B8] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl border border-[#0B7659]/30 dark:border-[#16805E]/40 bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] transition-colors"
               >
                 <Eye size={14} />
                 <span>Inspeccionar Resolução / Zoom</span>
@@ -160,15 +160,15 @@ export const ImageField: React.FC<ImageFieldProps> = ({
           </div>
 
           {uploading && (
-            <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#DCECE5] dark:bg-[#294638] overflow-hidden">
               <div
-                className="h-full bg-[#087F5B] transition-all"
+                className="h-full bg-[#075B46] transition-all"
                 style={{ width: `${progress}%` }}
               />
             </div>
           )}
 
-          <p className="text-[11px] text-[#627D98]">
+          <p className="text-[11px] text-[#64766D] dark:text-[#B6C9BE]">
             JPG, JPEG, PNG ou WebP até 15 MB. Resolução e proporção originais preservadas sem cortes.
           </p>
         </div>

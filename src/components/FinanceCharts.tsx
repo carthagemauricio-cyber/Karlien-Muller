@@ -7,6 +7,7 @@ import {
   MonthlyChartPoint,
 } from '../lib/financeUtils';
 import { FinanceMonthlyAggregate, FinanceYearlyAggregate } from '../types';
+import { useTheme } from '../lib/theme';
 
 function compactMzn(val: number): string {
   const abs = Math.abs(val);
@@ -17,17 +18,17 @@ function compactMzn(val: number): string {
 }
 
 const CHART_COLORS = [
-  '#087F5B', // emerald green
-  '#0756B8', // royal blue
-  '#D6A84F', // elegant gold
-  '#13B981', // vibrant green
-  '#102A43', // deep navy
-  '#DC2626', // crimson
-  '#0D9488', // teal
-  '#2563EB', // cobalt
-  '#93691C', // antique gold
-  '#486581', // slate navy
-  '#B45309', // amber
+  '#075B46', // primary emerald
+  '#0B7659', // secondary emerald
+  '#C9A227', // premium gold
+  '#16805E', // vibrant emerald
+  '#064536', // deep emerald
+  '#D64545', // semantic error / crimson
+  '#2E9A74', // soft jade
+  '#E2C879', // light gold
+  '#8B6C12', // antique gold
+  '#64766D', // sage slate
+  '#D99A27', // warning amber
 ];
 
 interface EmptyChartProps {
@@ -35,7 +36,7 @@ interface EmptyChartProps {
 }
 
 const EmptyChartState: React.FC<EmptyChartProps> = ({ message }) => (
-  <div className="h-56 flex items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-6 text-center text-sm text-[#486581]">
+  <div className="h-56 flex items-center justify-center rounded-2xl border border-dashed border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] px-6 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
     {message}
   </div>
 );
@@ -64,14 +65,19 @@ export const InteractiveDualBarChart: React.FC<{
   title,
   subtitle,
   items,
-  aColor = '#087F5B',
+  aColor = '#075B46',
   bColor = '#DC2626',
   aLegend,
   bLegend,
   lang,
   emptyText,
 }) => {
+  const { isDark } = useTheme();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const gridStroke = isDark ? '#294638' : '#D6E5DC';
+  const hoverBandFill = isDark ? '#11241C' : '#DCECE5';
+  const axisTextClass = 'fill-[#64766D] dark:fill-[#B6C9BE] text-[10px] font-mono';
+  const labelTextClass = 'fill-[#243B32] dark:fill-[#F4F8F5] text-[10px] font-medium';
   const slice = items.slice(-12);
   const maxVal = Math.max(
     1,
@@ -84,10 +90,10 @@ export const InteractiveDualBarChart: React.FC<{
     <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-xl font-bold text-[#102A43]">{title}</h3>
-          {subtitle && <p className="text-xs text-[#486581] mt-0.5">{subtitle}</p>}
+          <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+          {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-[#334E68] shrink-0">
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#243B32] dark:text-[#F4F8F5] shrink-0">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: aColor }} />
             <span>{aLegend}</span>
@@ -103,10 +109,10 @@ export const InteractiveDualBarChart: React.FC<{
         <EmptyChartState message={emptyText} />
       ) : (
         <>
-          <div className="min-h-[36px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div className="min-h-[36px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] text-xs">
             {activeItem ? (
               <>
-                <span className="font-semibold text-[#102A43]">{activeItem.label}</span>
+                <span className="font-semibold text-[#243B32] dark:text-[#F4F8F5]">{activeItem.label}</span>
                 <div className="flex flex-wrap items-center gap-4 font-mono-tabular">
                   <span style={{ color: aColor }}>
                     {activeItem.aName}: {formatMzn(activeItem.aValue, lang)}
@@ -115,12 +121,12 @@ export const InteractiveDualBarChart: React.FC<{
                     {activeItem.bName}: {formatMzn(activeItem.bValue, lang)}
                   </span>
                   {activeItem.extraLabel && (
-                    <span className="text-[#334E68] font-semibold">{activeItem.extraLabel}</span>
+                    <span className="text-[#243B32] dark:text-[#F4F8F5] font-semibold">{activeItem.extraLabel}</span>
                   )}
                 </div>
               </>
             ) : (
-              <span className="text-[#486581]">
+              <span className="text-[#64766D] dark:text-[#B6C9BE]">
                 {lang === 'en'
                   ? 'Hover or tap any bar to inspect exact MZN values.'
                   : 'Passe o cursor ou toque numa barra para ver os valores exactos em MT.'}
@@ -144,14 +150,14 @@ export const InteractiveDualBarChart: React.FC<{
                       x2={Math.max(410, slice.length * 64 + 48)}
                       y1={y}
                       y2={y}
-                      stroke="#E2E8F0"
+                      stroke={gridStroke}
                       strokeDasharray={step > 0 ? '3 3' : undefined}
                     />
                     <text
                       x="42"
                       y={y + 4}
                       textAnchor="end"
-                      className="fill-[#486581] text-[10px] font-mono"
+                      className={axisTextClass}
                     >
                       {compactMzn(maxVal * step)}
                     </text>
@@ -180,7 +186,7 @@ export const InteractiveDualBarChart: React.FC<{
                         width={46}
                         height={162}
                         rx={8}
-                        fill="#EBF3FD"
+                        fill={hoverBandFill}
                       />
                     )}
                     <rect
@@ -205,7 +211,7 @@ export const InteractiveDualBarChart: React.FC<{
                       x={groupX + 17}
                       y={198}
                       textAnchor="middle"
-                      className="fill-[#102A43] text-[10px] font-medium"
+                      className={labelTextClass}
                     >
                       {item.label.length > 9 ? item.label.slice(0, 9) : item.label}
                     </text>
@@ -240,6 +246,10 @@ export const InteractiveLineBarChart: React.FC<{
   emptyText,
   allowNegative = false,
 }) => {
+  const { isDark } = useTheme();
+  const gridStroke = isDark ? '#294638' : '#D6E5DC';
+  const zeroStroke = isDark ? '#3D6351' : '#B6C9BE';
+  const dotFill = isDark ? '#193328' : '#FFFFFF';
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const slice = points.slice(-12);
 
@@ -272,24 +282,24 @@ export const InteractiveLineBarChart: React.FC<{
   return (
     <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
       <div>
-        <h3 className="font-display text-xl font-bold text-[#102A43]">{title}</h3>
-        {subtitle && <p className="text-xs text-[#486581] mt-0.5">{subtitle}</p>}
+        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+        {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
       </div>
 
       {slice.length === 0 ? (
         <EmptyChartState message={emptyText} />
       ) : (
         <>
-          <div className="min-h-[34px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div className="min-h-[34px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] text-xs">
             {activePoint ? (
               <>
-                <span className="font-semibold text-[#102A43]">{activePoint.label}</span>
+                <span className="font-semibold text-[#243B32] dark:text-[#F4F8F5]">{activePoint.label}</span>
                 <span className="font-mono-tabular font-bold" style={{ color }}>
                   {formatMzn(activePoint.value, lang)}
                 </span>
               </>
             ) : (
-              <span className="text-[#486581]">
+              <span className="text-[#64766D] dark:text-[#B6C9BE]">
                 {lang === 'en'
                   ? 'Hover or tap a point to view exact amount.'
                   : 'Passe o cursor ou toque para ver o valor exacto.'}
@@ -314,14 +324,14 @@ export const InteractiveLineBarChart: React.FC<{
                       x2={width - 20}
                       y1={y}
                       y2={y}
-                      stroke="#E2E8F0"
+                      stroke={gridStroke}
                       strokeDasharray="3 3"
                     />
                     <text
                       x="44"
                       y={y + 4}
                       textAnchor="end"
-                      className="fill-[#486581] text-[10px] font-mono"
+                      className="fill-[#64766D] dark:fill-[#B6C9BE] text-[10px] font-mono"
                     >
                       {compactMzn(v)}
                     </text>
@@ -335,7 +345,7 @@ export const InteractiveLineBarChart: React.FC<{
                   x2={width - 20}
                   y1={zeroY}
                   y2={zeroY}
-                  stroke="#CBD5E1"
+                  stroke={zeroStroke}
                   strokeWidth="1.5"
                 />
               )}
@@ -369,7 +379,7 @@ export const InteractiveLineBarChart: React.FC<{
                           cx={x}
                           cy={y}
                           r={isActive ? 6 : 4.2}
-                          fill="#FFFFFF"
+                          fill={dotFill}
                           stroke={color}
                           strokeWidth="2.5"
                         />
@@ -377,7 +387,7 @@ export const InteractiveLineBarChart: React.FC<{
                           x={x}
                           y={198}
                           textAnchor="middle"
-                          className="fill-[#102A43] text-[10px] font-medium"
+                          className="fill-[#243B32] dark:fill-[#F4F8F5] text-[10px] font-medium"
                         >
                           {pt.label.length > 8 ? pt.label.slice(0, 8) : pt.label}
                         </text>
@@ -411,7 +421,7 @@ export const InteractiveLineBarChart: React.FC<{
                         x={barX + 14}
                         y={198}
                         textAnchor="middle"
-                        className="fill-[#102A43] text-[10px] font-medium"
+                        className="fill-[#243B32] dark:fill-[#F4F8F5] text-[10px] font-medium"
                       >
                         {pt.label.length > 8 ? pt.label.slice(0, 8) : pt.label}
                       </text>
@@ -436,7 +446,9 @@ export const ExpenseCategoryDonutChart: React.FC<{
   lang: 'pt' | 'en';
   emptyText: string;
 }> = ({ title, subtitle, items, totalAmountMzn, lang, emptyText }) => {
+  const { isDark } = useTheme();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const trackStroke = isDark ? '#11241C' : '#DCECE5';
   const radius = 66;
   const circumference = 2 * Math.PI * radius;
 
@@ -459,8 +471,8 @@ export const ExpenseCategoryDonutChart: React.FC<{
   return (
     <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
       <div>
-        <h3 className="font-display text-xl font-bold text-[#102A43]">{title}</h3>
-        {subtitle && <p className="text-xs text-[#486581] mt-0.5">{subtitle}</p>}
+        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+        {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
       </div>
 
       {slices.length === 0 ? (
@@ -475,7 +487,7 @@ export const ExpenseCategoryDonutChart: React.FC<{
                   cy="90"
                   r={radius}
                   fill="none"
-                  stroke="#F1F5F9"
+                  stroke={trackStroke}
                   strokeWidth="24"
                 />
                 {slices.map((slice, idx) => {
@@ -501,18 +513,18 @@ export const ExpenseCategoryDonutChart: React.FC<{
                 })}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 pointer-events-none">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#486581] truncate max-w-[120px]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE] truncate max-w-[120px]">
                   {active
                     ? getFinanceCategoryLabel(active.category, lang)
                     : lang === 'en'
                       ? 'Total Expenses'
                       : 'Total Despesas'}
                 </span>
-                <span className="font-mono-tabular text-sm font-bold text-[#102A43] mt-0.5">
+                <span className="font-mono-tabular text-sm font-bold text-[#243B32] dark:text-[#F4F8F5] mt-0.5">
                   {formatMzn(active ? active.amountMzn : totalAmountMzn, lang)}
                 </span>
                 {active && (
-                  <span className="text-[11px] font-semibold text-[#0756B8]">
+                  <span className="text-[11px] font-semibold text-[#0B7659] dark:text-[#6CD0A9]">
                     {active.percentage}%
                   </span>
                 )}
@@ -528,20 +540,20 @@ export const ExpenseCategoryDonutChart: React.FC<{
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
                 onClick={() => setHoveredIdx(idx === hoveredIdx ? null : idx)}
-                className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 text-left transition-colors"
+                className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-left transition-colors"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className="w-3 h-3 rounded-sm shrink-0"
                     style={{ backgroundColor: slice.color }}
                   />
-                  <span className="text-xs font-semibold text-[#102A43] truncate">
+                  <span className="text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] truncate">
                     {getFinanceCategoryLabel(slice.category, lang)}
                   </span>
                 </div>
                 <div className="flex items-center gap-3 shrink-0 font-mono-tabular text-xs">
-                  <span className="text-[#486581]">{slice.percentage}%</span>
-                  <span className="font-bold text-[#102A43]">
+                  <span className="text-[#64766D] dark:text-[#B6C9BE]">{slice.percentage}%</span>
+                  <span className="font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {formatMzn(slice.amountMzn, lang)}
                   </span>
                 </div>

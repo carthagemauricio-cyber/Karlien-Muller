@@ -160,22 +160,22 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   return (
     <div
       className={cn(
-        'relative w-full flex items-center justify-center overflow-hidden bg-slate-50',
+        'relative w-full flex items-center justify-center overflow-hidden bg-[#EAF3EF] dark:bg-[#11241C]',
         className
       )}
     >
       {status === 'loading' && (
         <div
-          className="w-full min-h-[140px] flex items-center justify-center bg-slate-50 animate-pulse"
+          className="w-full min-h-[140px] flex items-center justify-center bg-[#EAF3EF] dark:bg-[#11241C] animate-pulse"
           aria-hidden="true"
         >
-          <div className="w-8 h-8 rounded-full border-2 border-[#087F5B] border-t-transparent animate-spin" />
+          <div className="w-8 h-8 rounded-full border-2 border-[#075B46] border-t-transparent animate-spin" />
         </div>
       )}
 
       {status === 'error' && (
-        <div className="w-full min-h-[140px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2 text-xs text-[#486581] bg-slate-50">
-          <ImageOff size={22} className="text-[#627D98]" />
+        <div className="w-full min-h-[140px] px-4 py-6 flex flex-col items-center justify-center text-center gap-2 text-xs text-[#64766D] dark:text-[#B6C9BE] bg-[#EAF3EF] dark:bg-[#11241C]">
+          <ImageOff size={22} className="text-[#64766D] dark:text-[#B6C9BE]" />
           <span>{errorLabel}</span>
         </div>
       )}
@@ -207,7 +207,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
           }}
           title="Ver imagem completa em alta resolução"
           aria-label="Ver imagem completa em alta resolução"
-          className="absolute bottom-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#102A43]/80 hover:bg-[#102A43] text-white shadow-md backdrop-blur-sm transition-colors"
+          className="absolute bottom-2.5 right-2.5 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-[#064536]/80 dark:bg-[#0B1713]/80 hover:bg-[#075B46] dark:bg-[#16805E] text-white shadow-md backdrop-blur-sm transition-colors"
         >
           <Maximize2 size={16} />
         </button>

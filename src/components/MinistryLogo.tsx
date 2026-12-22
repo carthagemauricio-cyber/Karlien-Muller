@@ -67,7 +67,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
       );
     }
 
-    const strokeColor = tone === 'light-bg' ? '#087F5B' : '#FFFFFF';
+    const strokeColor = tone === 'light-bg' ? '#075B46' : '#FFFFFF';
     return (
       <svg
         viewBox="0 0 100 100"
@@ -77,7 +77,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
         className={`pointer-events-none select-none ${className}`}
       >
         <circle cx="50" cy="50" r="46" stroke={strokeColor} strokeWidth="2.5" />
-        <circle cx="50" cy="50" r="36" stroke="#D6A84F" strokeWidth="1.75" strokeDasharray="160 32" strokeDashoffset="20" />
+        <circle cx="50" cy="50" r="36" stroke="#C9A227" strokeWidth="1.75" strokeDasharray="160 32" strokeDashoffset="20" />
         <path
           d="M44 76C47 68 47 60 45 52C40 46 34 39 36 29C40 35 43 38 46 39C45 30 48 20 52 15C53 23 56 29 58 34C61 29 64 26 67 24C67 35 61 44 55 52C53 60 53 68 56 76H44Z"
           fill={strokeColor}
@@ -89,7 +89,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   if (variant === 'full-seal' && !imgFailed) {
     return (
       <div
-        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-[#D6A84F]/60 shadow-lg flex items-center justify-center ${
+        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-[#C9A227]/60 shadow-lg flex items-center justify-center ${
           isOfficialSeal ? 'aspect-[11/10]' : 'p-2'
         } ${className}`}
       >
@@ -129,7 +129,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   if (!imgFailed) {
     return (
       <div
-        className={`${dimensions} rounded-full overflow-hidden border border-[#D6A84F]/80 bg-white shrink-0 shadow-sm flex items-center justify-center ${className}`}
+        className={`${dimensions} rounded-full overflow-hidden border border-[#C9A227]/80 bg-white shrink-0 shadow-sm flex items-center justify-center ${className}`}
       >
         <img
           src={resolvedSrc}
@@ -161,14 +161,14 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
       >
         <defs>
           <linearGradient id="goldSealRing" x1="12" y1="8" x2="88" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E5C886" />
-            <stop offset="50%" stopColor="#D6A84F" />
-            <stop offset="100%" stopColor="#93691C" />
+            <stop offset="0%" stopColor="#E2C879" />
+            <stop offset="50%" stopColor="#C9A227" />
+            <stop offset="100%" stopColor="#8B6C12" />
           </linearGradient>
           <linearGradient id="burningTreeGrad" x1="50" y1="16" x2="50" y2="80" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#13B981" />
-            <stop offset="50%" stopColor="#087F5B" />
-            <stop offset="100%" stopColor="#0756B8" />
+            <stop offset="0%" stopColor="#16805E" />
+            <stop offset="50%" stopColor="#075B46" />
+            <stop offset="100%" stopColor="#0B7659" />
           </linearGradient>
         </defs>
         <circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="url(#goldSealRing)" strokeWidth="4" />

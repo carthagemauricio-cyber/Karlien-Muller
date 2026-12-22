@@ -21,6 +21,8 @@ import { PublicSection } from '../types';
 import { useChurchStore } from '../store';
 import { MinistryLogo } from './MinistryLogo';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { RefreshButton } from './RefreshButton';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import { getLocalizedField } from '../lib/autoTranslate';
 import { cn } from '../lib/utils';
 
@@ -45,7 +47,22 @@ const NAV_ICONS: Record<string, React.ReactNode> = {
 
 export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => {
   const { t, i18n } = useTranslation();
-  const { siteContent, isAdmin, hasFinanceAccess, publicFinanceSummary } = useChurchStore();
+  const {
+    siteContent,
+    isAdmin,
+    adminAuthenticated,
+    hasFinanceAccess,
+    publicFinanceSummary,
+    isRefreshing,
+    refreshAdminData,
+    refreshPublicData,
+  } = useChurchStore();
+  const handleGlobalRefresh = () => {
+    if (adminAuthenticated) {
+      return refreshAdminData();
+    }
+    return refreshPublicData();
+  };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -104,29 +121,29 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs">
+    <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0B1713]/95 backdrop-blur-md border-b border-[#D6E5DC] dark:border-[#294638] shadow-xs transition-colors">
       <div
-        className="h-[3px] w-full bg-gradient-to-r from-[#087F5B] via-[#13B981] to-[#0756B8]"
+        className="h-[3px] w-full bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]"
         aria-hidden="true"
       />
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[62px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-6">
-        {/* Zone 1: Preserved Official Crest + Single-line Brand Wordmark */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-[62px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-5">
+        {/* Zone 1: Official Crest + Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleSelect('home')}
-          className="flex items-center gap-2.5 sm:gap-3 text-left group min-w-0"
+          className="flex items-center gap-2 sm:gap-3 text-left group min-w-0"
         >
           <MinistryLogo
             logoImageUrl={siteContent.logoImageUrl}
             size="sm"
             variant="medallion"
           />
-          <span className="font-display text-base sm:text-xl font-bold text-[#102A43] truncate max-w-[165px] sm:max-w-none whitespace-nowrap group-hover:text-[#087F5B] transition-colors">
+          <span className="font-display text-base sm:text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] truncate max-w-[116px] sm:max-w-none whitespace-nowrap group-hover:text-[#075B46] dark:group-hover:text-[#D6B34A] transition-colors">
             {t('brand.shortName')}
           </span>
         </button>
 
-        {/* Zone 2: Clean Single-line Typographic Navigation + Dropdown */}
+        {/* Zone 2: Primary Typographic Navigation */}
         <nav className="hidden lg:flex items-center gap-6" aria-label="Primary Navigation">
           {primaryLinks.map((link) => {
             const active = activeSection === link.id;
@@ -138,8 +155,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 className={cn(
                   'py-2 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors',
                   active
-                    ? 'text-[#087F5B] border-[#087F5B] font-semibold'
-                    : 'text-[#334E68] border-transparent hover:text-[#0756B8] hover:border-[#0756B8]/40'
+                    ? 'text-[#075B46] dark:text-[#D6B34A] border-[#C9A227] font-semibold'
+                    : 'text-[#243B32] dark:text-[#B6C9BE] border-transparent hover:text-[#0B7659] dark:hover:text-[#F4F8F5] hover:border-[#0B7659]/40'
                 )}
               >
                 {link.label}
@@ -156,8 +173,8 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
               className={cn(
                 'flex items-center gap-1 py-2 text-sm font-medium whitespace-nowrap shrink-0 border-b-2 transition-colors',
                 isSecondaryActive
-                  ? 'text-[#0756B8] border-[#0756B8] font-semibold'
-                  : 'text-[#334E68] border-transparent hover:text-[#0756B8] hover:border-[#0756B8]/40'
+                  ? 'text-[#075B46] dark:text-[#D6B34A] border-[#C9A227] font-semibold'
+                  : 'text-[#243B32] dark:text-[#B6C9BE] border-transparent hover:text-[#0B7659] dark:hover:text-[#F4F8F5] hover:border-[#0B7659]/40'
               )}
             >
               <span>{t('nav.more')}</span>
@@ -170,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
             {moreOpen && (
               <div
                 role="menu"
-                className="absolute left-0 mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl py-1.5 z-50"
+                className="absolute left-0 mt-2 w-60 bg-white dark:bg-[#193328] rounded-2xl border border-[#D6E5DC] dark:border-[#294638] shadow-xl py-1.5 z-50"
               >
                 {secondaryLinks.map((item) => (
                   <button
@@ -180,31 +197,37 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                     className={cn(
                       'w-full flex items-center gap-2.5 text-left px-4 py-2.5 text-sm transition-colors',
                       activeSection === item.id
-                        ? 'bg-[#E6F5F0] text-[#087F5B] font-semibold'
-                        : 'text-[#102A43] hover:bg-slate-50 hover:text-[#0756B8]'
+                        ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
+                        : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
                     )}
                   >
-                    <span className={activeSection === item.id ? 'text-[#087F5B]' : 'text-[#627D98]'}>
+                    <span
+                      className={
+                        activeSection === item.id
+                          ? 'text-[#075B46] dark:text-[#D6B34A]'
+                          : 'text-[#64766D] dark:text-[#B6C9BE]'
+                      }
+                    >
                       {NAV_ICONS[item.id]}
                     </span>
                     <span>{item.label}</span>
                   </button>
                 ))}
-                <div className="my-1 border-t border-slate-200" />
+                <div className="my-1 border-t border-[#D6E5DC] dark:border-[#294638]" />
                 <button
                   type="button"
                   onClick={() => handleSelect(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
                   className={cn(
                     'w-full flex items-center gap-2.5 text-left px-4 py-2.5 text-sm transition-colors',
                     activeSection === 'admin' || activeSection === 'admin-login'
-                      ? 'bg-[#EBF3FD] text-[#0756B8] font-semibold'
-                      : 'text-[#334E68] hover:bg-slate-50'
+                      ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
+                      : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
                   )}
                 >
-                  <ShieldCheck size={16} className="text-[#D6A84F]" />
+                  <ShieldCheck size={16} className="text-[#C9A227] dark:text-[#D6B34A]" />
                   <span>{t('nav.admin')}</span>
                   {(isAdmin || hasFinanceAccess) && (
-                    <span className="ml-auto text-xs font-semibold text-[#087F5B]">
+                    <span className="ml-auto text-xs font-semibold text-[#16805E] dark:text-[#E2C879]">
                       {t('common.active')}
                     </span>
                   )}
@@ -214,8 +237,15 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
           </div>
         </nav>
 
-        {/* Zone 3: Visible Language Switcher + Primary Brand Action / Mobile Trigger */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Zone 3: Refresh + Theme Switcher + Language + Primary CTA / Mobile Trigger */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <RefreshButton
+            onRefresh={handleGlobalRefresh}
+            isRefreshing={isRefreshing}
+            iconOnly
+            tone="light"
+          />
+          <ThemeSwitcher iconOnly tone="light" className="hidden sm:inline-block" />
           <LanguageSwitcher compact />
 
           <button
@@ -231,7 +261,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? t('nav.close') : t('nav.menu')}
-            className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 bg-white text-[#102A43] hover:bg-slate-50 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors"
           >
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -240,10 +270,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white max-h-[82dvh] overflow-y-auto custom-scrollbar pb-safe shadow-lg">
+        <div className="lg:hidden border-t border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#0B1713] max-h-[82dvh] overflow-y-auto custom-scrollbar pb-safe shadow-lg">
           <div className="px-4 py-4 space-y-1.5">
-            <div className="pb-2.5 mb-2 border-b border-slate-200">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#087F5B]">
+            <div className="pb-2.5 mb-2 border-b border-[#D6E5DC] dark:border-[#294638] flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#075B46] dark:text-[#D6B34A]">
                 {slogan}
               </span>
             </div>
@@ -256,29 +286,42 @@ export const Navbar: React.FC<NavbarProps> = ({ activeSection, onNavigate }) => 
                 className={cn(
                   'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-base font-medium transition-colors min-h-[44px]',
                   activeSection === link.id
-                    ? 'bg-[#E6F5F0] text-[#087F5B] font-semibold'
-                    : 'text-[#102A43] hover:bg-slate-50'
+                    ? 'bg-[#DCECE5] dark:bg-[#193328] text-[#075B46] dark:text-[#E2C879] font-semibold'
+                    : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
                 )}
               >
-                <span className={activeSection === link.id ? 'text-[#087F5B]' : 'text-[#627D98]'}>
+                <span
+                  className={
+                    activeSection === link.id
+                      ? 'text-[#075B46] dark:text-[#D6B34A]'
+                      : 'text-[#64766D] dark:text-[#B6C9BE]'
+                  }
+                >
                   {NAV_ICONS[link.id]}
                 </span>
                 <span>{link.label}</span>
               </button>
             ))}
 
-            <div className="pt-2 mt-2 border-t border-slate-200 space-y-2">
+            <div className="pt-3 mt-2 border-t border-[#D6E5DC] dark:border-[#294638] space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE] px-1">
+                {t('theme.label')}
+              </p>
+              <ThemeSwitcher variant="segmented" className="w-full grid grid-cols-3" />
+            </div>
+
+            <div className="pt-2 mt-2 border-t border-[#D6E5DC] dark:border-[#294638] space-y-2">
               <button
                 type="button"
                 onClick={() => handleSelect(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
                 className={cn(
                   'w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium min-h-[44px]',
                   activeSection === 'admin' || activeSection === 'admin-login'
-                    ? 'bg-[#EBF3FD] text-[#0756B8] font-semibold'
-                    : 'text-[#334E68] hover:bg-slate-50'
+                    ? 'bg-[#DCECE5] dark:bg-[#193328] text-[#075B46] dark:text-[#E2C879] font-semibold'
+                    : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
                 )}
               >
-                <ShieldCheck size={17} className="text-[#D6A84F]" />
+                <ShieldCheck size={17} className="text-[#C9A227] dark:text-[#D6B34A]" />
                 <span>{t('nav.admin')}</span>
               </button>
 
