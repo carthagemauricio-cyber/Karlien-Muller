@@ -50,7 +50,8 @@
     "backHome": "Back to Home",
     "close": "Close",
     "admin_session_expired": "Administrator session expired. Please sign in again.",
-    "signOutError": "Unable to sign out right now."
+    "signOutError": "Unable to sign out right now.",
+    "retry": "Try again"
   },
   "home": {
     "ctaExplore": "Discover the Ministry",

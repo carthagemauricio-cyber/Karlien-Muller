@@ -56,13 +56,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     siteContent,
     authReady,
     currentUser,
-    adminAuthReady,
+    adminAuthState,
     adminAuthenticated,
     adminUser,
     adminRecord,
     loginAdminWithGoogle,
     loginAdmin,
     logoutAdmin,
+    recheckAdminSession,
   } = useChurchStore();
 
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
@@ -155,7 +156,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
     }
   };
 
-  if (!authReady || !adminAuthReady) {
+  if (!authReady || adminAuthState === 'INITIALIZING') {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center text-sm text-[#486581]">
         {t('common.restoringSession')}
@@ -164,7 +165,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
   }
 
   // Active administrator session
-  if (adminAuthenticated) {
+  if (adminAuthState === 'AUTHENTICATED' && adminAuthenticated) {
     const displayName = adminRecord?.displayName || adminUser?.displayName || adminUser?.email || '';
 
     return (
@@ -205,7 +206,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
               type="button"
               onClick={async () => {
                 await logoutAdmin();
-                toast.success(t('adminLogin.loggedOutSuccess'));
+                toast.success(t('adminLogin.loggedOutSuccess'), { id: 'admin-auth-toast' });
               }}
               className="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-[#102A43] hover:bg-slate-50"
             >
@@ -339,7 +340,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
           </p>
         </div>
 
-        {currentUser && !adminAuthenticated && (
+        {currentUser && adminAuthState === 'UNAUTHENTICATED' && (
           <div className="relative z-10 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 space-y-2">
             <p>{t('adminLogin.memberRestrictedDesc', { email: currentUser.email || '' })}</p>
             <div className="flex flex-wrap gap-2 pt-0.5">
@@ -355,13 +356,54 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onNavigate }) =>
                 type="button"
                 onClick={async () => {
                   await logoutAdmin();
-                  toast.success(t('adminLogin.loggedOutSuccess'));
+                  toast.success(t('adminLogin.loggedOutSuccess'), { id: 'admin-auth-toast' });
                 }}
                 className="text-xs font-semibold text-[#486581] hover:underline"
               >
                 {t('admin.signOutBtn')}
               </button>
             </div>
+          </div>
+        )}
+
+        {!errorMessage && !infoMessage && adminAuthState === 'SESSION_EXPIRED' && (
+          <div
+            role="alert"
+            className="relative z-10 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5"
+          >
+            <ShieldAlert size={16} className="shrink-0 mt-0.5 text-amber-700" />
+            <span>{t('adminLogin.sessionExpiredNotice')}</span>
+          </div>
+        )}
+
+        {!errorMessage && !infoMessage && adminAuthState === 'AUTHENTICATION_ERROR' && (
+          <div
+            role="alert"
+            className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 space-y-2.5"
+          >
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert size={16} className="shrink-0 mt-0.5 text-red-700" />
+              <span>{t('adminLogin.networkError')}</span>
+            </div>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                toast.dismiss('admin-auth-toast');
+                try {
+                  const ok = await recheckAdminSession();
+                  if (ok) {
+                    navigateTo('admin');
+                  }
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="px-4 min-h-[40px] rounded-lg bg-white border border-red-300 text-xs font-semibold text-red-800 hover:bg-red-100/60 disabled:opacity-60"
+            >
+              {submitting ? t('common.loading') : t('common.retry')}
+            </button>
           </div>
         )}
 

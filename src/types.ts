@@ -166,6 +166,13 @@ export type AdminRole = 'super_admin' | 'admin' | 'editor' | 'treasurer';
 
 export type AdminStatus = 'active' | 'inactive';
 
+export type AdminAuthState =
+  | 'INITIALIZING'
+  | 'AUTHENTICATED'
+  | 'UNAUTHENTICATED'
+  | 'SESSION_EXPIRED'
+  | 'AUTHENTICATION_ERROR';
+
 export type AdminSectionPermission =
   | 'content'
   | 'media'

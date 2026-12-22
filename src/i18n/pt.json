@@ -50,7 +50,8 @@
     "backHome": "Voltar ao Início",
     "close": "Fechar",
     "admin_session_expired": "Sessão administrativa expirada. Inicie sessão novamente.",
-    "signOutError": "Erro ao terminar sessão."
+    "signOutError": "Erro ao terminar sessão.",
+    "retry": "Tentar novamente"
   },
   "home": {
     "ctaExplore": "Conheça o Ministério",

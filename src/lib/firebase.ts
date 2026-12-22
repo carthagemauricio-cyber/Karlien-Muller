@@ -19,10 +19,12 @@ import {
 } from 'firebase/firestore';
 import {
   browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -52,9 +54,24 @@ import {
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-const persistenceReady: Promise<void> = setPersistence(auth, browserLocalPersistence).catch(
-  () => undefined
-);
+
+async function configureAuthPersistence(): Promise<void> {
+  const candidates = [
+    browserLocalPersistence,
+    indexedDBLocalPersistence,
+    browserSessionPersistence,
+  ];
+  for (const persistence of candidates) {
+    try {
+      await setPersistence(auth, persistence);
+      return;
+    } catch {
+      // Try next persistence option on restrictive mobile/private browsers
+    }
+  }
+}
+
+const persistenceReady: Promise<void> = configureAuthPersistence();
 
 export async function ensureAuthPersistence(): Promise<void> {
   await persistenceReady;
@@ -166,6 +183,49 @@ export function getFirebaseErrorCode(err: unknown): string {
   }
   if (err instanceof Error) return err.message;
   return '';
+}
+
+export function isNetworkError(err: unknown): boolean {
+  const code = getFirebaseErrorCode(err).toLowerCase();
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  return (
+    code === 'auth/network-request-failed' ||
+    code === 'unavailable' ||
+    code === 'firestore/unavailable' ||
+    code === 'deadline-exceeded' ||
+    code === 'firestore/deadline-exceeded' ||
+    code === 'failed-precondition' ||
+    msg.includes('client is offline') ||
+    msg.includes('network-request-failed') ||
+    msg.includes('network error') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('could not reach cloud firestore backend')
+  );
+}
+
+export function isSessionExpiredError(err: unknown): boolean {
+  const code = getFirebaseErrorCode(err).toLowerCase();
+  return (
+    code === 'auth/user-token-expired' ||
+    code === 'auth/id-token-revoked' ||
+    code === 'auth/invalid-user-token' ||
+    code === 'auth/session-expired' ||
+    code === 'auth/user-disabled'
+  );
+}
+
+export async function refreshAdminIdToken(user: User, forceRefresh = false): Promise<string> {
+  try {
+    return await user.getIdToken(forceRefresh);
+  } catch (err) {
+    if (isNetworkError(err)) {
+      throw createCodedError('auth/network-request-failed');
+    }
+    throw err;
+  }
 }
 
 // --- Shared Error Code Helper ---
@@ -382,9 +442,21 @@ export async function signInAdminWithGoogle(): Promise<{
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
-  await cred.user.getIdToken(true).catch(() => undefined);
 
-  const verification = await verifyAuthorizedAdmin(cred.user);
+  // Validate and refresh ID token before verifying administrator permissions
+  await refreshAdminIdToken(cred.user, true);
+
+  let verification: Awaited<ReturnType<typeof verifyAuthorizedAdmin>>;
+  try {
+    verification = await verifyAuthorizedAdmin(cred.user);
+  } catch (err) {
+    // Do not falsely treat temporary network errors as unauthorized credentials
+    if (isNetworkError(err)) {
+      throw createCodedError('auth/network-request-failed');
+    }
+    throw err;
+  }
+
   if (!verification.authorized || !verification.record) {
     if (verification.status === 'unverified_bootstrap') {
       await signOut(auth).catch(() => undefined);
@@ -420,10 +492,32 @@ export async function signInAdminWithEmail(
 
   await ensureAuthPersistence();
   const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-  await cred.user.reload().catch(() => undefined);
-  await cred.user.getIdToken(true);
 
-  const verification = await verifyAuthorizedAdmin(cred.user);
+  // Reload account status and force-refresh token to detect revoked/disabled accounts immediately
+  try {
+    await cred.user.reload();
+  } catch (err) {
+    if (isNetworkError(err)) {
+      throw createCodedError('auth/network-request-failed');
+    }
+    if (isSessionExpiredError(err)) {
+      await signOut(auth).catch(() => undefined);
+      throw err;
+    }
+  }
+
+  await refreshAdminIdToken(cred.user, true);
+
+  let verification: Awaited<ReturnType<typeof verifyAuthorizedAdmin>>;
+  try {
+    verification = await verifyAuthorizedAdmin(cred.user);
+  } catch (err) {
+    if (isNetworkError(err)) {
+      throw createCodedError('auth/network-request-failed');
+    }
+    throw err;
+  }
+
   if (!verification.authorized || !verification.record) {
     if (verification.status === 'unverified_bootstrap') {
       await sendEmailVerification(cred.user).catch(() => undefined);

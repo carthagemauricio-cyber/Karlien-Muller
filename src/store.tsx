@@ -38,11 +38,16 @@ import {
   db,
   deleteChunkedDocument,
   extractFirestoreBookFileId,
+  getFirebaseErrorCode,
   getStorageErrorCode,
   handleFirestoreError,
   invalidateMediaAssetCache,
+  isNetworkError,
+  isPermissionDeniedError,
+  isSessionExpiredError,
   OperationType,
   provisionNewAdminAuthAccount,
+  refreshAdminIdToken,
   refreshMemberAuthUser,
   sendAdminPasswordReset,
   signInAdminWithEmail,
@@ -65,6 +70,7 @@ import {
   roundMzn,
 } from './lib/financeUtils';
 import {
+  AdminAuthState,
   AdminSectionPermission,
   AdminUserRecord,
   Announcement,
@@ -127,7 +133,9 @@ interface ChurchContextValue {
     phone?: string;
     city?: string;
   }) => Promise<void>;
-  // Firebase Individual Administrator Auth Session state
+  // Firebase Individual Administrator Auth Session state (single source of truth)
+  adminAuthState: AdminAuthState;
+  adminAuthErrorCode: string | null;
   adminAuthReady: boolean;
   adminAuthenticated: boolean;
   adminUser: User | null;
@@ -461,12 +469,36 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  // Derived Administrator authorization state (verified from Firestore /admins/{uid})
-  const [adminAuthReady, setAdminAuthReady] = useState(false);
-  const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+  // Single source of truth for Administrator Authentication state
+  const [adminAuthState, setAdminAuthState] = useState<AdminAuthState>('INITIALIZING');
+  const [adminAuthErrorCode, setAdminAuthErrorCode] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<User | null>(null);
   const [adminRecord, setAdminRecord] = useState<AdminUserRecord | null>(null);
   const authSyncSeqRef = useRef(0);
+  const authOperationInFlightRef = useRef(false);
+  const preserveExpiredOnSignOutRef = useRef(false);
+  const adminAuthStateRef = useRef<AdminAuthState>('INITIALIZING');
+  const adminAuthErrorCodeRef = useRef<string | null>(null);
+  const adminUserUidRef = useRef<string | null>(null);
+
+  const commitAdminAuthState = useCallback(
+    (next: AdminAuthState, errorCode: string | null = null) => {
+      adminAuthStateRef.current = next;
+      adminAuthErrorCodeRef.current = errorCode;
+      setAdminAuthState(next);
+      setAdminAuthErrorCode(errorCode);
+    },
+    []
+  );
+
+  // Derived compatibility flags (always consistent with adminAuthState)
+  const adminAuthReady = adminAuthState !== 'INITIALIZING';
+  const adminAuthenticated =
+    adminAuthState === 'AUTHENTICATED' && Boolean(adminRecord) && Boolean(adminUser);
+
+  useEffect(() => {
+    adminUserUidRef.current = adminUser?.uid ?? null;
+  }, [adminUser?.uid]);
 
   const isAdmin = adminAuthenticated && Boolean(adminRecord);
   const isSuperAdmin = adminAuthenticated && adminRecord?.role === 'super_admin';
@@ -500,7 +532,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const clearPrivateAdminState = useCallback(() => {
-    setAdminAuthenticated(false);
+    adminUserUidRef.current = null;
     setAdminUser(null);
     setAdminRecord(null);
     setPrayerRequests([]);
@@ -516,11 +548,21 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const seq = ++authSyncSeqRef.current;
       if (!user) {
         clearPrivateAdminState();
-        setAdminAuthReady(true);
+        if (preserveExpiredOnSignOutRef.current) {
+          preserveExpiredOnSignOutRef.current = false;
+          commitAdminAuthState(
+            'SESSION_EXPIRED',
+            adminAuthErrorCodeRef.current || 'auth/user-token-expired'
+          );
+        } else {
+          commitAdminAuthState('UNAUTHENTICATED', null);
+        }
         return false;
       }
 
       try {
+        // Validate token (refresh automatically only when needed; throw on genuine expiry/revocation or offline)
+        await refreshAdminIdToken(user, false);
         const verification = await verifyAuthorizedAdmin(user);
         if (seq !== authSyncSeqRef.current) {
           return false;
@@ -528,24 +570,53 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (!verification.authorized || !verification.record) {
           // Keep ordinary members signed in; simply clear any admin state
           clearPrivateAdminState();
-          setAdminAuthReady(true);
+          commitAdminAuthState('UNAUTHENTICATED', null);
           return false;
         }
+        adminUserUidRef.current = user.uid;
         setAdminUser(user);
         setAdminRecord(verification.record);
-        setAdminAuthenticated(true);
-        setAdminAuthReady(true);
+        commitAdminAuthState('AUTHENTICATED', null);
         return true;
-      } catch {
+      } catch (err) {
         if (seq !== authSyncSeqRef.current) {
           return false;
         }
+        if (isNetworkError(err)) {
+          // Never falsely declare an active authenticated session expired during a temporary network drop
+          if (
+            adminAuthStateRef.current === 'AUTHENTICATED' &&
+            adminUserUidRef.current === user.uid
+          ) {
+            return true;
+          }
+          adminUserUidRef.current = user.uid;
+          setAdminUser(user);
+          commitAdminAuthState('AUTHENTICATION_ERROR', 'auth/network-request-failed');
+          return false;
+        }
+        if (isSessionExpiredError(err)) {
+          const code = getFirebaseErrorCode(err) || 'auth/user-token-expired';
+          preserveExpiredOnSignOutRef.current = true;
+          await signOutSharedAdmin().catch(() => undefined);
+          clearPrivateAdminState();
+          preserveExpiredOnSignOutRef.current = false;
+          commitAdminAuthState('SESSION_EXPIRED', code);
+          toast.error(
+            i18n.t(
+              'adminLogin.sessionExpiredNotice',
+              'A sua sessão expirou. Inicie sessão novamente.'
+            ),
+            { id: 'admin-auth-toast' }
+          );
+          return false;
+        }
         clearPrivateAdminState();
-        setAdminAuthReady(true);
+        commitAdminAuthState('AUTHENTICATION_ERROR', getFirebaseErrorCode(err) || 'auth/unknown');
         return false;
       }
     },
-    [clearPrivateAdminState]
+    [clearPrivateAdminState, commitAdminAuthState]
   );
 
   // Single unified Firebase Auth listener (restores persistent session across reloads)
@@ -556,9 +627,28 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setMemberProfile(null);
       }
       setAuthReady(true);
+      // Explicit login/logout operations own their complete sequential verification flow
+      if (authOperationInFlightRef.current) {
+        return;
+      }
       void syncAdminAuthState(user);
     });
     return () => unsub();
+  }, [syncAdminAuthState]);
+
+  // Recover automatically when mobile network connectivity returns after a transient error
+  useEffect(() => {
+    const handleOnline = () => {
+      if (
+        adminAuthStateRef.current === 'AUTHENTICATION_ERROR' &&
+        auth.currentUser &&
+        !authOperationInFlightRef.current
+      ) {
+        void syncAdminAuthState(auth.currentUser);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [syncAdminAuthState]);
 
   // Real-time revocation listener: sync role changes or revoke session immediately if disabled/removed
@@ -566,26 +656,32 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!adminAuthenticated || !adminUser?.uid) return undefined;
     const expectedUid = adminUser.uid;
     const emailLower = (adminUser.email || '').trim().toLowerCase();
+    let cancelled = false;
 
     const adminDocRef = doc(db, 'admins', expectedUid);
     const unsub = onSnapshot(
       adminDocRef,
       (snap) => {
+        if (cancelled) return;
         // Ignore transient cache misses on slow mobile networks before server confirmation
         const fromCache = snap.metadata.fromCache;
         if (!snap.exists()) {
           if (fromCache) return;
           void verifyAuthorizedAdmin(adminUser)
             .then((verification) => {
-              if (auth.currentUser?.uid !== expectedUid) return;
+              if (cancelled || auth.currentUser?.uid !== expectedUid) return;
               if (!verification.authorized || !verification.record) {
+                preserveExpiredOnSignOutRef.current = false;
                 void signOutSharedAdmin().finally(() => {
+                  if (cancelled) return;
                   clearPrivateAdminState();
+                  commitAdminAuthState('UNAUTHENTICATED', null);
                   toast.error(
                     i18n.t(
                       'adminLogin.adminNotAuthorized',
                       'Esta conta não possui autorização administrativa activa na base de dados.'
-                    )
+                    ),
+                    { id: 'admin-auth-toast' }
                   );
                 });
               }
@@ -595,13 +691,17 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const raw = snap.data() as Partial<AdminUserRecord>;
         if (raw.status === 'inactive') {
+          preserveExpiredOnSignOutRef.current = false;
           void signOutSharedAdmin().finally(() => {
+            if (cancelled) return;
             clearPrivateAdminState();
+            commitAdminAuthState('UNAUTHENTICATED', 'auth/admin-disabled');
             toast.error(
               i18n.t(
                 'adminLogin.userDisabled',
                 'Esta conta administrativa encontra-se desactivada.'
-              )
+              ),
+              { id: 'admin-auth-toast' }
             );
           });
           return;
@@ -624,10 +724,18 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             role === 'super_admin' || role === 'treasurer' ? true : Boolean(raw.financeAccess),
         });
       },
-      () => undefined
+      (err) => {
+        if (cancelled || isNetworkError(err)) return;
+        if (isPermissionDeniedError(err) && !authOperationInFlightRef.current) {
+          void syncAdminAuthState(adminUser);
+        }
+      }
     );
-    return () => unsub();
-  }, [adminAuthenticated, adminUser, clearPrivateAdminState]);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [adminAuthenticated, adminUser, clearPrivateAdminState, commitAdminAuthState, syncAdminAuthState]);
 
   // Real-time listener for the signed-in member's own profile document
   useEffect(() => {
@@ -666,28 +774,74 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const loginAdminWithGoogle = useCallback(async () => {
-    const result = await signInAdminWithGoogle();
+    authOperationInFlightRef.current = true;
+    preserveExpiredOnSignOutRef.current = false;
     authSyncSeqRef.current += 1;
-    setAdminUser(result.user);
-    setAdminRecord(result.record);
-    setAdminAuthenticated(true);
-    setAdminAuthReady(true);
-  }, []);
+    try {
+      const result = await signInAdminWithGoogle();
+      authSyncSeqRef.current += 1;
+      adminUserUidRef.current = result.user.uid;
+      setCurrentUser(result.user);
+      setAdminUser(result.user);
+      setAdminRecord(result.record);
+      commitAdminAuthState('AUTHENTICATED', null);
+    } catch (err) {
+      authSyncSeqRef.current += 1;
+      if (!auth.currentUser) {
+        clearPrivateAdminState();
+        commitAdminAuthState('UNAUTHENTICATED', getFirebaseErrorCode(err) || null);
+      } else if (isNetworkError(err)) {
+        commitAdminAuthState('AUTHENTICATION_ERROR', 'auth/network-request-failed');
+      }
+      throw err;
+    } finally {
+      authOperationInFlightRef.current = false;
+    }
+  }, [clearPrivateAdminState, commitAdminAuthState]);
 
-  const loginAdmin = useCallback(async (email: string, password: string) => {
-    const result = await signInAdminWithEmail(email, password);
-    authSyncSeqRef.current += 1;
-    setAdminUser(result.user);
-    setAdminRecord(result.record);
-    setAdminAuthenticated(true);
-    setAdminAuthReady(true);
-  }, []);
+  const loginAdmin = useCallback(
+    async (email: string, password: string) => {
+      authOperationInFlightRef.current = true;
+      preserveExpiredOnSignOutRef.current = false;
+      authSyncSeqRef.current += 1;
+      try {
+        const result = await signInAdminWithEmail(email, password);
+        authSyncSeqRef.current += 1;
+        adminUserUidRef.current = result.user.uid;
+        setCurrentUser(result.user);
+        setAdminUser(result.user);
+        setAdminRecord(result.record);
+        commitAdminAuthState('AUTHENTICATED', null);
+      } catch (err) {
+        authSyncSeqRef.current += 1;
+        if (!auth.currentUser) {
+          clearPrivateAdminState();
+          commitAdminAuthState('UNAUTHENTICATED', getFirebaseErrorCode(err) || null);
+        } else if (isNetworkError(err)) {
+          commitAdminAuthState('AUTHENTICATION_ERROR', 'auth/network-request-failed');
+        }
+        throw err;
+      } finally {
+        authOperationInFlightRef.current = false;
+      }
+    },
+    [clearPrivateAdminState, commitAdminAuthState]
+  );
 
   const logoutAdmin = useCallback(async () => {
+    authOperationInFlightRef.current = true;
+    preserveExpiredOnSignOutRef.current = false;
     authSyncSeqRef.current += 1;
-    await signOutSharedAdmin();
-    clearPrivateAdminState();
-  }, [clearPrivateAdminState]);
+    try {
+      await signOutSharedAdmin();
+    } finally {
+      clearPrivateAdminState();
+      setCurrentUser(null);
+      setMemberProfile(null);
+      commitAdminAuthState('UNAUTHENTICATED', null);
+      authOperationInFlightRef.current = false;
+    }
+  }, [clearPrivateAdminState, commitAdminAuthState]);
 
   const changeAdminPassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
@@ -2826,6 +2980,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       currentUser,
       refreshCurrentMember,
       updateOwnMemberProfile,
+      adminAuthState,
+      adminAuthErrorCode,
       adminAuthReady,
       adminAuthenticated,
       adminUser,
@@ -2903,6 +3059,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       authReady,
       currentUser,
       refreshCurrentMember,
+      adminAuthState,
+      adminAuthErrorCode,
       adminAuthReady,
       adminAuthenticated,
       adminUser,

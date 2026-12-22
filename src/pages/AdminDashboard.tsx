@@ -115,7 +115,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     books,
     mediaAssets,
     hasFirestoreSeed,
-    adminAuthReady,
+    adminAuthState,
     adminAuthenticated,
     adminUser,
     adminRecord,
@@ -299,7 +299,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     }
   }, [tabs, activeTab]);
 
-  if (!adminAuthReady) {
+  if (adminAuthState === 'INITIALIZING') {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center text-sm text-[#486581]">
         {t('common.loading')}
@@ -307,13 +307,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     );
   }
 
-  if (!adminAuthenticated) {
+  if (adminAuthState !== 'AUTHENTICATED' || !adminAuthenticated) {
     return <AdminLoginPage onNavigate={onNavigate} />;
   }
 
   const handleLogout = async () => {
     await logoutAdmin();
-    toast.success(t('adminLogin.loggedOutSuccess'));
+    toast.success(t('adminLogin.loggedOutSuccess'), { id: 'admin-auth-toast' });
     onNavigate?.('admin-login');
   };
 

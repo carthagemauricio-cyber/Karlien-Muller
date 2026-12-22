@@ -45,12 +45,13 @@ function getInitialSection(): PublicSection {
 
 const AppShell: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const { authReady, adminAuthReady, siteContent } = useChurchStore();
+  const { authReady, adminAuthState, siteContent } = useChurchStore();
   const [activeSection, setActiveSection] = useState<PublicSection>(getInitialSection);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
   const isProtectedSection =
     activeSection === 'member' || activeSection === 'admin' || activeSection === 'admin-login';
-  const isRestoringSession = isProtectedSection && (!authReady || !adminAuthReady);
+  const isRestoringSession =
+    isProtectedSection && (!authReady || adminAuthState === 'INITIALIZING');
 
   useEffect(() => {
     const onQuotaExceeded = () => setGmpQuotaExceeded(true);
