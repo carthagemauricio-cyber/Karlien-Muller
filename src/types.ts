@@ -73,6 +73,7 @@ export interface ChurchSchedule {
   isFeatured: boolean;
   isPublished: boolean;
   order: number;
+  updatedAt?: string;
 }
 
 export type AnnouncementPriority = 'normal' | 'important';
@@ -86,6 +87,7 @@ export interface Announcement {
   priority: AnnouncementPriority;
   publishedDate: string;
   isActive: boolean;
+  updatedAt?: string;
 }
 
 export type SermonCategory =
@@ -111,6 +113,7 @@ export interface Sermon {
   date: string;
   featured: boolean;
   isPublished: boolean;
+  updatedAt?: string;
 }
 
 export interface ChurchEvent {
@@ -126,6 +129,7 @@ export interface ChurchEvent {
   imageUrl: string;
   isFeatured: boolean;
   isPublished: boolean;
+  updatedAt?: string;
 }
 
 export type PrayerRequestStatus = 'pending' | 'prayed' | 'archived';
@@ -160,6 +164,7 @@ export interface Testimony {
   status: TestimonyStatus;
   submittedByUid?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export type AdminRole = 'super_admin' | 'admin' | 'editor' | 'treasurer';
@@ -172,6 +177,40 @@ export type AdminAuthState =
   | 'UNAUTHENTICATED'
   | 'SESSION_EXPIRED'
   | 'AUTHENTICATION_ERROR';
+
+export type SyncConnectionState =
+  | 'connected'
+  | 'reconnecting'
+  | 'offline'
+  | 'synchronizing';
+
+export type AdminSyncEventType =
+  | 'PRAYER_RECEIVED'
+  | 'PRAYER_UPDATED'
+  | 'PRAYER_REPLIED'
+  | 'TESTIMONY_RECEIVED'
+  | 'TESTIMONY_APPROVED'
+  | 'TESTIMONY_REJECTED'
+  | 'TESTIMONY_UPDATED'
+  | 'USER_REGISTERED'
+  | 'USER_UPDATED'
+  | 'RECORD_DELETED'
+  | 'SETTINGS_UPDATED'
+  | 'CONTENT_UPDATED'
+  | 'FINANCE_UPDATED'
+  | 'ADMIN_UPDATED';
+
+export interface AdminSyncEvent {
+  id: string;
+  type: AdminSyncEventType;
+  entity: string;
+  entityId: string;
+  summary: string;
+  actorUid: string;
+  actorEmail: string;
+  actorName?: string;
+  createdAt?: string;
+}
 
 export type AdminSectionPermission =
   | 'content'

@@ -271,8 +271,18 @@ export async function signInMemberWithEmail(email: string, password: string): Pr
   const cleanEmail = email.trim().toLowerCase();
   await ensureAuthPersistence();
   const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-  await cred.user.reload().catch(() => undefined);
-  await cred.user.getIdToken(true).catch(() => undefined);
+  try {
+    await cred.user.reload();
+  } catch (err) {
+    if (isNetworkError(err)) {
+      throw createCodedError('auth/network-request-failed');
+    }
+    if (isSessionExpiredError(err)) {
+      await signOut(auth).catch(() => undefined);
+      throw err;
+    }
+  }
+  await refreshAdminIdToken(cred.user, true);
   return cred.user;
 }
 
@@ -289,6 +299,7 @@ export async function sendMemberPasswordReset(email: string): Promise<void> {
   if (!cleanEmail) {
     throw createCodedError('auth/invalid-email');
   }
+  auth.languageCode = i18n.language?.startsWith('en') ? 'en' : 'pt';
   await sendPasswordResetEmail(auth, cleanEmail);
 }
 

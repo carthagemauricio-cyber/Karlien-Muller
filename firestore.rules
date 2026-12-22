@@ -497,6 +497,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminSyncEvent(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'entity', 'entityId', 'summary',
+          'actorUid', 'actorEmail', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'entity', 'entityId', 'summary',
+          'actorUid', 'actorEmail', 'actorName', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.type in [
+          'PRAYER_RECEIVED', 'PRAYER_UPDATED', 'PRAYER_REPLIED',
+          'TESTIMONY_RECEIVED', 'TESTIMONY_APPROVED', 'TESTIMONY_REJECTED', 'TESTIMONY_UPDATED',
+          'USER_REGISTERED', 'USER_UPDATED', 'RECORD_DELETED',
+          'SETTINGS_UPDATED', 'CONTENT_UPDATED', 'FINANCE_UPDATED', 'ADMIN_UPDATED'
+        ]
+        && data.entity is string && data.entity.size() >= 1 && data.entity.size() <= 64
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 180
+        && isOptionalString(data, 'actorName', 160)
+        && data.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // Connection check doc (safe single doc read)
@@ -824,6 +849,18 @@ service cloud.firestore {
         && isValidPublicFinanceSummary(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if false;
+    }
+
+    // Real-Time Administrative Synchronization Events (append-only, strictly admin-only)
+    match /admin_events/{eventId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(eventId)
+        && isAdmin()
+        && isValidAdminSyncEvent(incoming())
+        && incoming().id == eventId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

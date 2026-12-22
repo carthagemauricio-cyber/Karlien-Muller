@@ -421,6 +421,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["isPublished", "showIncome", "showExpenses", "showBalance", "showTithesOfferings", "showMonthlyCharts", "totalIncomeMzn", "totalExpensesMzn", "currentBalanceMzn", "totalTithesMzn", "totalOfferingsMzn", "totalDonationsAndOtherMzn", "monthlySeries", "yearlySeries", "updatedByEmail", "updatedAt"]
+    },
+    "AdminSyncEvent": {
+      "title": "AdminSyncEvent",
+      "description": "Immutable append-only administrative synchronization event broadcast in real time to authorized administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "PRAYER_RECEIVED",
+            "PRAYER_UPDATED",
+            "PRAYER_REPLIED",
+            "TESTIMONY_RECEIVED",
+            "TESTIMONY_APPROVED",
+            "TESTIMONY_REJECTED",
+            "TESTIMONY_UPDATED",
+            "USER_REGISTERED",
+            "USER_UPDATED",
+            "RECORD_DELETED",
+            "SETTINGS_UPDATED",
+            "CONTENT_UPDATED",
+            "FINANCE_UPDATED",
+            "ADMIN_UPDATED"
+          ]
+        },
+        "entity": { "type": "string", "maxLength": 64 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "actorName": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "entity", "entityId", "summary", "actorUid", "actorEmail", "createdAt"]
     }
   },
   "firestore": {
@@ -499,6 +534,10 @@
     "/finance_public/{docId}": {
       "schema": { "$ref": "#/entities/PublicFinanceSummary" },
       "description": "Aggregated non-PII financial transparency summary readable when isPublished == true or by authorized admins."
+    },
+    "/admin_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AdminSyncEvent" },
+      "description": "Append-only real-time synchronization event stream restricted strictly to authorized administrators."
     }
   }
 }

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Activity,
   BookMarked,
   BookOpen,
   Calendar,
   Check,
+  CheckCheck,
   Database,
   Eye,
   EyeOff,
@@ -63,6 +65,7 @@ import { AdminFinanceManager } from '../components/AdminFinanceManager';
 import { SmartImage } from '../components/SmartImage';
 import { MinistryLogo } from '../components/MinistryLogo';
 import { ImagePreviewModal, PreviewImagePayload } from '../components/ImagePreviewModal';
+import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { AdminLoginPage } from './AdminLoginPage';
 import {
   isFirestoreMediaUrl,
@@ -123,6 +126,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
     isSuperAdmin,
     hasFinanceAccess,
     hasSectionAccess,
+    syncConnectionState,
+    lastSyncedAt,
+    recentSyncEvents,
+    unreadSyncCount,
+    markSyncEventsRead,
     logoutAdmin,
     changeAdminPassword,
     createAdminAccount,
@@ -218,6 +226,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
   const pendingPrayersCount = prayerRequests.filter((p) => p.status === 'pending').length;
   const pendingTestimoniesCount = allTestimonies.filter((item) => item.status === 'pending').length;
+  const approvedTestimoniesCount = allTestimonies.filter((item) => item.status === 'approved').length;
 
   const tabs = useMemo(() => {
     const list: { id: AdminTab; label: string; icon: React.ReactNode; badge?: number }[] = [];
@@ -553,10 +562,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   <span className="px-2.5 py-0.5 rounded-lg bg-[#D6A84F]/20 text-[#D6A84F] border border-[#D6A84F]/30 text-[11px] font-bold uppercase tracking-wider">
                     {currentRoleLabel}
                   </span>
-                  <p className="text-xs font-medium text-slate-300 truncate">
-                    {t('adminLogin.sharedSessionSubtitle')}
-                  </p>
+                  <SyncStatusBadge
+                    state={syncConnectionState}
+                    lastSyncedAt={lastSyncedAt}
+                    tone="dark"
+                  />
                 </div>
+                <p className="text-xs font-medium text-slate-300 truncate">
+                  {t('adminLogin.sharedSessionSubtitle')}
+                </p>
                 <h1 className="font-display text-2xl font-bold text-white">
                   {t('admin.title')}
                 </h1>
@@ -616,9 +630,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               </h1>
               <p className="text-sm text-[#486581]">{t('admin.subtitle')}</p>
             </div>
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] shrink-0">
-              <ShieldCheck size={14} className="text-[#087F5B]" />
-              <span>{currentRoleLabel}</span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <SyncStatusBadge
+                state={syncConnectionState}
+                lastSyncedAt={lastSyncedAt}
+                tone="light"
+              />
+              <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-[#334E68] shrink-0">
+                <ShieldCheck size={14} className="text-[#087F5B]" />
+                <span>{currentRoleLabel}</span>
+              </div>
             </div>
           </div>
 
@@ -645,33 +666,151 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
           {/* OVERVIEW */}
           {activeTab === 'overview' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {overviewStats.map((stat, idx) => {
-                const topBorders = [
-                  'border-t-[#087F5B]',
-                  'border-t-[#0756B8]',
-                  'border-t-[#D6A84F]',
-                  'border-t-[#102A43]',
-                ];
-                return (
-                  <button
-                    key={stat.tab}
-                    type="button"
-                    onClick={() => setActiveTab(stat.tab)}
-                    className={cn(
-                      'sacred-surface rounded-2xl p-6 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all space-y-2 min-h-[116px] border-t-4',
-                      topBorders[idx % topBorders.length]
-                    )}
-                  >
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
-                      {stat.label}
+            <div className="space-y-6">
+              {(hasSectionAccess('prayers') || hasSectionAccess('testimonies')) && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {hasSectionAccess('prayers') && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('prayers')}
+                      className="sacred-surface rounded-2xl p-5 text-left hover:border-[#D6A84F]/60 hover:shadow-md transition-all border-l-4 border-l-[#D6A84F]"
+                    >
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                        {t('admin.pendingPrayersLabel')}
+                      </p>
+                      <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                        {pendingPrayersCount}
+                      </p>
+                    </button>
+                  )}
+                  {hasSectionAccess('testimonies') && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('testimonies')}
+                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all border-l-4 border-l-[#0756B8]"
+                      >
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                          {t('admin.pendingTestimoniesLabel')}
+                        </p>
+                        <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                          {pendingTestimoniesCount}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('testimonies')}
+                        className="sacred-surface rounded-2xl p-5 text-left hover:border-[#087F5B]/50 hover:shadow-md transition-all border-l-4 border-l-[#087F5B]"
+                      >
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#486581]">
+                          {t('admin.approvedTestimoniesLabel')}
+                        </p>
+                        <p className="font-display text-3xl font-bold text-[#102A43] font-mono-tabular mt-1">
+                          {approvedTestimoniesCount}
+                        </p>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
+                {overviewStats.map((stat, idx) => {
+                  const topBorders = [
+                    'border-t-[#087F5B]',
+                    'border-t-[#0756B8]',
+                    'border-t-[#D6A84F]',
+                    'border-t-[#102A43]',
+                  ];
+                  return (
+                    <button
+                      key={stat.tab}
+                      type="button"
+                      onClick={() => setActiveTab(stat.tab)}
+                      className={cn(
+                        'sacred-surface rounded-2xl p-6 text-left hover:border-[#0756B8]/50 hover:shadow-md transition-all space-y-2 min-h-[116px] border-t-4',
+                        topBorders[idx % topBorders.length]
+                      )}
+                    >
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#486581]">
+                        {stat.label}
+                      </p>
+                      <p className="font-display text-4xl font-bold text-[#102A43] font-mono-tabular">
+                        {stat.count}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Compact Real-Time Live Activity Feed */}
+              <section className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Activity size={18} className="text-[#087F5B] shrink-0" />
+                      <h2 className="font-display text-lg font-bold text-[#102A43]">
+                        {t('admin.liveActivityTitle')}
+                      </h2>
+                      {unreadSyncCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#D6A84F] text-[#102A43] text-[11px] font-bold font-mono-tabular">
+                          {unreadSyncCount}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#486581]">
+                      {t('admin.liveActivitySubtitle')}
                     </p>
-                    <p className="font-display text-4xl font-bold text-[#102A43] font-mono-tabular">
-                      {stat.count}
-                    </p>
-                  </button>
-                );
-              })}
+                  </div>
+                  {unreadSyncCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markSyncEventsRead}
+                      className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#102A43] self-start sm:self-auto shrink-0"
+                    >
+                      <CheckCheck size={14} className="text-[#087F5B]" />
+                      <span>{t('admin.markAllRead')}</span>
+                    </button>
+                  )}
+                </div>
+
+                {recentSyncEvents.length === 0 ? (
+                  <p className="text-sm text-[#486581] py-3 border-t border-slate-100">
+                    {t('admin.liveActivityEmpty')}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100 border-t border-slate-100 max-h-72 overflow-y-auto custom-scrollbar">
+                    {recentSyncEvents.slice(0, 12).map((ev) => {
+                      const timeLabel = ev.createdAt
+                        ? new Date(ev.createdAt).toLocaleTimeString(
+                            lang === 'en' ? 'en-US' : 'pt-PT',
+                            { hour: '2-digit', minute: '2-digit' }
+                          )
+                        : '';
+                      return (
+                        <li
+                          key={ev.id}
+                          className="py-2.5 flex items-start justify-between gap-3 text-xs sm:text-sm"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-medium text-[#102A43] break-words">
+                              {ev.summary}
+                            </p>
+                            <p className="text-[11px] text-[#486581] truncate">
+                              {ev.actorName || ev.actorEmail}
+                            </p>
+                          </div>
+                          {timeLabel && (
+                            <span className="text-[11px] text-[#627D98] font-mono-tabular whitespace-nowrap shrink-0 pt-0.5">
+                              {timeLabel}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             </div>
           )}
 
@@ -2587,7 +2726,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                               await replyToPrayerRequest(
                                 req.id,
                                 replyValue,
-                                req.status === 'pending' ? 'prayed' : req.status
+                                req.status === 'pending' ? 'prayed' : req.status,
+                                req.updatedAt
                               );
                               toast.success(t('admin.savedSuccess'));
                             } catch {
@@ -2612,7 +2752,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           onClick={async () => {
                             setBusyActionId(`prayed_${req.id}`);
                             try {
-                              await updatePrayerRequestStatus(req.id, 'prayed');
+                              await updatePrayerRequestStatus(
+                                req.id,
+                                'prayed',
+                                undefined,
+                                req.updatedAt
+                              );
                               toast.success(t('admin.savedSuccess'));
                             } catch {
                               // Handled via handleFirestoreError
@@ -2633,7 +2778,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           onClick={async () => {
                             setBusyActionId(`arch_${req.id}`);
                             try {
-                              await updatePrayerRequestStatus(req.id, 'archived');
+                              await updatePrayerRequestStatus(
+                                req.id,
+                                'archived',
+                                undefined,
+                                req.updatedAt
+                              );
                               toast.success(t('admin.savedSuccess'));
                             } catch {
                               // Handled via handleFirestoreError
@@ -2782,7 +2932,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     onClick={async () => {
                       setBusyActionId(`app_test_${item.id}`);
                       try {
-                        await updateTestimony(item.id, { status: 'approved' });
+                        await updateTestimony(item.id, {
+                          status: 'approved',
+                          updatedAt: item.updatedAt,
+                        });
                         toast.success(t('admin.savedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError
@@ -2803,7 +2956,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     onClick={async () => {
                       setBusyActionId(`rej_test_${item.id}`);
                       try {
-                        await updateTestimony(item.id, { status: 'rejected' });
+                        await updateTestimony(item.id, {
+                          status: 'rejected',
+                          updatedAt: item.updatedAt,
+                        });
                         toast.success(t('admin.savedSuccess'));
                       } catch {
                         // Handled via handleFirestoreError

@@ -16,7 +16,9 @@ import {
   getDocs,
   limit,
   onSnapshot,
+  orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -70,8 +72,17 @@ import {
   roundMzn,
 } from './lib/financeUtils';
 import {
+  computeReconnectDelayMs,
+  createSyncConflictError,
+  hasVersionConflict,
+  isSyncConflictError,
+  rememberSeenEventKey,
+} from './lib/syncUtils';
+import {
   AdminAuthState,
   AdminSectionPermission,
+  AdminSyncEvent,
+  AdminSyncEventType,
   AdminUserRecord,
   Announcement,
   BookCategory,
@@ -93,6 +104,7 @@ import {
   PublicFinanceSummary,
   Sermon,
   SiteContent,
+  SyncConnectionState,
   Testimony,
   TestimonyStatus,
 } from './types';
@@ -144,6 +156,12 @@ interface ChurchContextValue {
   isSuperAdmin: boolean;
   hasFinanceAccess: boolean;
   hasSectionAccess: (section: AdminSectionPermission) => boolean;
+  // Real-time multi-administrator synchronization state
+  syncConnectionState: SyncConnectionState;
+  lastSyncedAt: string | null;
+  recentSyncEvents: AdminSyncEvent[];
+  unreadSyncCount: number;
+  markSyncEventsRead: () => void;
   loginAdminWithGoogle: () => Promise<void>;
   loginAdmin: (email: string, password: string) => Promise<void>;
   logoutAdmin: () => Promise<void>;
@@ -217,12 +235,14 @@ interface ChurchContextValue {
   updatePrayerRequestStatus: (
     id: string,
     status: PrayerRequestStatus,
-    adminNotes?: string
+    adminNotes?: string,
+    expectedUpdatedAt?: string
   ) => Promise<void>;
   replyToPrayerRequest: (
     id: string,
     adminResponse: string,
-    status?: PrayerRequestStatus
+    status?: PrayerRequestStatus,
+    expectedUpdatedAt?: string
   ) => Promise<void>;
   deletePrayerRequest: (id: string) => Promise<void>;
   submitTestimony: (payload: {
@@ -481,6 +501,21 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const adminAuthErrorCodeRef = useRef<string | null>(null);
   const adminUserUidRef = useRef<string | null>(null);
 
+  // Centralized real-time admin synchronization state
+  const [syncConnectionState, setSyncConnectionState] =
+    useState<SyncConnectionState>('synchronizing');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [recentSyncEvents, setRecentSyncEvents] = useState<AdminSyncEvent[]>([]);
+  const [unreadSyncCount, setUnreadSyncCount] = useState(0);
+  const [listenerRestartKey, setListenerRestartKey] = useState(0);
+  const reconnectAttemptsRef = useRef(0);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const seenEventKeysRef = useRef<Set<string>>(new Set());
+
+  const markSyncEventsRead = useCallback(() => {
+    setUnreadSyncCount(0);
+  }, []);
+
   const commitAdminAuthState = useCallback(
     (next: AdminAuthState, errorCode: string | null = null) => {
       adminAuthStateRef.current = next;
@@ -540,6 +575,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setMembers([]);
     setAdmins([]);
     setFinanceTransactions([]);
+    setRecentSyncEvents([]);
+    setUnreadSyncCount(0);
+    setLastSyncedAt(null);
+    seenEventKeysRef.current.clear();
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    reconnectAttemptsRef.current = 0;
     clearPrivateClientBlobCaches();
   }, []);
 
@@ -769,7 +813,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const refreshCurrentMember = useCallback(async (): Promise<User | null> => {
     const refreshed = await refreshMemberAuthUser();
-    setCurrentUser(refreshed ? ({ ...refreshed } as User) : null);
+    setCurrentUser(refreshed);
     return refreshed;
   }, []);
 
@@ -1004,7 +1048,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (schedSnap && (!schedSnap.empty || isSeeded)) {
         setSchedules(
           schedSnap.docs
-            .map((d) => d.data() as ChurchSchedule)
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as ChurchSchedule),
+                id: asString(raw.id, d.id),
+                updatedAt: timestampToIso(raw.updatedAt),
+              };
+            })
             .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
         );
       }
@@ -1012,7 +1063,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (annSnap && (!annSnap.empty || isSeeded)) {
         setAnnouncements(
           annSnap.docs
-            .map((d) => d.data() as Announcement)
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as Announcement),
+                id: asString(raw.id, d.id),
+                updatedAt: timestampToIso(raw.updatedAt),
+              };
+            })
             .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''))
         );
       }
@@ -1020,7 +1078,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (sermonSnap && (!sermonSnap.empty || isSeeded)) {
         setSermons(
           sermonSnap.docs
-            .map((d) => d.data() as Sermon)
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as Sermon),
+                id: asString(raw.id, d.id),
+                updatedAt: timestampToIso(raw.updatedAt),
+              };
+            })
             .sort((a, b) => Number(b.featured) - Number(a.featured))
         );
       }
@@ -1028,7 +1093,14 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (eventSnap && (!eventSnap.empty || isSeeded)) {
         setEvents(
           eventSnap.docs
-            .map((d) => d.data() as ChurchEvent)
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as ChurchEvent),
+                id: asString(raw.id, d.id),
+                updatedAt: timestampToIso(raw.updatedAt),
+              };
+            })
             .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
         );
       }
@@ -1058,6 +1130,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ...(raw as unknown as Testimony),
               id: asString(raw.id, d.id),
               createdAt: timestampToIso(raw.createdAt),
+              updatedAt: timestampToIso(raw.updatedAt),
             };
           })
           .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
@@ -1189,11 +1262,609 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [adminAuthenticated, hasFinanceAccess, isSuperAdmin]);
 
+  const pushUniqueSyncEvent = useCallback(
+    (event: AdminSyncEvent, options?: { notify?: boolean; countUnread?: boolean }) => {
+      if (!rememberSeenEventKey(seenEventKeysRef.current, event.id)) {
+        return;
+      }
+      setRecentSyncEvents((prev) => {
+        if (prev.some((existing) => existing.id === event.id)) return prev;
+        return [event, ...prev]
+          .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+          .slice(0, 40);
+      });
+      if (options?.countUnread) {
+        setUnreadSyncCount((prev) => Math.min(prev + 1, 99));
+      }
+      if (options?.notify) {
+        toast(event.summary, {
+          id: `admin-sync-${event.id}`,
+          icon: '🔄',
+        });
+      }
+    },
+    []
+  );
+
+  // Centralized real-time synchronization engine for authorized administrators
   useEffect(() => {
-    if (adminAuthReady && adminAuthenticated) {
-      void refreshAdminData();
+    const clearReconnectTimer = () => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    };
+
+    if (adminAuthState !== 'AUTHENTICATED' || !adminAuthenticated) {
+      clearReconnectTimer();
+      setSyncConnectionState('synchronizing');
+      return undefined;
     }
-  }, [adminAuthReady, adminAuthenticated, refreshAdminData]);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncConnectionState('offline');
+    } else {
+      setSyncConnectionState(
+        reconnectAttemptsRef.current > 0 ? 'reconnecting' : 'synchronizing'
+      );
+    }
+
+    let disposed = false;
+    const unsubs: (() => void)[] = [];
+    const readyKeys = new Set<string>();
+    const markListenerReady = (key: string) => {
+      if (disposed) return;
+      readyKeys.add(key);
+      reconnectAttemptsRef.current = 0;
+      clearReconnectTimer();
+      setLastSyncedAt(new Date().toISOString());
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncConnectionState('offline');
+      } else {
+        setSyncConnectionState('connected');
+      }
+    };
+
+    const scheduleReconnect = (source: string, error: unknown) => {
+      if (disposed) return;
+      if (isPermissionDeniedError(error)) {
+        handleFirestoreError(error, OperationType.LIST, source, {
+          rethrow: false,
+          useAdminAuth: true,
+        });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        clearReconnectTimer();
+        setSyncConnectionState('offline');
+        return;
+      }
+      setSyncConnectionState('reconnecting');
+      if (reconnectTimerRef.current !== null) return;
+      const delayMs = computeReconnectDelayMs(reconnectAttemptsRef.current);
+      reconnectAttemptsRef.current += 1;
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        if (!disposed) {
+          setListenerRestartKey((k) => k + 1);
+        }
+      }, delayMs);
+    };
+
+    // 1. Church Schedules
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'church_schedules'), limit(100)),
+        (snap) => {
+          if (disposed) return;
+          setSchedules(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as ChurchSchedule),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          );
+          markListenerReady('church_schedules');
+        },
+        (err) => scheduleReconnect('church_schedules', err)
+      )
+    );
+
+    // 2. Announcements
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'announcements'), limit(100)),
+        (snap) => {
+          if (disposed) return;
+          setAnnouncements(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as Announcement),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (b.publishedDate || '').localeCompare(a.publishedDate || ''))
+          );
+          markListenerReady('announcements');
+        },
+        (err) => scheduleReconnect('announcements', err)
+      )
+    );
+
+    // 3. Sermons
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'sermons'), limit(120)),
+        (snap) => {
+          if (disposed) return;
+          setSermons(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as Sermon),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => Number(b.featured) - Number(a.featured))
+          );
+          markListenerReady('sermons');
+        },
+        (err) => scheduleReconnect('sermons', err)
+      )
+    );
+
+    // 4. Events
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'events'), limit(100)),
+        (snap) => {
+          if (disposed) return;
+          setEvents(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as ChurchEvent),
+                  id: asString(raw.id, d.id),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured))
+          );
+          markListenerReady('events');
+        },
+        (err) => scheduleReconnect('events', err)
+      )
+    );
+
+    // 5. Prayer Requests (detects incoming public submissions live)
+    let prayersInitialized = false;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'prayer_requests'), limit(200)),
+        (snap) => {
+          if (disposed) return;
+          if (prayersInitialized) {
+            for (const change of snap.docChanges()) {
+              if (change.type === 'added') {
+                const raw = change.doc.data() as Record<string, unknown>;
+                const senderName = asString(raw.fullName).trim();
+                const summary = senderName
+                  ? `${i18n.t('admin.syncEventPrayerReceived')}: ${senderName}`
+                  : i18n.t('admin.syncEventPrayerReceived');
+                pushUniqueSyncEvent(
+                  {
+                    id: `incoming_prayer_${change.doc.id}`,
+                    type: 'PRAYER_RECEIVED',
+                    entity: 'prayer_requests',
+                    entityId: change.doc.id,
+                    summary: summary.slice(0, 300),
+                    actorUid: asString(raw.submittedByUid, 'public'),
+                    actorEmail: asString(raw.submittedByEmail, 'public'),
+                    actorName: senderName || undefined,
+                    createdAt: timestampToIso(raw.createdAt) || new Date().toISOString(),
+                  },
+                  { notify: true, countUnread: true }
+                );
+              }
+            }
+          }
+          prayersInitialized = true;
+          setPrayerRequests(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as PrayerRequest),
+                  id: asString(raw.id, d.id),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                  respondedAt: timestampToIso(raw.respondedAt),
+                };
+              })
+              .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+          );
+          markListenerReady('prayer_requests');
+        },
+        (err) => scheduleReconnect('prayer_requests', err)
+      )
+    );
+
+    // 6. Testimonies (all statuses for admins + keeps approvedTestimonies synced)
+    let testimoniesInitialized = false;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'testimonies'), limit(200)),
+        (snap) => {
+          if (disposed) return;
+          if (testimoniesInitialized) {
+            for (const change of snap.docChanges()) {
+              if (change.type === 'added') {
+                const raw = change.doc.data() as Record<string, unknown>;
+                const author = asString(raw.authorName).trim();
+                const summary = author
+                  ? `${i18n.t('admin.syncEventTestimonyReceived')}: ${author}`
+                  : i18n.t('admin.syncEventTestimonyReceived');
+                pushUniqueSyncEvent(
+                  {
+                    id: `incoming_testimony_${change.doc.id}`,
+                    type: 'TESTIMONY_RECEIVED',
+                    entity: 'testimonies',
+                    entityId: change.doc.id,
+                    summary: summary.slice(0, 300),
+                    actorUid: asString(raw.submittedByUid, 'public'),
+                    actorEmail: 'public',
+                    actorName: author || undefined,
+                    createdAt: timestampToIso(raw.createdAt) || new Date().toISOString(),
+                  },
+                  { notify: true, countUnread: true }
+                );
+              }
+            }
+          }
+          testimoniesInitialized = true;
+          const list = snap.docs
+            .map((d) => {
+              const raw = d.data() as Record<string, unknown>;
+              return {
+                ...(raw as unknown as Testimony),
+                id: asString(raw.id, d.id),
+                createdAt: timestampToIso(raw.createdAt),
+                updatedAt: timestampToIso(raw.updatedAt),
+              };
+            })
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setAllTestimonies(list);
+          setApprovedTestimonies(list.filter((item) => item.status === 'approved'));
+          markListenerReady('testimonies');
+        },
+        (err) => scheduleReconnect('testimonies', err)
+      )
+    );
+
+    // 7. Digital Books
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'books'), limit(200)),
+        (snap) => {
+          if (disposed) return;
+          setBooks(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as DigitalBook),
+                  id: asString(raw.id, d.id),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => {
+                const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+                if (featDiff !== 0) return featDiff;
+                return (b.createdAt || '').localeCompare(a.createdAt || '');
+              })
+          );
+          markListenerReady('books');
+        },
+        (err) => scheduleReconnect('books', err)
+      )
+    );
+
+    // 8. Media Assets (invalidates local blob cache when another admin updates/deletes)
+    let mediaInitialized = false;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'media_assets'), limit(250)),
+        (snap) => {
+          if (disposed) return;
+          if (mediaInitialized) {
+            for (const change of snap.docChanges()) {
+              if (change.type === 'modified' || change.type === 'removed') {
+                invalidateMediaAssetCache(change.doc.id);
+              }
+            }
+          }
+          mediaInitialized = true;
+          setMediaAssets(
+            snap.docs
+              .map((d) => normalizeMediaAsset(d.data() as Record<string, unknown>, d.id))
+              .sort((a, b) => {
+                const aDate = a.updatedAt || a.createdAt || '';
+                const bDate = b.updatedAt || b.createdAt || '';
+                return bDate.localeCompare(aDate);
+              })
+          );
+          markListenerReady('media_assets');
+        },
+        (err) => scheduleReconnect('media_assets', err)
+      )
+    );
+
+    // 9. Members Directory (detects new member registrations live)
+    let membersInitialized = false;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'members'), limit(300)),
+        (snap) => {
+          if (disposed) return;
+          if (membersInitialized) {
+            for (const change of snap.docChanges()) {
+              if (change.type === 'added') {
+                const raw = change.doc.data() as Record<string, unknown>;
+                const memberName = asString(raw.fullName || raw.email).trim();
+                const summary = memberName
+                  ? `${i18n.t('admin.syncEventUserRegistered')}: ${memberName}`
+                  : i18n.t('admin.syncEventUserRegistered');
+                pushUniqueSyncEvent(
+                  {
+                    id: `incoming_member_${change.doc.id}`,
+                    type: 'USER_REGISTERED',
+                    entity: 'members',
+                    entityId: change.doc.id,
+                    summary: summary.slice(0, 300),
+                    actorUid: asString(raw.uid, change.doc.id),
+                    actorEmail: asString(raw.email, 'member'),
+                    actorName: memberName || undefined,
+                    createdAt: timestampToIso(raw.createdAt) || new Date().toISOString(),
+                  },
+                  { notify: true, countUnread: true }
+                );
+              }
+            }
+          }
+          membersInitialized = true;
+          setMembers(
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Record<string, unknown>;
+                return {
+                  ...(raw as unknown as MemberProfile),
+                  uid: asString(raw.uid, d.id),
+                  status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
+                  createdAt: timestampToIso(raw.createdAt),
+                  updatedAt: timestampToIso(raw.updatedAt),
+                };
+              })
+              .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''))
+          );
+          markListenerReady('members');
+        },
+        (err) => scheduleReconnect('members', err)
+      )
+    );
+
+    // 10. Public Finance Transparency Summary
+    unsubs.push(
+      onSnapshot(
+        doc(db, 'finance_public', 'summary'),
+        (snap) => {
+          if (disposed) return;
+          if (!snap.exists()) {
+            setPublicFinanceSummary(null);
+          } else {
+            setPublicFinanceSummary(
+              buildPublicFinanceSummaryFromSnap(snap.data() as Record<string, unknown>)
+            );
+          }
+          markListenerReady('finance_public');
+        },
+        (err) => scheduleReconnect('finance_public/summary', err)
+      )
+    );
+
+    // 11. Finance Transactions (strictly for finance-authorized roles)
+    if (hasFinanceAccess) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'finance_transactions'), limit(500)),
+          (snap) => {
+            if (disposed) return;
+            setFinanceTransactions(
+              snap.docs
+                .map((d) => {
+                  const raw = d.data() as Record<string, unknown>;
+                  return {
+                    ...(raw as unknown as FinanceTransaction),
+                    id: asString(raw.id, d.id),
+                    amountMzn: Number(raw.amountMzn) || 0,
+                    status: raw.status === 'reversed' ? ('reversed' as const) : ('confirmed' as const),
+                    createdAt: timestampToIso(raw.createdAt),
+                    updatedAt: timestampToIso(raw.updatedAt),
+                    reversedAt: timestampToIso(raw.reversedAt),
+                  };
+                })
+                .sort((a, b) => {
+                  const dateCmp = (b.transactionDate || '').localeCompare(a.transactionDate || '');
+                  if (dateCmp !== 0) return dateCmp;
+                  return (b.createdAt || '').localeCompare(a.createdAt || '');
+                })
+            );
+            markListenerReady('finance_transactions');
+          },
+          (err) => scheduleReconnect('finance_transactions', err)
+        )
+      );
+    } else {
+      setFinanceTransactions([]);
+    }
+
+    // 12. Admins Registry (strictly for super_admin)
+    if (isSuperAdmin) {
+      unsubs.push(
+        onSnapshot(
+          query(collection(db, 'admins'), limit(100)),
+          (snap) => {
+            if (disposed) return;
+            setAdmins(
+              snap.docs
+                .map((d) => {
+                  const raw = d.data() as Record<string, unknown>;
+                  const role: AdminUserRecord['role'] =
+                    raw.role === 'super_admin' ||
+                    raw.role === 'admin' ||
+                    raw.role === 'editor' ||
+                    raw.role === 'treasurer'
+                      ? raw.role
+                      : 'admin';
+                  return {
+                    uid: asString(raw.uid, d.id),
+                    email: asString(raw.email),
+                    displayName: asString(raw.displayName) || undefined,
+                    role,
+                    status: raw.status === 'inactive' ? ('inactive' as const) : ('active' as const),
+                    permissions: Array.isArray(raw.permissions)
+                      ? (raw.permissions as AdminSectionPermission[])
+                      : undefined,
+                    financeAccess:
+                      role === 'super_admin' || role === 'treasurer'
+                        ? true
+                        : Boolean(raw.financeAccess),
+                    createdAt: timestampToIso(raw.createdAt),
+                    updatedAt: timestampToIso(raw.updatedAt),
+                  };
+                })
+                .sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email))
+            );
+            markListenerReady('admins');
+          },
+          (err) => scheduleReconnect('admins', err)
+        )
+      );
+    } else {
+      setAdmins([]);
+    }
+
+    // 13. Append-only Administrative Sync Event Stream
+    let eventsInitialized = false;
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'admin_events'), orderBy('createdAt', 'desc'), limit(40)),
+        (snap) => {
+          if (disposed) return;
+          const items: AdminSyncEvent[] = snap.docs.map((d) => {
+            const raw = d.data() as Record<string, unknown>;
+            return {
+              id: asString(raw.id, d.id),
+              type: (asString(raw.type, 'CONTENT_UPDATED') as AdminSyncEventType),
+              entity: asString(raw.entity),
+              entityId: asString(raw.entityId),
+              summary: asString(raw.summary),
+              actorUid: asString(raw.actorUid),
+              actorEmail: asString(raw.actorEmail),
+              actorName: asString(raw.actorName) || undefined,
+              createdAt: timestampToIso(raw.createdAt),
+            };
+          });
+
+          if (!eventsInitialized) {
+            eventsInitialized = true;
+            for (const item of items) {
+              rememberSeenEventKey(seenEventKeysRef.current, item.id);
+            }
+            setRecentSyncEvents((prev) => {
+              const merged = new Map<string, AdminSyncEvent>();
+              for (const ev of [...items, ...prev]) {
+                merged.set(ev.id, ev);
+              }
+              return Array.from(merged.values())
+                .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+                .slice(0, 40);
+            });
+          } else {
+            const currentUid = auth.currentUser?.uid;
+            for (const change of snap.docChanges()) {
+              if (change.type === 'added') {
+                const raw = change.doc.data() as Record<string, unknown>;
+                const ev: AdminSyncEvent = {
+                  id: asString(raw.id, change.doc.id),
+                  type: (asString(raw.type, 'CONTENT_UPDATED') as AdminSyncEventType),
+                  entity: asString(raw.entity),
+                  entityId: asString(raw.entityId),
+                  summary: asString(raw.summary),
+                  actorUid: asString(raw.actorUid),
+                  actorEmail: asString(raw.actorEmail),
+                  actorName: asString(raw.actorName) || undefined,
+                  createdAt: timestampToIso(raw.createdAt) || new Date().toISOString(),
+                };
+                const isOtherAdmin = Boolean(ev.actorUid && ev.actorUid !== currentUid);
+                pushUniqueSyncEvent(ev, { notify: isOtherAdmin, countUnread: isOtherAdmin });
+              }
+            }
+          }
+          markListenerReady('admin_events');
+        },
+        (err) => scheduleReconnect('admin_events', err)
+      )
+    );
+
+    const handleOnline = () => {
+      if (disposed) return;
+      clearReconnectTimer();
+      reconnectAttemptsRef.current = 0;
+      setSyncConnectionState('synchronizing');
+      setListenerRestartKey((k) => k + 1);
+    };
+    const handleOffline = () => {
+      if (disposed) return;
+      clearReconnectTimer();
+      setSyncConnectionState('offline');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      disposed = true;
+      clearReconnectTimer();
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      for (const unsub of unsubs) {
+        try {
+          unsub();
+        } catch {
+          // Ignore unsubscribe cleanup failures
+        }
+      }
+    };
+  }, [
+    adminAuthState,
+    adminAuthenticated,
+    hasFinanceAccess,
+    isSuperAdmin,
+    listenerRestartKey,
+    pushUniqueSyncEvent,
+  ]);
 
   // Real-time Firestore listener for institutional site content (public read)
   useEffect(() => {
@@ -1514,6 +2185,51 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
   };
 
+  // --- Append-only Real-Time Admin Sync Event Emitter ---
+  const emitAdminSyncEvent = async (
+    type: AdminSyncEventType,
+    entity: string,
+    entityId: string,
+    summary: string
+  ): Promise<void> => {
+    try {
+      const actor = getAdminActor();
+      const id = makeId('evt');
+      const payload = stripUndefined({
+        id,
+        type,
+        entity: entity.trim().slice(0, 64) || 'record',
+        entityId: entityId.trim().slice(0, 128) || 'main',
+        summary: summary.trim().slice(0, 300) || type,
+        actorUid: actor.uid,
+        actorEmail: actor.email,
+        actorName: actor.displayName || undefined,
+        createdAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'admin_events', id), payload);
+    } catch {
+      // Non-fatal: authoritative entity mutation already succeeded
+    }
+  };
+
+  const handleSyncMutationError = (
+    error: unknown,
+    operation: OperationType,
+    path: string
+  ): void => {
+    if (isSyncConflictError(error)) {
+      toast.error(
+        i18n.t(
+          'admin.conflictDetected',
+          'Este registo foi actualizado por outro administrador. Os dados mais recentes foram carregados — reveja e guarde novamente.'
+        ),
+        { id: 'admin-conflict-toast' }
+      );
+      throw error;
+    }
+    handleFirestoreError(error, operation, path, { useAdminAuth: true });
+  };
+
   // --- Helper to recompute public finance summary ---
   const recomputeAndSavePublicFinanceSummary = async (
     nextSettings?: FinanceTransparencySettings
@@ -1582,8 +2298,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'site_content', 'main');
-      const prevSnap = await getDoc(docRef).catch(() => null);
-      const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<SiteContent>) : {};
+      const expectedUpdatedAt = content.updatedAt;
 
       const tr = (pt: unknown, prevPt?: string, prevEn?: string, maxLen = 2500) =>
         resolveEnglishFromPortuguese(asString(pt).trim().slice(0, maxLen), prevPt, prevEn).slice(
@@ -1605,72 +2320,89 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const aboutObjectivesPt = asString(content.aboutObjectivesPt).trim().slice(0, 2500);
       const leadershipTeamPt = asString(content.leadershipTeamPt).trim().slice(0, 2500);
       const contactAddressPt = asString(content.contactAddressPt).trim().slice(0, 300);
+      const heroImageUrl = asString(content.heroImageUrl).trim().slice(0, 250000);
+      const leadershipImageUrl = asString(content.leadershipImageUrl).trim().slice(0, 250000);
+      const logoImageUrl = asString(content.logoImageUrl).trim().slice(0, 250000);
 
-      const payload = stripUndefined({
-        sloganPt,
-        sloganEn: tr(sloganPt, prev.sloganPt, prev.sloganEn, 160),
-        heroTitlePt,
-        heroTitleEn: tr(heroTitlePt, prev.heroTitlePt, prev.heroTitleEn, 200),
-        heroSubtitlePt,
-        heroSubtitleEn: tr(heroSubtitlePt, prev.heroSubtitlePt, prev.heroSubtitleEn, 800),
-        welcomeTitlePt,
-        welcomeTitleEn: tr(welcomeTitlePt, prev.welcomeTitlePt, prev.welcomeTitleEn, 200),
-        welcomeMessagePt,
-        welcomeMessageEn: tr(welcomeMessagePt, prev.welcomeMessagePt, prev.welcomeMessageEn, 2500),
-        leadershipTitlePt,
-        leadershipTitleEn: tr(leadershipTitlePt, prev.leadershipTitlePt, prev.leadershipTitleEn, 200),
-        leadershipMessagePt,
-        leadershipMessageEn: tr(
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        const prev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
+        if (prevSnap.exists() && hasVersionConflict(timestampToIso(prev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError('site_content/main');
+        }
+        const prevContent = prev as Partial<SiteContent>;
+
+        const payload = stripUndefined({
+          sloganPt,
+          sloganEn: tr(sloganPt, prevContent.sloganPt, prevContent.sloganEn, 160),
+          heroTitlePt,
+          heroTitleEn: tr(heroTitlePt, prevContent.heroTitlePt, prevContent.heroTitleEn, 200),
+          heroSubtitlePt,
+          heroSubtitleEn: tr(heroSubtitlePt, prevContent.heroSubtitlePt, prevContent.heroSubtitleEn, 800),
+          welcomeTitlePt,
+          welcomeTitleEn: tr(welcomeTitlePt, prevContent.welcomeTitlePt, prevContent.welcomeTitleEn, 200),
+          welcomeMessagePt,
+          welcomeMessageEn: tr(welcomeMessagePt, prevContent.welcomeMessagePt, prevContent.welcomeMessageEn, 2500),
+          leadershipTitlePt,
+          leadershipTitleEn: tr(leadershipTitlePt, prevContent.leadershipTitlePt, prevContent.leadershipTitleEn, 200),
           leadershipMessagePt,
-          prev.leadershipMessagePt,
-          prev.leadershipMessageEn,
-          2500
-        ),
-        aboutHistoryPt,
-        aboutHistoryEn: tr(aboutHistoryPt, prev.aboutHistoryPt, prev.aboutHistoryEn, 4000),
-        aboutMissionPt,
-        aboutMissionEn: tr(aboutMissionPt, prev.aboutMissionPt, prev.aboutMissionEn, 1500),
-        aboutVisionPt,
-        aboutVisionEn: tr(aboutVisionPt, prev.aboutVisionPt, prev.aboutVisionEn, 1500),
-        aboutValuesPt,
-        aboutValuesEn: tr(aboutValuesPt, prev.aboutValuesPt, prev.aboutValuesEn, 2500),
-        aboutObjectivesPt,
-        aboutObjectivesEn: tr(
+          leadershipMessageEn: tr(
+            leadershipMessagePt,
+            prevContent.leadershipMessagePt,
+            prevContent.leadershipMessageEn,
+            2500
+          ),
+          aboutHistoryPt,
+          aboutHistoryEn: tr(aboutHistoryPt, prevContent.aboutHistoryPt, prevContent.aboutHistoryEn, 4000),
+          aboutMissionPt,
+          aboutMissionEn: tr(aboutMissionPt, prevContent.aboutMissionPt, prevContent.aboutMissionEn, 1500),
+          aboutVisionPt,
+          aboutVisionEn: tr(aboutVisionPt, prevContent.aboutVisionPt, prevContent.aboutVisionEn, 1500),
+          aboutValuesPt,
+          aboutValuesEn: tr(aboutValuesPt, prevContent.aboutValuesPt, prevContent.aboutValuesEn, 2500),
           aboutObjectivesPt,
-          prev.aboutObjectivesPt,
-          prev.aboutObjectivesEn,
-          2500
-        ),
-        leadershipTeamPt,
-        leadershipTeamEn: tr(leadershipTeamPt, prev.leadershipTeamPt, prev.leadershipTeamEn, 2500),
-        contactPhone: asString(content.contactPhone).trim().slice(0, 80),
-        contactWhatsApp: asString(content.contactWhatsApp).trim().slice(0, 80),
-        contactEmail: asString(content.contactEmail).trim().slice(0, 160),
-        contactAddressPt,
-        contactAddressEn: tr(contactAddressPt, prev.contactAddressPt, prev.contactAddressEn, 300),
-        mapLat: asFiniteNumber(content.mapLat),
-        mapLng: asFiniteNumber(content.mapLng),
-        socialFacebook: asString(content.socialFacebook).trim().slice(0, 300),
-        socialInstagram: asString(content.socialInstagram).trim().slice(0, 300),
-        socialYoutube: asString(content.socialYoutube).trim().slice(0, 300),
-        heroImageUrl: asString(content.heroImageUrl).trim().slice(0, 250000),
-        leadershipImageUrl: asString(content.leadershipImageUrl).trim().slice(0, 250000),
-        logoImageUrl: asString(content.logoImageUrl).trim().slice(0, 250000),
-        updatedAt: serverTimestamp(),
+          aboutObjectivesEn: tr(
+            aboutObjectivesPt,
+            prevContent.aboutObjectivesPt,
+            prevContent.aboutObjectivesEn,
+            2500
+          ),
+          leadershipTeamPt,
+          leadershipTeamEn: tr(leadershipTeamPt, prevContent.leadershipTeamPt, prevContent.leadershipTeamEn, 2500),
+          contactPhone: asString(content.contactPhone).trim().slice(0, 80),
+          contactWhatsApp: asString(content.contactWhatsApp).trim().slice(0, 80),
+          contactEmail: asString(content.contactEmail).trim().slice(0, 160),
+          contactAddressPt,
+          contactAddressEn: tr(contactAddressPt, prevContent.contactAddressPt, prevContent.contactAddressEn, 300),
+          mapLat: asFiniteNumber(content.mapLat),
+          mapLng: asFiniteNumber(content.mapLng),
+          socialFacebook: asString(content.socialFacebook).trim().slice(0, 300),
+          socialInstagram: asString(content.socialInstagram).trim().slice(0, 300),
+          socialYoutube: asString(content.socialYoutube).trim().slice(0, 300),
+          heroImageUrl,
+          leadershipImageUrl,
+          logoImageUrl,
+          updatedAt: serverTimestamp(),
+        });
+
+        tx.set(docRef, payload);
       });
 
-      await setDoc(docRef, payload);
-
       await Promise.all([
-        syncMediaPublishedForUrl(asString(payload.heroImageUrl), true),
-        syncMediaPublishedForUrl(asString(payload.leadershipImageUrl), true),
-        syncMediaPublishedForUrl(asString(payload.logoImageUrl), true),
+        syncMediaPublishedForUrl(heroImageUrl, true),
+        syncMediaPublishedForUrl(leadershipImageUrl, true),
+        syncMediaPublishedForUrl(logoImageUrl, true),
       ]);
 
       setHasFirestoreSeed(true);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'CONTENT_UPDATED',
+        'site_content',
+        'main',
+        'Conteúdo institucional actualizado'
+      );
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'site_content/main', { useAdminAuth: true });
+      handleSyncMutationError(error, OperationType.WRITE, 'site_content/main');
     }
   };
 
@@ -1679,52 +2411,57 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'church_schedules', id);
-      const prevSnap = await getDoc(docRef).catch(() => null);
-      const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<ChurchSchedule>) : {};
+      const expectedUpdatedAt = schedule.updatedAt;
 
       const titlePt = asString(schedule.titlePt).trim().slice(0, 160) || 'Culto da Congregação';
       const dayPt = asString(schedule.dayPt).trim().slice(0, 120);
       const locationPt = asString(schedule.locationPt).trim().slice(0, 200);
       const descriptionPt = asString(schedule.descriptionPt).trim().slice(0, 1500);
-
       const category =
         schedule.category === 'prayer' || schedule.category === 'special'
           ? schedule.category
           : 'weekly';
 
-      await setDoc(
-        docRef,
-        stripUndefined({
-          id,
-          category,
-          titlePt,
-          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 160),
-          dayPt,
-          dayEn: resolveEnglishFromPortuguese(dayPt, prev.dayPt, prev.dayEn).slice(0, 120),
-          timeLabel: asString(schedule.timeLabel).trim().slice(0, 120),
-          locationPt,
-          locationEn: resolveEnglishFromPortuguese(
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
+        if (prevSnap.exists() && hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`church_schedules/${id}`);
+        }
+        const prev = rawPrev as Partial<ChurchSchedule>;
+
+        tx.set(
+          docRef,
+          stripUndefined({
+            id,
+            category,
+            titlePt,
+            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 160),
+            dayPt,
+            dayEn: resolveEnglishFromPortuguese(dayPt, prev.dayPt, prev.dayEn).slice(0, 120),
+            timeLabel: asString(schedule.timeLabel).trim().slice(0, 120),
             locationPt,
-            prev.locationPt,
-            prev.locationEn
-          ).slice(0, 200),
-          descriptionPt,
-          descriptionEn: resolveEnglishFromPortuguese(
+            locationEn: resolveEnglishFromPortuguese(
+              locationPt,
+              prev.locationPt,
+              prev.locationEn
+            ).slice(0, 200),
             descriptionPt,
-            prev.descriptionPt,
-            prev.descriptionEn
-          ).slice(0, 1500),
-          isFeatured: Boolean(schedule.isFeatured),
-          isPublished: schedule.isPublished !== false,
-          order: typeof schedule.order === 'number' && Number.isFinite(schedule.order) ? schedule.order : 1,
-          updatedAt: serverTimestamp(),
-        })
-      );
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `church_schedules/${id}`, {
-        useAdminAuth: true,
+            descriptionEn: resolveEnglishFromPortuguese(
+              descriptionPt,
+              prev.descriptionPt,
+              prev.descriptionEn
+            ).slice(0, 1500),
+            isFeatured: Boolean(schedule.isFeatured),
+            isPublished: schedule.isPublished !== false,
+            order: typeof schedule.order === 'number' && Number.isFinite(schedule.order) ? schedule.order : 1,
+            updatedAt: serverTimestamp(),
+          })
+        );
       });
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'church_schedules', id, `Horário actualizado: ${titlePt}`);
+    } catch (error) {
+      handleSyncMutationError(error, OperationType.WRITE, `church_schedules/${id}`);
     }
   };
 
@@ -1732,7 +2469,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'church_schedules', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'church_schedules', id, 'Horário removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `church_schedules/${id}`, {
         useAdminAuth: true,
@@ -1745,34 +2482,40 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'announcements', id);
-      const prevSnap = await getDoc(docRef).catch(() => null);
-      const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<Announcement>) : {};
+      const expectedUpdatedAt = announcement.updatedAt;
 
       const titlePt = asString(announcement.titlePt).trim().slice(0, 180) || 'Comunicado';
       const contentPt = asString(announcement.contentPt).trim().slice(0, 2500);
 
-      await setDoc(
-        docRef,
-        stripUndefined({
-          id,
-          titlePt,
-          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 180),
-          contentPt,
-          contentEn: resolveEnglishFromPortuguese(contentPt, prev.contentPt, prev.contentEn).slice(
-            0,
-            2500
-          ),
-          priority: announcement.priority === 'important' ? 'important' : 'normal',
-          publishedDate: asString(announcement.publishedDate).trim().slice(0, 60),
-          isActive: announcement.isActive !== false,
-          updatedAt: serverTimestamp(),
-        })
-      );
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `announcements/${id}`, {
-        useAdminAuth: true,
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
+        if (prevSnap.exists() && hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`announcements/${id}`);
+        }
+        const prev = rawPrev as Partial<Announcement>;
+
+        tx.set(
+          docRef,
+          stripUndefined({
+            id,
+            titlePt,
+            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 180),
+            contentPt,
+            contentEn: resolveEnglishFromPortuguese(contentPt, prev.contentPt, prev.contentEn).slice(
+              0,
+              2500
+            ),
+            priority: announcement.priority === 'important' ? 'important' : 'normal',
+            publishedDate: asString(announcement.publishedDate).trim().slice(0, 60),
+            isActive: announcement.isActive !== false,
+            updatedAt: serverTimestamp(),
+          })
+        );
       });
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'announcements', id, `Comunicado actualizado: ${titlePt}`);
+    } catch (error) {
+      handleSyncMutationError(error, OperationType.WRITE, `announcements/${id}`);
     }
   };
 
@@ -1780,7 +2523,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'announcements', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'announcements', id, 'Comunicado removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `announcements/${id}`, {
         useAdminAuth: true,
@@ -1793,39 +2536,47 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'sermons', id);
-      const prevSnap = await getDoc(docRef).catch(() => null);
-      const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<Sermon>) : {};
+      const expectedUpdatedAt = sermon.updatedAt;
 
       const titlePt = asString(sermon.titlePt).trim().slice(0, 200) || 'Mensagem';
       const summaryPt = asString(sermon.summaryPt).trim().slice(0, 3000);
       const validCats = ['revival', 'healing', 'deliverance', 'bible_teaching', 'faith'];
       const validTypes = ['video', 'audio', 'article'];
 
-      await setDoc(
-        docRef,
-        stripUndefined({
-          id,
-          titlePt,
-          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
-          speaker: asString(sermon.speaker).trim().slice(0, 160),
-          category: validCats.includes(sermon.category) ? sermon.category : 'revival',
-          mediaType: validTypes.includes(sermon.mediaType) ? sermon.mediaType : 'video',
-          mediaUrl: asString(sermon.mediaUrl).trim().slice(0, 600),
-          scriptureRef: asString(sermon.scriptureRef).trim().slice(0, 160),
-          summaryPt,
-          summaryEn: resolveEnglishFromPortuguese(summaryPt, prev.summaryPt, prev.summaryEn).slice(
-            0,
-            3000
-          ),
-          date: asString(sermon.date).trim().slice(0, 60),
-          featured: Boolean(sermon.featured),
-          isPublished: sermon.isPublished !== false,
-          updatedAt: serverTimestamp(),
-        })
-      );
-      await refreshAdminData();
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
+        if (prevSnap.exists() && hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`sermons/${id}`);
+        }
+        const prev = rawPrev as Partial<Sermon>;
+
+        tx.set(
+          docRef,
+          stripUndefined({
+            id,
+            titlePt,
+            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+            speaker: asString(sermon.speaker).trim().slice(0, 160),
+            category: validCats.includes(sermon.category) ? sermon.category : 'revival',
+            mediaType: validTypes.includes(sermon.mediaType) ? sermon.mediaType : 'video',
+            mediaUrl: asString(sermon.mediaUrl).trim().slice(0, 600),
+            scriptureRef: asString(sermon.scriptureRef).trim().slice(0, 160),
+            summaryPt,
+            summaryEn: resolveEnglishFromPortuguese(summaryPt, prev.summaryPt, prev.summaryEn).slice(
+              0,
+              3000
+            ),
+            date: asString(sermon.date).trim().slice(0, 60),
+            featured: Boolean(sermon.featured),
+            isPublished: sermon.isPublished !== false,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'sermons', id, `Pregação actualizada: ${titlePt}`);
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `sermons/${id}`, { useAdminAuth: true });
+      handleSyncMutationError(error, OperationType.WRITE, `sermons/${id}`);
     }
   };
 
@@ -1833,7 +2584,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'sermons', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'sermons', id, 'Pregação removida');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `sermons/${id}`, { useAdminAuth: true });
     }
@@ -1844,8 +2595,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'events', id);
-      const prevSnap = await getDoc(docRef).catch(() => null);
-      const prev = prevSnap?.exists() ? (prevSnap.data() as Partial<ChurchEvent>) : {};
+      const expectedUpdatedAt = eventItem.updatedAt;
 
       const titlePt = asString(eventItem.titlePt).trim().slice(0, 200) || 'Evento';
       const descriptionPt = asString(eventItem.descriptionPt).trim().slice(0, 3000);
@@ -1853,39 +2603,48 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const imageUrl = asString(eventItem.imageUrl).trim().slice(0, 250000);
       const isPublished = eventItem.isPublished !== false;
 
-      await setDoc(
-        docRef,
-        stripUndefined({
-          id,
-          titlePt,
-          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
-          descriptionPt,
-          descriptionEn: resolveEnglishFromPortuguese(
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
+        if (prevSnap.exists() && hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`events/${id}`);
+        }
+        const prev = rawPrev as Partial<ChurchEvent>;
+
+        tx.set(
+          docRef,
+          stripUndefined({
+            id,
+            titlePt,
+            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
             descriptionPt,
-            prev.descriptionPt,
-            prev.descriptionEn
-          ).slice(0, 3000),
-          dateLabel: asString(eventItem.dateLabel).trim().slice(0, 120),
-          timeLabel: asString(eventItem.timeLabel).trim().slice(0, 120),
-          locationPt,
-          locationEn: resolveEnglishFromPortuguese(
+            descriptionEn: resolveEnglishFromPortuguese(
+              descriptionPt,
+              prev.descriptionPt,
+              prev.descriptionEn
+            ).slice(0, 3000),
+            dateLabel: asString(eventItem.dateLabel).trim().slice(0, 120),
+            timeLabel: asString(eventItem.timeLabel).trim().slice(0, 120),
             locationPt,
-            prev.locationPt,
-            prev.locationEn
-          ).slice(0, 240),
-          imageUrl,
-          isFeatured: Boolean(eventItem.isFeatured),
-          isPublished,
-          updatedAt: serverTimestamp(),
-        })
-      );
+            locationEn: resolveEnglishFromPortuguese(
+              locationPt,
+              prev.locationPt,
+              prev.locationEn
+            ).slice(0, 240),
+            imageUrl,
+            isFeatured: Boolean(eventItem.isFeatured),
+            isPublished,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
 
       if (imageUrl) {
         await syncMediaPublishedForUrl(imageUrl, isPublished);
       }
-      await refreshAdminData();
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'events', id, `Evento actualizado: ${titlePt}`);
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `events/${id}`, { useAdminAuth: true });
+      handleSyncMutationError(error, OperationType.WRITE, `events/${id}`);
     }
   };
 
@@ -1893,7 +2652,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'events', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'events', id, 'Evento removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `events/${id}`, { useAdminAuth: true });
     }
@@ -1971,7 +2730,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         await syncMediaPublishedForUrl(coverImageUrl, isPublished);
       }
 
-      await refreshAdminData();
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'books', id, `Livro actualizado: ${titlePt}`);
     } catch (error) {
       handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `books/${id}`, {
         useAdminAuth: true,
@@ -2004,7 +2763,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         await syncMediaPublishedForUrl(data.coverImageUrl, Boolean(isPublished));
       }
 
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'CONTENT_UPDATED',
+        'books',
+        id,
+        isPublished ? 'Livro publicado na biblioteca' : 'Livro movido para rascunho'
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `books/${id}`, { useAdminAuth: true });
     }
@@ -2018,7 +2782,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (fileId) {
         await deleteChunkedDocument('book_files', fileId).catch(() => undefined);
       }
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'books', book.id, `Livro removido: ${book.titlePt}`);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `books/${book.id}`, {
         useAdminAuth: true,
@@ -2041,7 +2805,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         existingAssetId: options.existingAssetId,
         onProgress: options.onProgress,
       });
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'CONTENT_UPDATED',
+        'media_assets',
+        uploaded.id,
+        `Imagem carregada: ${uploaded.titlePt}`
+      );
       return uploaded;
     } catch (error) {
       const code = getStorageErrorCode(error);
@@ -2114,7 +2883,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       await updateDoc(docRef, payload);
-      await refreshAdminData();
+      await emitAdminSyncEvent('CONTENT_UPDATED', 'media_assets', assetId, `Média actualizada: ${titlePt}`);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`, {
         useAdminAuth: true,
@@ -2135,7 +2904,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         payload.publishedAt = serverTimestamp();
       }
       await updateDoc(doc(db, 'media_assets', assetId), payload);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'CONTENT_UPDATED',
+        'media_assets',
+        assetId,
+        `Estado de média alterado para ${status}`
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`, {
         useAdminAuth: true,
@@ -2152,7 +2926,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       getAdminActor();
       invalidateMediaAssetCache(asset.id);
       await deleteChunkedDocument('media_assets', asset.id);
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'media_assets', asset.id, `Média removida: ${asset.titlePt}`);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `media_assets/${asset.id}`, {
         useAdminAuth: true,
@@ -2190,50 +2964,76 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updatePrayerRequestStatus = async (
     id: string,
     status: PrayerRequestStatus,
-    adminNotes?: string
+    adminNotes?: string,
+    expectedUpdatedAt?: string
   ) => {
     try {
       getAdminActor();
-      const updates: DocumentData = {
-        status,
-        updatedAt: serverTimestamp(),
-      };
-      if (adminNotes !== undefined) {
-        updates.adminNotes = adminNotes.trim().slice(0, 1000);
-      }
-      await updateDoc(doc(db, 'prayer_requests', id), updates);
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`, {
-        useAdminAuth: true,
+      const docRef = doc(db, 'prayer_requests', id);
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        if (!prevSnap.exists()) return;
+        const rawPrev = prevSnap.data() as Record<string, unknown>;
+        if (hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`prayer_requests/${id}`);
+        }
+        const updates: DocumentData = {
+          status,
+          updatedAt: serverTimestamp(),
+        };
+        if (adminNotes !== undefined) {
+          updates.adminNotes = adminNotes.trim().slice(0, 1000);
+        }
+        tx.update(docRef, updates);
       });
+      await emitAdminSyncEvent(
+        'PRAYER_UPDATED',
+        'prayer_requests',
+        id,
+        `Estado de pedido de oração actualizado (${status})`
+      );
+    } catch (error) {
+      handleSyncMutationError(error, OperationType.UPDATE, `prayer_requests/${id}`);
     }
   };
 
   const replyToPrayerRequest = async (
     id: string,
     adminResponse: string,
-    status?: PrayerRequestStatus
+    status?: PrayerRequestStatus,
+    expectedUpdatedAt?: string
   ) => {
     const cleanResponse = adminResponse.trim().slice(0, 2000);
     if (!cleanResponse) return;
     try {
       const actor = getAdminActor();
-      const updates: DocumentData = {
-        adminResponse: cleanResponse,
-        respondedAt: serverTimestamp(),
-        respondedByEmail: actor.email,
-        updatedAt: serverTimestamp(),
-      };
-      if (status) {
-        updates.status = status;
-      }
-      await updateDoc(doc(db, 'prayer_requests', id), updates);
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `prayer_requests/${id}`, {
-        useAdminAuth: true,
+      const docRef = doc(db, 'prayer_requests', id);
+      await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        if (!prevSnap.exists()) return;
+        const rawPrev = prevSnap.data() as Record<string, unknown>;
+        if (hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`prayer_requests/${id}`);
+        }
+        const updates: DocumentData = {
+          adminResponse: cleanResponse,
+          respondedAt: serverTimestamp(),
+          respondedByEmail: actor.email,
+          updatedAt: serverTimestamp(),
+        };
+        if (status) {
+          updates.status = status;
+        }
+        tx.update(docRef, updates);
       });
+      await emitAdminSyncEvent(
+        'PRAYER_REPLIED',
+        'prayer_requests',
+        id,
+        'Resposta pastoral enviada ao pedido de oração'
+      );
+    } catch (error) {
+      handleSyncMutationError(error, OperationType.UPDATE, `prayer_requests/${id}`);
     }
   };
 
@@ -2241,7 +3041,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'prayer_requests', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'prayer_requests', id, 'Pedido de oração removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `prayer_requests/${id}`, {
         useAdminAuth: true,
@@ -2282,55 +3082,79 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       const docRef = doc(db, 'testimonies', id);
-      const prevSnap = await getDoc(docRef);
-      if (!prevSnap.exists()) return;
-      const prev = prevSnap.data() as Partial<Testimony>;
+      const expectedUpdatedAt = updates.updatedAt;
+      const txResult = await runTransaction(db, async (tx) => {
+        const prevSnap = await tx.get(docRef);
+        if (!prevSnap.exists()) return null;
+        const rawPrev = prevSnap.data() as Record<string, unknown>;
+        if (hasVersionConflict(timestampToIso(rawPrev.updatedAt), expectedUpdatedAt)) {
+          throw createSyncConflictError(`testimonies/${id}`);
+        }
+        const prev = rawPrev as Partial<Testimony>;
 
-      const status: TestimonyStatus =
-        updates.status === 'approved' || updates.status === 'rejected' ? updates.status : 'pending';
-      const titlePt =
-        typeof updates.titlePt === 'string' ? updates.titlePt.trim().slice(0, 200) : undefined;
-      const storyPt =
-        typeof updates.storyPt === 'string' ? updates.storyPt.trim().slice(0, 3500) : undefined;
+        const status: TestimonyStatus =
+          updates.status === 'approved' || updates.status === 'rejected' ? updates.status : 'pending';
+        const titlePt =
+          typeof updates.titlePt === 'string' ? updates.titlePt.trim().slice(0, 200) : undefined;
+        const resolvedTitle = titlePt || prev.titlePt || '';
+        const storyPt =
+          typeof updates.storyPt === 'string' ? updates.storyPt.trim().slice(0, 3500) : undefined;
 
-      const titleEn =
-        titlePt !== undefined
-          ? resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200)
-          : typeof updates.titleEn === 'string'
-            ? updates.titleEn.trim().slice(0, 200)
-            : undefined;
+        const titleEn =
+          titlePt !== undefined
+            ? resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200)
+            : typeof updates.titleEn === 'string'
+              ? updates.titleEn.trim().slice(0, 200)
+              : undefined;
 
-      const storyEn =
-        storyPt !== undefined
-          ? resolveEnglishFromPortuguese(storyPt, prev.storyPt, prev.storyEn).slice(0, 3500)
-          : typeof updates.storyEn === 'string'
-            ? updates.storyEn.trim().slice(0, 3500)
-            : undefined;
+        const storyEn =
+          storyPt !== undefined
+            ? resolveEnglishFromPortuguese(storyPt, prev.storyPt, prev.storyEn).slice(0, 3500)
+            : typeof updates.storyEn === 'string'
+              ? updates.storyEn.trim().slice(0, 3500)
+              : undefined;
 
-      await updateDoc(
-        docRef,
-        stripUndefined({
-          status,
-          titlePt,
-          titleEn,
-          storyPt,
-          storyEn,
-          authorName:
-            typeof updates.authorName === 'string'
-              ? updates.authorName.trim().slice(0, 160)
-              : undefined,
-          location:
-            typeof updates.location === 'string'
-              ? updates.location.trim().slice(0, 160)
-              : undefined,
-          updatedAt: serverTimestamp(),
-        })
-      );
-      await refreshAdminData();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `testimonies/${id}`, {
-        useAdminAuth: true,
+        tx.update(
+          docRef,
+          stripUndefined({
+            status,
+            titlePt,
+            titleEn,
+            storyPt,
+            storyEn,
+            authorName:
+              typeof updates.authorName === 'string'
+                ? updates.authorName.trim().slice(0, 160)
+                : undefined,
+            location:
+              typeof updates.location === 'string'
+                ? updates.location.trim().slice(0, 160)
+                : undefined,
+            updatedAt: serverTimestamp(),
+          })
+        );
+
+        return { status, title: resolvedTitle };
       });
+
+      if (!txResult) return;
+      const { status: resolvedStatus, title: resolvedTitle } = txResult;
+
+      const eventType: AdminSyncEventType =
+        resolvedStatus === 'approved'
+          ? 'TESTIMONY_APPROVED'
+          : resolvedStatus === 'rejected'
+            ? 'TESTIMONY_REJECTED'
+            : 'TESTIMONY_UPDATED';
+      const summary =
+        resolvedStatus === 'approved'
+          ? `Testemunho aprovado${resolvedTitle ? `: ${resolvedTitle}` : ''}`
+          : resolvedStatus === 'rejected'
+            ? `Testemunho rejeitado${resolvedTitle ? `: ${resolvedTitle}` : ''}`
+            : `Testemunho actualizado${resolvedTitle ? `: ${resolvedTitle}` : ''}`;
+      await emitAdminSyncEvent(eventType, 'testimonies', id, summary);
+    } catch (error) {
+      handleSyncMutationError(error, OperationType.UPDATE, `testimonies/${id}`);
     }
   };
 
@@ -2338,7 +3162,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'testimonies', id));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'testimonies', id, 'Testemunho removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `testimonies/${id}`, {
         useAdminAuth: true,
@@ -2377,7 +3201,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           createdAt: serverTimestamp(),
         });
       }
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'USER_UPDATED',
+        'members',
+        cleanUid,
+        `Ficha de membro actualizada: ${asString(payload.fullName)}`
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `members/${cleanUid}`, {
         useAdminAuth: true,
@@ -2389,7 +3218,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       getAdminActor();
       await deleteDoc(doc(db, 'members', uid));
-      await refreshAdminData();
+      await emitAdminSyncEvent('RECORD_DELETED', 'members', uid, 'Membro removido');
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `members/${uid}`, {
         useAdminAuth: true,
@@ -2476,7 +3305,17 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       );
     }
     await updateProfile(user, { displayName: cleanName }).catch(() => undefined);
-    setCurrentUser({ ...user, displayName: cleanName } as User);
+    setMemberProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            fullName: cleanName,
+            phone: (updates.phone ?? '').trim().slice(0, 60),
+            city: (updates.city ?? '').trim().slice(0, 120),
+          }
+        : prev
+    );
+    setCurrentUser(auth.currentUser ?? user);
   };
 
   // --- Super Administrator Account Management (/admins/{uid}) ---
@@ -2523,7 +3362,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     await setDoc(doc(db, 'admins', uid), docPayload);
-    await refreshAdminData();
+    await emitAdminSyncEvent('ADMIN_UPDATED', 'admins', uid, `Administrador adicionado: ${cleanEmail}`);
     return { uid, email: cleanEmail };
   };
 
@@ -2557,7 +3396,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       updatedAt: serverTimestamp(),
     });
     await updateDoc(docRef, payload);
-    await refreshAdminData();
+    await emitAdminSyncEvent('ADMIN_UPDATED', 'admins', uid, `Permissões de administrador actualizadas`);
   };
 
   const setAdminAccountStatus = async (uid: string, status: 'active' | 'inactive') => {
@@ -2570,7 +3409,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       throw new Error('permission-denied');
     }
     await deleteDoc(doc(db, 'admins', uid));
-    await refreshAdminData();
+    await emitAdminSyncEvent('RECORD_DELETED', 'admins', uid, 'Conta administrativa removida');
   };
 
   const sendPasswordResetToAdmin = async (email: string) => {
@@ -2681,7 +3520,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await batch.commit();
 
       await recomputeAndSavePublicFinanceSummary().catch(() => undefined);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'FINANCE_UPDATED',
+        'finance_transactions',
+        txId,
+        `Transacção registada: ${referenceCode} (${formatMzn(amountMzn, 'pt')})`
+      );
 
       return {
         ...(txDocData as unknown as FinanceTransaction),
@@ -2796,7 +3640,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await batch.commit();
 
       await recomputeAndSavePublicFinanceSummary().catch(() => undefined);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'FINANCE_UPDATED',
+        'finance_transactions',
+        txId,
+        `Transacção actualizada: ${existingTx.referenceCode}`
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `finance_transactions/${txId}`, {
         useAdminAuth: true,
@@ -2851,7 +3700,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await batch.commit();
 
       await recomputeAndSavePublicFinanceSummary().catch(() => undefined);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'FINANCE_UPDATED',
+        'finance_transactions',
+        txId,
+        `Transacção anulada: ${existingTx.referenceCode}`
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `finance_transactions/${txId}`, {
         useAdminAuth: true,
@@ -2899,7 +3753,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       };
       const summary = await recomputeAndSavePublicFinanceSummary(normalized);
       setPublicFinanceSummary(summary);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'SETTINGS_UPDATED',
+        'finance_public',
+        'summary',
+        'Definições de transparência financeira actualizadas'
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'finance_public/summary', {
         useAdminAuth: true,
@@ -2947,7 +3806,12 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       await batch.commit();
       setHasFirestoreSeed(true);
-      await refreshAdminData();
+      await emitAdminSyncEvent(
+        'SETTINGS_UPDATED',
+        'site_content',
+        'main',
+        'Dados iniciais do ministério restaurados'
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'initialize_defaults', {
         useAdminAuth: true,
@@ -2990,6 +3854,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       isSuperAdmin,
       hasFinanceAccess,
       hasSectionAccess,
+      syncConnectionState,
+      lastSyncedAt,
+      recentSyncEvents,
+      unreadSyncCount,
+      markSyncEventsRead,
       loginAdminWithGoogle,
       loginAdmin,
       logoutAdmin,
@@ -3069,6 +3938,11 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       isSuperAdmin,
       hasFinanceAccess,
       hasSectionAccess,
+      syncConnectionState,
+      lastSyncedAt,
+      recentSyncEvents,
+      unreadSyncCount,
+      markSyncEventsRead,
       loginAdminWithGoogle,
       loginAdmin,
       logoutAdmin,
