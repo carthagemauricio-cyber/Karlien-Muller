@@ -38,23 +38,23 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
   ].filter((s) => s.url && isSafeUrl(s.url));
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5">
       <header className="max-w-3xl space-y-3">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
           {t('contact.eyebrow')}
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
+        <h1 className="font-display text-xl sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
           {t('contact.title')}
         </h1>
-        <p className="text-base sm:text-lg text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+        <p className="text-[13px] sm:text-[14px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('contact.subtitle')}
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* Contact Details */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="sacred-surface rounded-3xl p-7 space-y-6 border-t-4 border-t-[#075B46]">
+        <div className="lg:col-span-5 space-y-2">
+          <div className="sacred-surface rounded-xl p-3.5 space-y-2.5 border-t-4 border-t-[#075B46]">
             {/* WhatsApp */}
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center shrink-0">
@@ -66,7 +66,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                 </p>
                 {siteContent.contactWhatsApp ? (
                   <>
-                    <p className="text-base font-semibold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
+                    <p className="text-[13px] font-semibold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
                       {siteContent.contactWhatsApp}
                     </p>
                     {whatsappHref && (
@@ -74,7 +74,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                         href={whatsappHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 -ml-3 rounded-xl text-xs font-bold text-[#075B46] dark:text-[#57C99E] hover:bg-[#DCECE5] hover:text-[#0B7659] transition-colors"
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-2 -ml-3 rounded-xl text-xs font-bold text-[#075B46] dark:text-[#57C99E] hover:bg-[#DCECE5] hover:text-[#0B7659] transition-colors"
                       >
                         <span>{t('contact.whatsappAction')}</span>
                         <ExternalLink size={12} />
@@ -101,7 +101,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                 {siteContent.contactPhone ? (
                   <a
                     href={`tel:${siteContent.contactPhone.replace(/[^0-9+]/g, '')}`}
-                    className="inline-flex items-center min-h-[44px] text-base font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:text-[#0B7659] font-mono-tabular"
+                    className="inline-flex items-center min-h-[36px] text-[13px] font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:text-[#0B7659] font-mono-tabular"
                   >
                     {siteContent.contactPhone}
                   </a>
@@ -125,7 +125,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                 {siteContent.contactEmail ? (
                   <a
                     href={`mailto:${siteContent.contactEmail}`}
-                    className="text-base font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:text-[#0B7659] break-all"
+                    className="text-[13px] font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:text-[#0B7659] break-all"
                   >
                     {siteContent.contactEmail}
                   </a>
@@ -146,7 +146,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                 <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                   {t('contact.address')}
                 </p>
-                <p className="text-sm sm:text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+                <p className="text-[13px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
                   {address || `[${t('contact.notConfigured')}]`}
                 </p>
               </div>
@@ -166,7 +166,7 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
                       href={s.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-sm font-semibold text-[#0B7659] dark:text-[#6CD0A9] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[36px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-sm font-semibold text-[#0B7659] dark:text-[#6CD0A9] transition-colors"
                     >
                       <span>{s.label}</span>
                       <ExternalLink size={13} />
@@ -187,9 +187,9 @@ export const ContactPage: React.FC<{ quotaExceeded?: boolean }> = ({
         </div>
 
         {/* Google Maps Platform Integration */}
-        <div className="lg:col-span-7 sacred-surface rounded-3xl p-6 sm:p-8 space-y-4">
+        <div className="lg:col-span-7 sacred-surface rounded-xl p-3.5 space-y-4">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('contact.mapTitle')}
             </h2>
             <p className="text-sm text-[#64766D] dark:text-[#B6C9BE] mt-1">

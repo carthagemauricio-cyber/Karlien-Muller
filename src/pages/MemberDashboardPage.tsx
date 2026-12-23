@@ -36,6 +36,7 @@ import {
   signOutMember,
 } from '../lib/firebase';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { TranslatedText } from '../lib/translationProvider';
 import { MediaAsset, PublicSection } from '../types';
 import { SmartImage } from '../components/SmartImage';
 import { MinistryLogo } from '../components/MinistryLogo';
@@ -394,11 +395,11 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
   };
 
   const authInputClass =
-    'w-full px-3.5 py-2.5 min-h-[48px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-3.5 py-2.5 min-h-[38px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   if (!authReady) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-20 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+      <div className="max-w-5xl mx-auto px-4 py-6 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
         {t('common.loading')}
       </div>
     );
@@ -444,8 +445,8 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
     };
 
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-10">
-        <div className="sacred-surface rounded-3xl p-6 sm:p-9 max-w-md mx-auto space-y-6 relative overflow-hidden">
+      <div className="max-w-6xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5">
+        <div className="sacred-surface rounded-xl p-3 sm:p-4 max-w-md mx-auto space-y-2.5 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]" />
           <div
             className="pointer-events-none select-none absolute -right-10 -bottom-10 flex items-center justify-center"
@@ -460,13 +461,13 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           </div>
 
           <div className="relative z-10 text-center space-y-2.5">
-            <div className="w-14 h-14 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
+            <div className="w-14 h-14 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
               <UserCheck size={28} />
             </div>
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
               {t('member.eyebrow')}
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h1 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('member.signInTitle')}
             </h1>
             <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
@@ -475,7 +476,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           </div>
 
           {/* Mode Tabs */}
-          <div className="relative z-10 grid grid-cols-1 min-[360px]:grid-cols-3 gap-1 p-1 rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638]">
+          <div className="relative z-10 grid grid-cols-1 min-[360px]:grid-cols-3 gap-1 p-1 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638]">
             {(
               [
                 { id: 'login', label: t('member.tabLogin') },
@@ -488,7 +489,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 type="button"
                 onClick={() => switchMode(tab.id)}
                 className={cn(
-                  'min-h-[42px] px-2 rounded-xl text-xs font-bold transition-all',
+                  'min-h-[34px] px-2 rounded-xl text-xs font-bold transition-all',
                   authMode === tab.id
                     ? 'bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] shadow-sm'
                     : 'text-[#64766D] dark:text-[#B6C9BE] hover:text-[#243B32]'
@@ -502,7 +503,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           {authError && (
             <div
               role="alert"
-              className="relative z-10 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
+              className="relative z-10 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-1.5 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
             >
               <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
               <span>{authError}</span>
@@ -512,7 +513,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           {authNotice && (
             <div
               role="status"
-              className="relative z-10 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#16805E]/40 px-4 py-3 text-xs sm:text-sm text-[#064536] flex items-start gap-2.5"
+              className="relative z-10 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#16805E]/40 px-4 py-1.5 text-xs sm:text-sm text-[#064536] flex items-start gap-2.5"
             >
               <CheckCircle2 size={16} className="shrink-0 mt-0.5 text-[#075B46] dark:text-[#57C99E]" />
               <span>{authNotice}</span>
@@ -674,7 +675,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="submit"
               disabled={authSubmitting}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm disabled:opacity-60"
+              className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl brand-gradient-primary text-white font-semibold text-sm transition-all shadow-sm disabled:opacity-60"
             >
               <span>
                 {authSubmitting
@@ -690,7 +691,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
         </div>
 
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] text-center">
+          <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] text-center">
             {t('member.publicQuickAccess')}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -699,12 +700,12 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/40 transition-colors space-y-2.5 min-h-[120px]"
+                className="sacred-surface rounded-xl p-3 text-left hover:border-[#0B7659]/40 transition-colors space-y-2.5 min-h-[120px]"
               >
                 <div className="w-10 h-10 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] flex items-center justify-center">
                   {item.icon}
                 </div>
-                <h3 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">{item.title}</h3>
+                <h3 className="font-display text-[14px] font-bold text-[#243B32] dark:text-[#F4F8F5]">{item.title}</h3>
                 <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">{item.desc}</p>
               </button>
             ))}
@@ -818,15 +819,15 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6 sm:space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-3.5 sm:py-4 space-y-2.5 sm:space-y-3">
       {/* Email Verification Banner */}
       {!currentUser.emailVerified && (
         <div
           role="status"
-          className="rounded-2xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="rounded-xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/50 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3 min-w-0">
             <Mail size={19} className="text-[#8B6C12] dark:text-[#E2C879] shrink-0 mt-0.5" />
@@ -844,7 +845,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               type="button"
               disabled={resendingVerify}
               onClick={() => void handleResendVerification()}
-              className="px-4 min-h-[42px] rounded-xl bg-white dark:bg-[#193328] border border-[#C9A227]/60 text-xs font-bold text-[#8B6C12] dark:text-[#E2C879] hover:bg-amber-50 disabled:opacity-60"
+              className="px-4 min-h-[34px] rounded-xl bg-white dark:bg-[#193328] border border-[#C9A227]/60 text-xs font-bold text-[#8B6C12] dark:text-[#E2C879] hover:bg-amber-50 disabled:opacity-60"
             >
               {resendingVerify ? t('common.loading') : t('member.resendVerificationBtn')}
             </button>
@@ -852,7 +853,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               type="button"
               disabled={checkingVerify}
               onClick={() => void handleCheckVerification()}
-              className="inline-flex items-center gap-1.5 px-4 min-h-[42px] rounded-xl brand-gradient-primary text-white text-xs font-bold shadow-sm disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 min-h-[34px] rounded-xl brand-gradient-primary text-white text-xs font-bold shadow-sm disabled:opacity-60"
             >
               <RefreshCw size={13} className={checkingVerify ? 'animate-spin' : ''} />
               <span>{t('member.alreadyVerifiedBtn')}</span>
@@ -862,7 +863,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
       )}
 
       {/* Member Profile Header */}
-      <header className="sacred-surface rounded-3xl p-5 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden">
+      <header className="sacred-surface rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#075B46] via-[#C9A227] to-[#0B7659]" />
         <div
           className="pointer-events-none select-none absolute -right-8 -bottom-10 flex items-center justify-center"
@@ -877,7 +878,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
         </div>
 
         <div className="relative z-10 flex items-center gap-4 min-w-0">
-          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl brand-gradient-primary text-white font-display text-xl font-bold flex items-center justify-center shrink-0">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl brand-gradient-primary text-white font-display text-[15px] font-bold flex items-center justify-center shrink-0">
             {initials || 'MR'}
           </div>
 
@@ -893,7 +894,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 </span>
               )}
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
+            <h1 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
               {t('member.welcomeHeading', { name: displayName })}
             </h1>
             <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] truncate">
@@ -906,7 +907,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           <button
             type="button"
             onClick={() => void signOutMember()}
-            className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs sm:text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors"
+            className="inline-flex items-center gap-2 px-4 min-h-[36px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-xs sm:text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors"
           >
             <LogOut size={16} />
             <span>{t('admin.signOutBtn')}</span>
@@ -922,7 +923,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             type="button"
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              'inline-flex items-center gap-2 px-4 min-h-[44px] shrink-0 rounded-xl text-sm font-semibold transition-all',
+              'inline-flex items-center gap-2 px-4 min-h-[36px] shrink-0 rounded-xl text-sm font-semibold transition-all',
               activeTab === tab.id
                 ? 'brand-gradient-primary text-white shadow-sm'
                 : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/40 hover:text-[#243B32]'
@@ -948,7 +949,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: OVERVIEW */}
       {activeTab === 'overview' && (
-        <div className="space-y-8">
+        <div className="space-y-3">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
@@ -981,42 +982,42 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 type="button"
                 onClick={stat.onClick}
                 className={cn(
-                  'sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/40 transition-colors space-y-1.5 border-t-4',
+                  'sacred-surface rounded-xl p-3 text-left hover:border-[#0B7659]/40 transition-colors space-y-1.5 border-t-4',
                   stat.accent
                 )}
               >
                 <p className="text-xs font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
                   {stat.label}
                 </p>
-                <p className="font-mono-tabular text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <p className="font-mono-tabular text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {stat.value}
                 </p>
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
             {/* Latest Pastoral Responses */}
-            <section className="sacred-surface rounded-3xl p-6 space-y-4">
+            <section className="sacred-surface rounded-xl p-3 space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('member.recentPrayersTitle')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab('prayers')}
-                  className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[44px] px-2"
+                  className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[36px] px-2"
                 >
                   {t('member.viewAll')}
                 </button>
               </div>
               {myPrayerRequests.length === 0 ? (
-                <div className="rounded-2xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-5 text-sm text-[#64766D] dark:text-[#B6C9BE] space-y-3">
+                <div className="rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-3 text-sm text-[#64766D] dark:text-[#B6C9BE] space-y-3">
                   <p>{t('member.emptyPrayers')}</p>
                   <button
                     type="button"
                     onClick={() => setActiveTab('prayers')}
-                    className="px-4 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs font-semibold shadow-sm"
+                    className="px-4 min-h-[36px] rounded-xl brand-gradient-primary text-white text-xs font-semibold shadow-sm"
                   >
                     {t('member.submitPrayerBtn')}
                   </button>
@@ -1026,7 +1027,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                   {myPrayerRequests.slice(0, 3).map((req) => (
                     <div
                       key={req.id}
-                      className="rounded-2xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-4 space-y-2"
+                      className="rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-4 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-[#075B46] dark:text-[#57C99E] uppercase tracking-wider">
@@ -1040,13 +1041,21 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                           {req.createdAt?.slice(0, 10)}
                         </span>
                       </div>
-                      <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] line-clamp-2">{req.requestText}</p>
+                      <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] line-clamp-2">
+                        <TranslatedText
+                          text={req.requestText}
+                          context="Confidential Christian prayer request"
+                        />
+                      </p>
                       {req.adminResponse && (
                         <div className="rounded-xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 px-3 py-2 text-xs text-[#243B32] dark:text-[#F4F8F5]">
                           <span className="font-bold text-[#8B6C12] dark:text-[#E2C879]">
                             {t('member.pastoralReplyBadge')}:{' '}
                           </span>
-                          <span>{req.adminResponse}</span>
+                          <TranslatedText
+                            text={req.adminResponse}
+                            context="Pastoral reply to a prayer request"
+                          />
                         </div>
                       )}
                     </div>
@@ -1056,15 +1065,15 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             </section>
 
             {/* Live Announcements */}
-            <section className="sacred-surface rounded-3xl p-6 space-y-4">
+            <section className="sacred-surface rounded-xl p-3 space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('member.liveNoticesTitle')}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab('community')}
-                  className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[44px] px-2"
+                  className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[36px] px-2"
                 >
                   {t('member.viewAll')}
                 </button>
@@ -1076,7 +1085,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                   {announcements.slice(0, 3).map((ann) => (
                     <div
                       key={ann.id}
-                      className="rounded-2xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-4 space-y-1.5"
+                      className="rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] p-4 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="font-semibold text-sm text-[#243B32] dark:text-[#F4F8F5]">
@@ -1102,18 +1111,18 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: MY PRAYER REQUESTS & PASTORAL REPLIES */}
       {activeTab === 'prayers' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
           <div className="lg:col-span-7 space-y-4">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('member.tabPrayers')}
             </h2>
             {myPrayerRequests.length === 0 ? (
-              <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+              <div className="sacred-surface rounded-xl p-3.5 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
                 {t('member.emptyPrayers')}
               </div>
             ) : (
               myPrayerRequests.map((req) => (
-                <article key={req.id} className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3">
+                <article key={req.id} className="sacred-surface rounded-xl p-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
                       <CheckCircle2 size={13} />
@@ -1128,18 +1137,24 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                     </span>
                   </div>
 
-                  <p className="text-sm sm:text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
-                    {req.requestText}
+                  <p className="text-[13px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
+                    <TranslatedText
+                      text={req.requestText}
+                      context="Confidential Christian prayer request"
+                    />
                   </p>
 
                   {req.adminResponse && (
-                    <div className="rounded-2xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 p-4 space-y-1.5">
+                    <div className="rounded-xl bg-[#FBF5E3] dark:bg-[#2A2210] border border-[#C9A227]/40 p-4 space-y-1.5">
                       <p className="text-xs font-bold uppercase tracking-wider text-[#8B6C12] dark:text-[#E2C879]">
                         {t('member.pastoralReplyBadge')}
                         {req.respondedAt ? ` · ${req.respondedAt.slice(0, 10)}` : ''}
                       </p>
                       <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
-                        {req.adminResponse}
+                        <TranslatedText
+                          text={req.adminResponse}
+                          context="Pastoral reply to a prayer request"
+                        />
                       </p>
                     </div>
                   )}
@@ -1150,9 +1165,9 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
           <form
             onSubmit={handleMemberPrayerSubmit}
-            className="lg:col-span-5 sacred-surface rounded-3xl p-6 space-y-4 border-t-4 border-t-[#075B46]"
+            className="lg:col-span-5 sacred-surface rounded-xl p-3 space-y-4 border-t-4 border-t-[#075B46]"
           >
-            <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('member.submitPrayerBtn')}
             </h3>
             <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] leading-relaxed">
@@ -1209,7 +1224,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="submit"
               disabled={submittingPrayer}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
+              className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
             >
               <Send size={15} />
               <span>{submittingPrayer ? t('prayer.submitting') : t('prayer.submit')}</span>
@@ -1220,23 +1235,23 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: MY TESTIMONIES */}
       {activeTab === 'testimonies' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
           <div className="lg:col-span-7 space-y-4">
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('member.tabTestimonies')}
             </h2>
             {myTestimonies.length === 0 ? (
-              <div className="sacred-surface rounded-3xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+              <div className="sacred-surface rounded-xl p-3.5 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
                 {t('member.emptyTestimonies')}
               </div>
             ) : (
               myTestimonies.map((item) => (
                 <article
                   key={item.id}
-                  className="sacred-surface rounded-3xl p-5 sm:p-6 space-y-3 border-t-2 border-t-[#0B7659]/70"
+                  className="sacred-surface rounded-xl p-3 space-y-3 border-t-2 border-t-[#0B7659]/70"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                    <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {getLocalizedField(lang, item.titlePt, item.titleEn)}
                     </h3>
                     <span className="text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
@@ -1262,9 +1277,9 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
           <form
             onSubmit={handleMemberTestimonySubmit}
-            className="lg:col-span-5 sacred-surface rounded-3xl p-6 space-y-4 border-t-4 border-t-[#0B7659]"
+            className="lg:col-span-5 sacred-surface rounded-xl p-3 space-y-4 border-t-4 border-t-[#0B7659]"
           >
-            <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('testimonies.formTitle')}
             </h3>
             <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">{t('testimonies.formSubtitle')}</p>
@@ -1312,7 +1327,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="submit"
               disabled={submittingTestimony}
-              className="w-full min-h-[48px] px-5 py-3 rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl brand-gradient-primary text-white text-sm font-semibold disabled:opacity-60 shadow-sm"
             >
               {submittingTestimony ? t('testimonies.submitting') : t('testimonies.submit')}
             </button>
@@ -1322,16 +1337,16 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: COMMUNITY (ANNOUNCEMENTS, EVENTS, SCHEDULES) */}
       {activeTab === 'community' && (
-        <div className="space-y-8">
+        <div className="space-y-3">
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('member.liveNoticesTitle')}
               </h2>
               <button
                 type="button"
                 onClick={() => onNavigate('events')}
-                className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[44px] px-2"
+                className="text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:underline min-h-[36px] px-2"
               >
                 {t('nav.events')}
               </button>
@@ -1340,10 +1355,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               {announcements.map((ann) => (
                 <div
                   key={ann.id}
-                  className="sacred-surface rounded-2xl p-5 space-y-2 border-t-4 border-t-[#0B7659]"
+                  className="sacred-surface rounded-xl p-3 space-y-2 border-t-4 border-t-[#0B7659]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                    <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {getLocalizedField(lang, ann.titlePt, ann.titleEn)}
                     </h3>
                     {ann.priority === 'important' && (
@@ -1362,14 +1377,14 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           </section>
 
           <section className="space-y-4">
-            <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('nav.events')} & {t('nav.services')}
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {events.map((ev) => (
                 <div
                   key={ev.id}
-                  className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                  className="sacred-surface rounded-xl overflow-hidden flex flex-col"
                 >
                   {ev.imageUrl && (
                     <div className="bg-[#EAF3EF] dark:bg-[#11241C] border-b border-[#D6E5DC] dark:border-[#294638]">
@@ -1377,7 +1392,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                         src={ev.imageUrl}
                         alt={getLocalizedField(lang, ev.titlePt, ev.titleEn)}
                         mode="contain"
-                        imgClassName="max-h-64 w-full"
+                        imgClassName="max-h-48 w-full"
                         onOpenFull={(info) =>
                           setPreviewImage({
                             url: info.resolvedUrl,
@@ -1395,7 +1410,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                       />
                     </div>
                   )}
-                  <div className="p-5 space-y-2 flex-1">
+                  <div className="p-3 space-y-2 flex-1">
                     <p className="text-xs font-bold text-[#075B46] dark:text-[#57C99E] flex items-center gap-1.5">
                       <Calendar size={13} />
                       <span>
@@ -1403,7 +1418,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                         {ev.timeLabel ? ` · ${ev.timeLabel}` : ''}
                       </span>
                     </p>
-                    <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                    <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {getLocalizedField(lang, ev.titlePt, ev.titleEn)}
                     </h3>
                     <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
@@ -1418,12 +1433,12 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               {schedules.map((sch) => (
                 <div
                   key={sch.id}
-                  className="sacred-surface rounded-2xl p-5 space-y-1.5 border-t-2 border-t-[#075B46]/70"
+                  className="sacred-surface rounded-xl p-3 space-y-1.5 border-t-2 border-t-[#075B46]/70"
                 >
                   <p className="text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
                     {getLocalizedField(lang, sch.dayPt, sch.dayEn)} · {sch.timeLabel}
                   </p>
-                  <h3 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                  <h3 className="font-display text-[14px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                     {getLocalizedField(lang, sch.titlePt, sch.titleEn)}
                   </h3>
                   <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
@@ -1438,7 +1453,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: SPIRITUAL RESOURCES & GALLERY */}
       {activeTab === 'resources' && (
-        <div className="space-y-8">
+        <div className="space-y-3">
           <div
             className={cn(
               'grid grid-cols-1 sm:grid-cols-2 gap-4',
@@ -1448,10 +1463,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="button"
               onClick={() => onNavigate('sermons')}
-              className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
+              className="sacred-surface rounded-xl p-3 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
             >
               <PlayCircle size={22} className="text-[#075B46] dark:text-[#57C99E]" />
-              <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('nav.sermons')}
               </h3>
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
@@ -1462,10 +1477,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="button"
               onClick={() => onNavigate('library')}
-              className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
+              className="sacred-surface rounded-xl p-3 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
             >
               <BookOpen size={22} className="text-[#0B7659] dark:text-[#6CD0A9]" />
-              <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('nav.library')}
               </h3>
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
@@ -1477,10 +1492,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
               <button
                 type="button"
                 onClick={() => onNavigate('transparency')}
-                className="sacred-surface rounded-2xl p-5 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
+                className="sacred-surface rounded-xl p-3 text-left hover:border-[#0B7659]/40 transition-colors space-y-2"
               >
                 <Landmark size={22} className="text-[#075B46] dark:text-[#57C99E]" />
-                <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('nav.transparency')}
                 </h3>
                 <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">{t('member.transparencyDesc')}</p>
@@ -1492,29 +1507,29 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <section className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <ImageIcon size={20} className="text-[#0B7659] dark:text-[#6CD0A9]" />
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('member.galleryHeading')}
                 </h2>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {publishedGallery.map((asset) => (
                   <div
                     key={asset.id}
-                    className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                    className="sacred-surface rounded-xl overflow-hidden flex flex-col"
                   >
                     <div className="bg-[#EAF3EF] dark:bg-[#11241C] border-b border-[#D6E5DC] dark:border-[#294638]">
                       <SmartImage
                         src={asset.url}
                         alt={getLocalizedField(lang, asset.titlePt, asset.titleEn)}
                         mode="contain"
-                        imgClassName="max-h-72 w-full"
+                        imgClassName="max-h-52 w-full"
                         onOpenFull={(info) =>
                           openMediaPreview(asset, info.resolvedUrl, info.width, info.height)
                         }
                       />
                     </div>
                     <div className="p-4 space-y-1">
-                      <h3 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                      <h3 className="font-display text-[14px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                         {getLocalizedField(lang, asset.titlePt, asset.titleEn)}
                       </h3>
                       {(asset.descriptionPt || asset.descriptionEn) && (
@@ -1533,14 +1548,14 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
 
       {/* TAB: MY PROFILE & PASSWORD CHANGE */}
       {activeTab === 'profile' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 items-start">
           {/* Edit permitted profile fields */}
           <form
             onSubmit={handleSaveProfile}
-            className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#075B46]"
+            className="sacred-surface rounded-xl p-3.5 space-y-2 border-t-4 border-t-[#075B46]"
           >
             <div className="space-y-1">
-              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
+              <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
                 <UserIcon size={20} className="text-[#075B46] dark:text-[#57C99E]" />
                 <span>{t('member.profileTitle')}</span>
               </h2>
@@ -1554,7 +1569,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5] mb-1">
                   {t('adminLogin.emailLabel')}
                 </label>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#DCECE5] dark:bg-[#11241C] text-sm text-[#64766D] dark:text-[#B6C9BE]">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#DCECE5] dark:bg-[#11241C] text-sm text-[#64766D] dark:text-[#B6C9BE]">
                   <span className="truncate">{currentUser.email}</span>
                   <span
                     className={cn(
@@ -1630,7 +1645,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="submit"
               disabled={savingProfile || memberProfile?.status === 'inactive'}
-              className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+              className="px-3.5 min-h-[38px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
             >
               {savingProfile ? t('common.saving') : t('common.save')}
             </button>
@@ -1639,10 +1654,10 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
           {/* Change own password */}
           <form
             onSubmit={handleChangeMemberPassword}
-            className="sacred-surface rounded-3xl p-5 sm:p-7 space-y-5 border-t-4 border-t-[#0B7659]"
+            className="sacred-surface rounded-xl p-3.5 space-y-2 border-t-4 border-t-[#0B7659]"
           >
             <div className="space-y-1">
-              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
+              <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] flex items-center gap-2">
                 <KeyRound size={20} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                 <span>{t('member.changePasswordTitle')}</span>
               </h2>
@@ -1654,7 +1669,7 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             {pwdError && (
               <div
                 role="alert"
-                className="rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-3 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
+                className="rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 px-4 py-1.5 text-xs sm:text-sm text-[#9B2C2C] dark:text-red-200 flex items-start gap-2.5"
               >
                 <ShieldAlert size={16} className="shrink-0 mt-0.5 text-[#B83232] dark:text-red-300" />
                 <span>{pwdError}</span>
@@ -1779,15 +1794,15 @@ export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavi
             <button
               type="submit"
               disabled={changingPwd}
-              className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+              className="px-3.5 min-h-[38px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
             >
               {changingPwd ? t('common.saving') : t('member.changePasswordBtn')}
             </button>
           </form>
 
-          <div className="lg:col-span-2 sacred-surface rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="lg:col-span-2 sacred-surface rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('theme.label')}
               </h3>
               <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE]">

@@ -77,7 +77,7 @@ export const SyncStatusBadge: React.FC<SyncStatusBadgeProps> = ({
       aria-live="polite"
       title={title}
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap shrink-0',
+        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold whitespace-nowrap shrink-0',
         tone === 'dark' ? config.darkClass : config.lightClass,
         className
       )}

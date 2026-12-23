@@ -65,42 +65,42 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           logoImageUrl={siteContent.logoImageUrl}
           variant="watermark"
           tone="dark-bg"
-          className="w-64 h-64 sm:w-80 sm:h-80 opacity-[0.06]"
+          className="w-40 h-40 sm:w-48 sm:h-48 opacity-[0.06]"
         />
       </div>
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-          <div className="md:col-span-5 space-y-4">
-            <div className="flex items-center gap-3.5">
+      <div className="relative max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-6 sm:py-7">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <div className="md:col-span-5 space-y-2.5">
+            <div className="flex items-center gap-2.5">
               <MinistryLogo
                 logoImageUrl={siteContent.logoImageUrl}
                 size="md"
                 variant="medallion"
               />
               <div>
-                <h2 className="font-display text-2xl font-bold text-white leading-tight">
+                <h2 className="font-display text-base sm:text-lg font-bold text-white leading-tight">
                   {t('brand.name')}
                 </h2>
-                <p className="text-xs tracking-[0.2em] uppercase text-[#E2C879] font-semibold mt-0.5">
+                <p className="text-[11px] tracking-[0.16em] uppercase text-[#E2C879] font-semibold mt-0.5">
                   {slogan}
                 </p>
               </div>
             </div>
-            <p className="text-sm text-[#DCECE5] leading-relaxed max-w-md">{subtitle}</p>
+            <p className="text-xs text-[#DCECE5] leading-relaxed max-w-md">{subtitle}</p>
           </div>
 
           <div className="md:col-span-4">
-            <h3 className="text-xs uppercase tracking-[0.18em] text-[#E2C879] font-semibold mb-4">
+            <h3 className="text-[11px] uppercase tracking-[0.16em] text-[#E2C879] font-semibold mb-2">
               {t('footer.navigation')}
             </h3>
-            <ul className="grid grid-cols-2 gap-y-1 gap-x-4 text-sm">
+            <ul className="grid grid-cols-2 gap-y-0.5 gap-x-3 text-xs">
               {links.map((link) => (
                 <li key={link.id}>
                   <button
                     type="button"
                     onClick={() => onNavigate(link.id)}
-                    className="min-h-[44px] flex items-center text-[#DCECE5] hover:text-[#E2C879] transition-colors text-left"
+                    className="min-h-[30px] flex items-center text-[#DCECE5] hover:text-[#E2C879] transition-colors text-left"
                   >
                     {link.label}
                   </button>
@@ -109,21 +109,21 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             </ul>
           </div>
 
-          <div className="md:col-span-3 space-y-4">
-            <h3 className="text-xs uppercase tracking-[0.18em] text-[#E2C879] font-semibold">
+          <div className="md:col-span-3 space-y-2.5">
+            <h3 className="text-[11px] uppercase tracking-[0.16em] text-[#E2C879] font-semibold">
               {t('footer.connect')}
             </h3>
-            <div className="space-y-2.5 text-sm text-[#DCECE5]">
-              <div className="flex items-start gap-2.5">
-                <MapPin size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
+            <div className="space-y-1.5 text-xs text-[#DCECE5]">
+              <div className="flex items-start gap-2">
+                <MapPin size={14} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span>{address || `[${t('contact.notConfigured')}]`}</span>
               </div>
-              <div className="flex items-start gap-2.5">
-                <Phone size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2">
+                <Phone size={14} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span>{siteContent.contactPhone || `[${t('contact.notConfigured')}]`}</span>
               </div>
-              <div className="flex items-start gap-2.5">
-                <Mail size={16} className="text-[#E2C879] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2">
+                <Mail size={14} className="text-[#E2C879] shrink-0 mt-0.5" />
                 <span className="break-all">{siteContent.contactEmail || `[${t('contact.notConfigured')}]`}</span>
               </div>
             </div>
@@ -131,15 +131,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate(isAdmin || hasFinanceAccess ? 'admin' : 'admin-login')}
-              className="inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl border border-[#C9A227]/50 bg-white/5 text-[#FBF5E3] hover:bg-white/10 text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg border border-[#C9A227]/50 bg-white/5 text-[#FBF5E3] hover:bg-white/10 text-xs font-semibold transition-colors"
             >
-              <ShieldCheck size={14} className="text-[#E2C879]" />
+              <ShieldCheck size={13} className="text-[#E2C879]" />
               <span>{t('footer.adminLink')}</span>
             </button>
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B6C9BE]">
+        <div className="mt-5 pt-3.5 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#B6C9BE]">
           <p>
             © {new Date().getFullYear()} {t('brand.name')}. {t('footer.rights')}
           </p>

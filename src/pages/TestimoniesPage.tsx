@@ -61,38 +61,38 @@ export const TestimoniesPage: React.FC = () => {
   };
 
   const inputClass =
-    'w-full px-4 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-4 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12 sm:space-y-14">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5 sm:space-y-4">
       <header className="max-w-3xl space-y-3">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
           {t('testimonies.eyebrow')}
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
+        <h1 className="font-display text-lg sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
           {t('testimonies.title')}
         </h1>
-        <p className="text-base sm:text-lg text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+        <p className="text-[13px] sm:text-[14px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('testimonies.subtitle')}
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
         {/* Approved Testimony Gallery */}
-        <section className="lg:col-span-7 space-y-6">
+        <section className="lg:col-span-7 space-y-2.5">
           <div className="flex items-center gap-2.5">
             <Sparkles size={20} className="text-[#C9A227] dark:text-[#D6B34A]" />
-            <h2 className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h2 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
               {t('testimonies.galleryTitle')}
             </h2>
           </div>
 
           {approvedTestimonies.length === 0 ? (
-            <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+            <div className="sacred-surface rounded-xl p-4 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
               {t('testimonies.emptyGallery')}
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-2">
               {approvedTestimonies.map((item) => {
                 const title = getLocalizedField(lang, item.titlePt, item.titleEn);
                 const story = getLocalizedField(lang, item.storyPt, item.storyEn);
@@ -100,13 +100,13 @@ export const TestimoniesPage: React.FC = () => {
                 return (
                   <article
                     key={item.id}
-                    className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-4 border-t-2 border-t-[#075B46]/70 hover:border-[#075B46]/40 transition-colors"
+                    className="sacred-surface rounded-xl p-3.5 space-y-4 border-t-2 border-t-[#075B46]/70 hover:border-[#075B46]/40 transition-colors"
                   >
                     <Quote size={24} className="text-[#C9A227] dark:text-[#D6B34A]" />
-                    <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                    <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                       {title}
                     </h3>
-                    <p className="text-sm sm:text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
+                    <p className="text-[13px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
                       {story}
                     </p>
                     <div className="pt-3 border-t border-[#D6E5DC] dark:border-[#294638] flex items-center justify-between text-xs text-[#64766D] dark:text-[#B6C9BE]">
@@ -126,15 +126,15 @@ export const TestimoniesPage: React.FC = () => {
         </section>
 
         {/* Testimony Submission Form */}
-        <section className="lg:col-span-5 sacred-surface rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+        <section className="lg:col-span-5 sacred-surface rounded-xl p-3.5 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#075B46] to-[#0B7659]" />
 
           {submitted ? (
-            <div className="py-6 text-center space-y-4">
+            <div className="py-3 text-center space-y-4">
               <div className="w-14 h-14 rounded-full bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={30} />
               </div>
-              <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('testimonies.successTitle')}
               </h2>
               <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
@@ -143,15 +143,15 @@ export const TestimoniesPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSubmitted(false)}
-                className="px-5 min-h-[44px] py-2.5 rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
+                className="px-3 min-h-[36px] py-2.5 rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
               >
                 {t('testimonies.submitAnother')}
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-2" noValidate>
               <div className="space-y-1.5 pb-3 border-b border-[#D6E5DC] dark:border-[#294638]">
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('testimonies.formTitle')}
                 </h2>
                 <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
@@ -220,14 +220,14 @@ export const TestimoniesPage: React.FC = () => {
                   value={storyPt}
                   onChange={(e) => setStoryPt(e.target.value)}
                   placeholder={t('testimonies.storyPlaceholder')}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
+                  className="w-full px-4 py-2.5 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[48px] py-3 rounded-xl brand-gradient-primary text-white font-semibold text-sm disabled:opacity-60 transition-all shadow-sm"
+                className="w-full min-h-[38px] py-1.5 rounded-xl brand-gradient-primary text-white font-semibold text-sm disabled:opacity-60 transition-all shadow-sm"
               >
                 {submitting ? t('testimonies.submitting') : t('testimonies.submit')}
               </button>

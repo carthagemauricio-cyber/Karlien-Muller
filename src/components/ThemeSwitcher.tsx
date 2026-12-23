@@ -78,7 +78,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
               aria-checked={active}
               onClick={() => setMode(id)}
               className={cn(
-                'inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 min-h-[42px] sm:min-h-[38px] rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer min-w-0',
+                'inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[34px] sm:min-h-[32px] rounded-md text-[11px] font-semibold transition-all cursor-pointer min-w-0',
                 active
                   ? 'bg-[#075B46] text-white dark:bg-[#16805E] dark:text-[#F4F8F5] shadow-xs ring-1 ring-[#C9A227]/40'
                   : tone === 'dark'
@@ -112,8 +112,8 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
         aria-label={`${t('theme.label')}: ${activeLabel}`}
         title={t('theme.tooltip')}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0',
-          iconOnly ? 'w-10 h-10 sm:w-11 sm:h-11' : 'px-2.5 sm:px-3 min-h-[42px] sm:min-h-[44px]',
+          'inline-flex items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0',
+          iconOnly ? 'w-8 h-8 sm:w-9 sm:h-9' : 'px-2.5 min-h-[34px]',
           tone === 'dark'
             ? 'border-white/20 bg-white/10 text-white hover:bg-white/15'
             : 'border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
@@ -157,7 +157,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                   setOpen(false);
                 }}
                 className={cn(
-                  'w-full flex items-center justify-between px-3 py-2.5 min-h-[42px] text-sm rounded-lg transition-colors text-left cursor-pointer',
+                  'w-full flex items-center justify-between px-2.5 py-1.5 min-h-[36px] text-xs rounded-md transition-colors text-left cursor-pointer',
                   active
                     ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
                     : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'

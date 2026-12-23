@@ -36,7 +36,7 @@ interface EmptyChartProps {
 }
 
 const EmptyChartState: React.FC<EmptyChartProps> = ({ message }) => (
-  <div className="h-56 flex items-center justify-center rounded-2xl border border-dashed border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] px-6 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+  <div className="h-36 flex items-center justify-center rounded-xl border border-dashed border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] px-3 text-center text-xs text-[#64766D] dark:text-[#B6C9BE]">
     {message}
   </div>
 );
@@ -87,10 +87,10 @@ export const InteractiveDualBarChart: React.FC<{
   const activeItem = hoveredIdx !== null && slice[hoveredIdx] ? slice[hoveredIdx] : null;
 
   return (
-    <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
+    <div className="sacred-surface rounded-xl p-3 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+          <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
           {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs text-[#243B32] dark:text-[#F4F8F5] shrink-0">
@@ -137,7 +137,7 @@ export const InteractiveDualBarChart: React.FC<{
           <div className="w-full overflow-x-auto pb-1">
             <svg
               viewBox={`0 0 ${Math.max(420, slice.length * 64 + 60)} 220`}
-              className="w-full min-w-[360px] h-56 select-none"
+              className="w-full min-w-[340px] h-44 select-none"
               role="img"
               aria-label={title}
             >
@@ -280,9 +280,9 @@ export const InteractiveLineBarChart: React.FC<{
       : '';
 
   return (
-    <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
+    <div className="sacred-surface rounded-xl p-3 space-y-4">
       <div>
-        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+        <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
         {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
       </div>
 
@@ -310,7 +310,7 @@ export const InteractiveLineBarChart: React.FC<{
           <div className="w-full overflow-x-auto pb-1">
             <svg
               viewBox={`0 0 ${width} 215`}
-              className="w-full min-w-[340px] h-52 select-none"
+              className="w-full min-w-[320px] h-40 select-none"
               role="img"
               aria-label={title}
             >
@@ -469,18 +469,18 @@ export const ExpenseCategoryDonutChart: React.FC<{
   const active = hoveredIdx !== null && slices[hoveredIdx] ? slices[hoveredIdx] : null;
 
   return (
-    <div className="sacred-surface rounded-2xl p-5 sm:p-6 space-y-4">
+    <div className="sacred-surface rounded-xl p-3 space-y-4">
       <div>
-        <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
+        <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">{title}</h3>
         {subtitle && <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">{subtitle}</p>}
       </div>
 
       {slices.length === 0 ? (
         <EmptyChartState message={emptyText} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
           <div className="md:col-span-5 flex items-center justify-center">
-            <div className="relative w-48 h-48">
+            <div className="relative w-36 h-36 sm:w-40 sm:h-40">
               <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90">
                 <circle
                   cx="90"
@@ -512,7 +512,7 @@ export const ExpenseCategoryDonutChart: React.FC<{
                   );
                 })}
               </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-5 pointer-events-none">
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE] truncate max-w-[120px]">
                   {active
                     ? getFinanceCategoryLabel(active.category, lang)
@@ -532,7 +532,7 @@ export const ExpenseCategoryDonutChart: React.FC<{
             </div>
           </div>
 
-          <div className="md:col-span-7 space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+          <div className="md:col-span-7 space-y-1 max-h-44 overflow-y-auto custom-scrollbar pr-1">
             {slices.map((slice, idx) => (
               <button
                 key={slice.category}

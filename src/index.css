@@ -104,7 +104,7 @@
   --status-success: #16805E;
   --status-warning: #D99A27;
   --status-error: #D64545;
-  --shadow-card: 0 12px 32px -16px rgba(6, 69, 54, 0.14);
+  --shadow-card: 0 2px 10px -4px rgba(6, 69, 54, 0.12);
   --scrollbar-thumb: rgba(7, 91, 70, 0.24);
   --scrollbar-thumb-hover: rgba(7, 91, 70, 0.42);
 }
@@ -128,7 +128,7 @@
   --status-success: #16805E;
   --status-warning: #D99A27;
   --status-error: #D64545;
-  --shadow-card: 0 16px 36px -18px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 4px 16px -6px rgba(0, 0, 0, 0.45);
   --scrollbar-thumb: rgba(214, 179, 74, 0.28);
   --scrollbar-thumb-hover: rgba(214, 179, 74, 0.46);
 }
@@ -141,6 +141,8 @@ html {
 
 body {
   font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
   background-color: var(--bg-main);
   color: var(--text-primary);
   overflow-x: clip;
@@ -287,8 +289,8 @@ body {
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;

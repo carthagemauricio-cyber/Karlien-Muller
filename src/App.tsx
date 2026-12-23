@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { ChurchProvider, useChurchStore } from './store';
 import { ThemeProvider, useTheme } from './lib/theme';
+import { TranslationProvider, useTranslationEngine } from './lib/translationProvider';
 import { PublicSection } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MinistryLogo } from './components/MinistryLogo';
@@ -90,6 +91,8 @@ const ThemedToaster: React.FC = () => {
 
 const AppShell: React.FC = () => {
   const { t, i18n } = useTranslation();
+  // Subscribe to dynamic translation updates so all getLocalizedField() calls refresh live
+  useTranslationEngine();
   const { authReady, adminAuthState, siteContent } = useChurchStore();
   const [activeSection, setActiveSection] = useState<PublicSection>(getInitialSection);
   const [gmpQuotaExceeded, setGmpQuotaExceeded] = useState(false);
@@ -222,10 +225,12 @@ export function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <ChurchProvider>
-          <ThemedToaster />
-          <AppShell />
-        </ChurchProvider>
+        <TranslationProvider>
+          <ChurchProvider>
+            <ThemedToaster />
+            <AppShell />
+          </ChurchProvider>
+        </TranslationProvider>
       </ThemeProvider>
     </ErrorBoundary>
   );

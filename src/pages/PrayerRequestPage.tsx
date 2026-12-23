@@ -64,28 +64,28 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
   };
 
   const inputClass =
-    'w-full px-4 py-3 min-h-[48px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-4 py-1.5 min-h-[38px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10 sm:space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5">
       <header className="max-w-3xl space-y-3">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
           {t('prayer.eyebrow')}
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
+        <h1 className="font-display text-lg sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
           {t('prayer.title')}
         </h1>
-        <p className="text-base sm:text-lg text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+        <p className="text-[13px] sm:text-[14px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('prayer.subtitle')}
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 sacred-surface rounded-3xl p-5 sm:p-10 space-y-5 relative overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-7 sacred-surface rounded-xl p-3 sm:p-4 space-y-2 relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#075B46] to-[#0B7659]" />
 
           {currentUser ? (
-            <div className="rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#16805E]/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#16805E]/30 px-4 py-1.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] min-w-0">
                 <UserCheck size={17} className="text-[#075B46] dark:text-[#57C99E] shrink-0" />
                 <span className="truncate font-medium">
@@ -98,14 +98,14 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
                 <button
                   type="button"
                   onClick={() => onNavigate('member')}
-                  className="px-4 min-h-[44px] rounded-xl bg-white dark:bg-[#193328] border border-[#075B46]/30 dark:border-[#16805E]/40 text-xs font-bold text-[#075B46] dark:text-[#57C99E] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] shrink-0"
+                  className="px-4 min-h-[36px] rounded-xl bg-white dark:bg-[#193328] border border-[#075B46]/30 dark:border-[#16805E]/40 text-xs font-bold text-[#075B46] dark:text-[#57C99E] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] shrink-0"
                 >
                   {t('nav.member')}
                 </button>
               )}
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#0B7659]/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl bg-[#DCECE5] dark:bg-[#11241C] border border-[#0B7659]/20 px-4 py-1.5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
                 {t('prayer.optionalSignInHint')}
               </p>
@@ -118,7 +118,7 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
                     window.location.hash = '#member';
                   }
                 }}
-                className="px-4 min-h-[44px] rounded-xl border border-[#0B7659]/30 dark:border-[#16805E]/40 bg-white dark:bg-[#193328] text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] shrink-0"
+                className="px-4 min-h-[36px] rounded-xl border border-[#0B7659]/30 dark:border-[#16805E]/40 bg-white dark:bg-[#193328] text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] shrink-0"
               >
                 {t('member.signInBtn')}
               </button>
@@ -126,21 +126,21 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
           )}
 
           {submitted ? (
-            <div className="py-8 text-center space-y-5">
+            <div className="py-3.5 text-center space-y-2">
               <div className="w-16 h-16 rounded-full bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mx-auto">
                 <CheckCircle2 size={34} />
               </div>
-              <h2 className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h2 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('prayer.successTitle')}
               </h2>
-              <p className="text-base text-[#243B32] dark:text-[#F4F8F5] max-w-md mx-auto leading-relaxed">
+              <p className="text-[13px] text-[#243B32] dark:text-[#F4F8F5] max-w-md mx-auto leading-relaxed">
                 {t('prayer.successBody')}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => setSubmitted(false)}
-                  className="px-6 min-h-[48px] rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
+                  className="px-3.5 min-h-[38px] rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
                 >
                   {t('prayer.sendAnother')}
                 </button>
@@ -148,7 +148,7 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
                   <button
                     type="button"
                     onClick={() => onNavigate('member')}
-                    className="px-6 min-h-[48px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors"
+                    className="px-3.5 min-h-[38px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-semibold hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors"
                   >
                     {t('nav.member')}
                   </button>
@@ -156,12 +156,12 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-2.5" noValidate>
               <div className="flex items-center gap-3 pb-4 border-b border-[#D6E5DC] dark:border-[#294638]">
                 <div className="w-10 h-10 rounded-xl bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center shrink-0">
                   <HeartHandshake size={20} />
                 </div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {t('prayer.formTitle')}
                 </h2>
               </div>
@@ -212,11 +212,11 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
                   value={requestText}
                   onChange={(e) => setRequestText(e.target.value)}
                   placeholder={t('prayer.requestPlaceholder')}
-                  className="w-full px-4 py-3 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
+                  className="w-full px-4 py-1.5 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
                 />
               </div>
 
-              <label className="flex items-start gap-3 cursor-pointer p-4 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] min-h-[48px]">
+              <label className="flex items-start gap-3 cursor-pointer p-4 rounded-xl bg-[#EAF3EF] dark:bg-[#11241C] border border-[#D6E5DC] dark:border-[#294638] min-h-[38px]">
                 <input
                   type="checkbox"
                   checked={consentAccepted}
@@ -231,7 +231,7 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full sm:w-auto px-8 min-h-[48px] py-3.5 rounded-xl brand-gradient-primary text-white font-semibold text-sm disabled:opacity-60 transition-all shadow-sm"
+                className="w-full sm:w-auto px-4 min-h-[38px] py-2 rounded-xl brand-gradient-primary text-white font-semibold text-sm disabled:opacity-60 transition-all shadow-sm"
               >
                 {submitting ? t('prayer.submitting') : t('prayer.submit')}
               </button>
@@ -240,11 +240,11 @@ export const PrayerRequestPage: React.FC<PrayerRequestPageProps> = ({ onNavigate
         </div>
 
         {/* Pastoral Privacy Assurance */}
-        <aside className="lg:col-span-5 space-y-6">
-          <div className="sacred-surface rounded-3xl p-6 sm:p-8 space-y-5 bg-[#EAF3EF] dark:bg-[#11241C] border-t-4 border-t-[#C9A227]">
+        <aside className="lg:col-span-5 space-y-2.5">
+          <div className="sacred-surface rounded-xl p-3.5 space-y-2 bg-[#EAF3EF] dark:bg-[#11241C] border-t-4 border-t-[#C9A227]">
             <div className="flex items-center gap-3 text-[#0B7659] dark:text-[#6CD0A9]">
               <Lock size={20} />
-              <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 {t('prayer.promiseTitle')}
               </h3>
             </div>

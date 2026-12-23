@@ -491,7 +491,7 @@ export const AdminMediaManager: React.FC = () => {
   }, [sectionSlots, filter, searchQuery, healthMap]);
 
   const inputClass =
-    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
   const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#243B32] mb-1';
 
   return (
@@ -499,7 +499,7 @@ export const AdminMediaManager: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+          <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
             {t('admin.tabMedia')}
           </h2>
           <p className="text-xs sm:text-sm text-[#64766D] dark:text-[#B6C9BE] mt-1">
@@ -512,7 +512,7 @@ export const AdminMediaManager: React.FC = () => {
             type="button"
             disabled={scanningAll}
             onClick={runHealthScan}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-xs sm:text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[36px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-xs sm:text-sm font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
           >
             <Activity size={16} className={scanningAll ? 'animate-pulse text-[#0B7659] dark:text-[#6CD0A9]' : 'text-[#0B7659] dark:text-[#6CD0A9]'} />
             <span>
@@ -528,7 +528,7 @@ export const AdminMediaManager: React.FC = () => {
               }
               setShowUploader((prev) => !prev);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white shadow-sm hover:opacity-95 text-xs sm:text-sm font-semibold"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[36px] rounded-xl brand-gradient-primary text-white shadow-sm hover:opacity-95 text-xs sm:text-sm font-semibold"
           >
             <Plus size={16} />
             <span>{t('admin.mediaUploadBtn')}</span>
@@ -538,37 +538,37 @@ export const AdminMediaManager: React.FC = () => {
 
       {/* Summary Diagnostics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#0B7659]">
+        <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#0B7659]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             Imagens na Nuvem
           </p>
-          <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
+          <p className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
             {mediaAssets.length}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#075B46]">
+        <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#075B46]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             {t('common.published')}
           </p>
-          <p className="font-display text-3xl font-bold text-[#075B46] dark:text-[#57C99E] font-mono-tabular">
+          <p className="font-display text-lg font-bold text-[#075B46] dark:text-[#57C99E] font-mono-tabular">
             {publishedAssetCount}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#C9A227]">
+        <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#C9A227]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             {t('common.draft')} / {t('admin.statusArchived')}
           </p>
-          <p className="font-display text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
+          <p className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
             {draftAssetCount} / {archivedAssetCount}
           </p>
         </div>
-        <div className="sacred-surface rounded-2xl p-4 space-y-1 border-t-4 border-t-[#243B32]">
+        <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#243B32]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
             Espaços nas Secções ({sectionSlots.length})
           </p>
           <p
             className={cn(
-              'font-display text-2xl font-bold font-mono-tabular',
+              'font-display text-[16px] font-bold font-mono-tabular',
               brokenAssetCount + brokenSlotCount > 0 ? 'text-[#B83232] dark:text-red-300' : 'text-[#0B7659] dark:text-[#6CD0A9]'
             )}
           >
@@ -581,11 +581,11 @@ export const AdminMediaManager: React.FC = () => {
       {showUploader && (
         <form
           onSubmit={handleConfirmUpload}
-          className="sacred-surface rounded-3xl p-6 sm:p-7 space-y-5 border-[#0B7659]/40"
+          className="sacred-surface rounded-xl p-3.5 space-y-2 border-[#0B7659]/40"
         >
           <div className="flex items-center justify-between border-b border-[#D6E5DC] dark:border-[#294638] pb-3">
             <div>
-              <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                 Carregar e Pré-visualizar Imagem Antes de Publicar
               </h3>
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
@@ -598,17 +598,17 @@ export const AdminMediaManager: React.FC = () => {
                 clearPendingUpload();
                 setShowUploader(false);
               }}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
+              className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
               aria-label={t('common.cancel')}
             >
               <X size={18} />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
             {/* File & Live Uncropped Preview */}
             <div className="lg:col-span-5 space-y-3">
-              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl brand-gradient-primary hover:opacity-95 text-white text-xs sm:text-sm font-bold cursor-pointer transition-opacity shadow-sm">
+              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-1.5 min-h-[36px] rounded-xl brand-gradient-primary hover:opacity-95 text-white text-xs sm:text-sm font-bold cursor-pointer transition-opacity shadow-sm">
                 <Upload size={16} />
                 <span>
                   {pendingFile ? 'Escolher Outra Imagem' : 'Seleccionar Ficheiro (JPG, PNG, WebP)'}
@@ -623,11 +623,11 @@ export const AdminMediaManager: React.FC = () => {
               </label>
 
               {pendingPreviewUrl ? (
-                <div className="rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] overflow-hidden">
+                <div className="rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] overflow-hidden">
                   <img
                     src={pendingPreviewUrl}
                     alt={newTitle || 'Pré-visualização'}
-                    className="w-full h-auto max-h-80 object-contain block mx-auto"
+                    className="w-full h-auto max-h-52 object-contain block mx-auto"
                   />
                   <div className="p-3 bg-white dark:bg-[#193328] border-t border-[#D6E5DC] dark:border-[#294638] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
@@ -667,7 +667,7 @@ export const AdminMediaManager: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-[#C2D7CC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-8 text-center text-xs text-[#64766D] dark:text-[#B6C9BE] space-y-2">
+                <div className="rounded-xl border border-dashed border-[#C2D7CC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-3.5 text-center text-xs text-[#64766D] dark:text-[#B6C9BE] space-y-2">
                   <ImageIcon size={28} className="mx-auto text-[#0B7659] dark:text-[#6CD0A9]" />
                   <p>
                     Seleccione uma imagem para pré-visualizar o resultado final completo antes de publicar.
@@ -746,14 +746,14 @@ export const AdminMediaManager: React.FC = () => {
                     clearPendingUpload();
                     setShowUploader(false);
                   }}
-                  className="px-4 py-2.5 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
+                  className="px-4 py-2.5 min-h-[36px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={uploading || !pendingFile}
-                  className="px-6 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
+                  className="px-3.5 py-2.5 min-h-[36px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
                 >
                   {uploading
                     ? `A guardar (${uploadProgress}%)...`
@@ -770,7 +770,7 @@ export const AdminMediaManager: React.FC = () => {
       )}
 
       {/* Search & Filter Controls */}
-      <div className="sacred-surface rounded-2xl p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
+      <div className="sacred-surface rounded-xl p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
         <div className="flex flex-wrap gap-2">
           {(
             [
@@ -788,7 +788,7 @@ export const AdminMediaManager: React.FC = () => {
               type="button"
               onClick={() => setFilter(tab.id)}
               className={cn(
-                'px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors',
+                'px-3.5 py-2 min-h-[36px] rounded-xl text-xs font-semibold transition-colors',
                 filter === tab.id
                   ? 'brand-gradient-primary text-white shadow-sm'
                   : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/50'
@@ -799,7 +799,7 @@ export const AdminMediaManager: React.FC = () => {
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
+        <div className="relative w-full md:w-64">
           <Search
             size={15}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64766D] dark:text-[#B6C9BE]"
@@ -809,7 +809,7 @@ export const AdminMediaManager: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Pesquisar por título, ficheiro ou autor..."
-            className="w-full pl-9 pr-3.5 py-2 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
+            className="w-full pl-9 pr-3.5 py-2 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
           />
         </div>
       </div>
@@ -831,16 +831,16 @@ export const AdminMediaManager: React.FC = () => {
               setSavingMeta(false);
             }
           }}
-          className="sacred-surface rounded-3xl p-6 space-y-4 border-[#0B7659]/40"
+          className="sacred-surface rounded-xl p-3 space-y-4 border-[#0B7659]/40"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
               Editar Informações da Imagem
             </h3>
             <button
               type="button"
               onClick={() => setEditingAsset(null)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
+              className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
             >
               <X size={18} />
             </button>
@@ -911,14 +911,14 @@ export const AdminMediaManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setEditingAsset(null)}
-                className="px-4 py-2 min-h-[44px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
+                className="px-4 py-2 min-h-[36px] rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] text-sm font-semibold"
               >
                 {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={savingMeta}
-                className="px-5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
+                className="px-3 py-2 min-h-[36px] rounded-xl brand-gradient-primary text-white text-sm font-semibold shadow-sm"
               >
                 {savingMeta ? t('common.saving') : t('common.save')}
               </button>
@@ -930,16 +930,16 @@ export const AdminMediaManager: React.FC = () => {
       {/* Media Assets Library (All Uploaded & Published Images Across Admins) */}
       {filter !== 'sections' && (
         <section className="space-y-4">
-          <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+          <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
             Repositório de Imagens Originais ({filteredAssets.length})
           </h3>
 
           {filteredAssets.length === 0 ? (
-            <div className="sacred-surface rounded-2xl p-8 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+            <div className="sacred-surface rounded-xl p-3.5 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
               Nenhuma imagem encontrada nesta vista. Carregue uma imagem acima ou carregue imagens nas secções do painel.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
               {filteredAssets.map((asset) => {
                 const health = healthMap[`asset_${asset.id}`];
                 const isReplacing = replacingId === asset.id;
@@ -951,20 +951,24 @@ export const AdminMediaManager: React.FC = () => {
                 return (
                   <article
                     key={asset.id}
-                    className="sacred-surface rounded-3xl overflow-hidden flex flex-col"
+                    className="sacred-surface rounded-xl overflow-hidden flex flex-col"
                   >
                     <div className="w-full bg-[#DCECE5] dark:bg-[#11241C] border-b border-[#D6E5DC] dark:border-[#294638] overflow-hidden">
                       <SmartImage
                         src={asset.url}
-                        alt={asset.titlePt}
+                        alt={getLocalizedField(lang, asset.titlePt, asset.titleEn)}
                         disableFallback
                         cacheVersion={asset.updatedAt}
-                        imgClassName="max-h-[340px]"
+                        imgClassName="max-h-[200px]"
                         onOpenFull={() =>
                           setPreviewPayload({
                             url: asset.url,
-                            title: asset.titlePt,
-                            description: asset.descriptionPt,
+                            title: getLocalizedField(lang, asset.titlePt, asset.titleEn),
+                            description: getLocalizedField(
+                              lang,
+                              asset.descriptionPt,
+                              asset.descriptionEn
+                            ),
                             fileName: asset.fileName,
                             contentType: asset.contentType,
                             fileSizeBytes: asset.fileSizeBytes,
@@ -977,7 +981,7 @@ export const AdminMediaManager: React.FC = () => {
                       />
                     </div>
 
-                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
+                    <div className="p-3 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                           <span className="uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9]">
@@ -1023,12 +1027,12 @@ export const AdminMediaManager: React.FC = () => {
                           )}
                         </div>
 
-                        <h4 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-snug">
-                          {asset.titlePt}
+                        <h4 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5] leading-snug">
+                          {getLocalizedField(lang, asset.titlePt, asset.titleEn)}
                         </h4>
-                        {asset.descriptionPt && (
+                        {(asset.descriptionPt || asset.descriptionEn) && (
                           <p className="text-xs text-[#243B32] dark:text-[#F4F8F5] leading-relaxed line-clamp-3">
-                            {asset.descriptionPt}
+                            {getLocalizedField(lang, asset.descriptionPt, asset.descriptionEn)}
                           </p>
                         )}
 
@@ -1060,8 +1064,12 @@ export const AdminMediaManager: React.FC = () => {
                             onClick={() =>
                               setPreviewPayload({
                                 url: asset.url,
-                                title: asset.titlePt,
-                                description: asset.descriptionPt,
+                                title: getLocalizedField(lang, asset.titlePt, asset.titleEn),
+                                description: getLocalizedField(
+                                  lang,
+                                  asset.descriptionPt,
+                                  asset.descriptionEn
+                                ),
                                 fileName: asset.fileName,
                                 contentType: asset.contentType,
                                 fileSizeBytes: asset.fileSizeBytes,
@@ -1251,7 +1259,7 @@ export const AdminMediaManager: React.FC = () => {
         (filter === 'all' || filter === 'sections' || filter === 'broken' || filter === 'published') && (
         <section className="space-y-4 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
           <div>
-            <h3 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+            <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
               Imagens Vinculadas às Secções do Site ({filteredSlots.length})
             </h3>
             <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
@@ -1267,7 +1275,7 @@ export const AdminMediaManager: React.FC = () => {
               return (
                 <div
                   key={slot.key}
-                  className="sacred-surface rounded-2xl p-4 flex flex-col sm:flex-row gap-4 items-start"
+                  className="sacred-surface rounded-xl p-4 flex flex-col sm:flex-row gap-4 items-start"
                 >
                   <div className="w-full sm:w-36 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] shrink-0">
                     {hasUrl ? (
@@ -1323,7 +1331,7 @@ export const AdminMediaManager: React.FC = () => {
                       )}
                     </div>
 
-                    <h4 className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
+                    <h4 className="font-display text-[14px] font-bold text-[#243B32] dark:text-[#F4F8F5] truncate">
                       {slot.recordTitle}
                     </h4>
 

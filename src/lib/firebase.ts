@@ -40,7 +40,10 @@ import toast from 'react-hot-toast';
 import i18n from '../i18n/config';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { AdminUserRecord, MediaAsset, MediaAssetSection, MediaAssetStatus } from '../types';
-import { resolveEnglishFromPortuguese } from './autoTranslate';
+import {
+  registerTranslationAuthTokenProvider,
+  resolveEnglishFromPortuguese,
+} from './autoTranslate';
 import {
   extractFirestoreMediaAssetId,
   FIRESTORE_MEDIA_PREFIX,
@@ -54,6 +57,17 @@ import {
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const db = getFirestoreWithDb(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+
+// Attach current Firebase ID token (when signed in) to server-side translation calls
+registerTranslationAuthTokenProvider(async () => {
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+});
 
 async function configureAuthPersistence(): Promise<void> {
   const candidates = [
@@ -968,6 +982,33 @@ export async function uploadOriginalImageAsset(options: {
   }
 
   onProgress?.(100);
+
+  // Trigger non-blocking Gemini translation for newly uploaded media title & description
+  void import('./firestoreTranslate')
+    .then(({ scheduleBilingualDocTranslation }) => {
+      scheduleBilingualDocTranslation(
+        'media_assets',
+        assetId,
+        [
+          {
+            ptField: 'titlePt',
+            enField: 'titleEn',
+            ptValue: cleanTitlePt,
+            enValue: titleEn,
+            maxLen: 200,
+          },
+          {
+            ptField: 'descriptionPt',
+            enField: 'descriptionEn',
+            ptValue: cleanDescPt,
+            enValue: descriptionEn,
+            maxLen: 2000,
+          },
+        ],
+        'Church media gallery title and image description'
+      );
+    })
+    .catch(() => undefined);
 
   const nowIso = new Date().toISOString();
   const asset: MediaAsset = {

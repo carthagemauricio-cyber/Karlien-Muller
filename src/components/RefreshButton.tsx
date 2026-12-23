@@ -34,11 +34,11 @@ export const RefreshButton: React.FC<RefreshButtonProps> = ({
 
   const sizeClasses = iconOnly
     ? size === 'sm'
-      ? 'w-9 h-9 rounded-xl'
-      : 'w-10 h-10 sm:w-11 sm:h-11 rounded-xl'
+      ? 'w-8 h-8 rounded-lg'
+      : 'w-8 h-8 sm:w-9 sm:h-9 rounded-lg'
     : size === 'sm'
-      ? 'px-3 min-h-[38px] rounded-xl text-xs'
-      : 'px-3.5 min-h-[42px] sm:min-h-[44px] rounded-xl text-xs sm:text-sm';
+      ? 'px-2.5 min-h-[32px] rounded-lg text-[11px]'
+      : 'px-2.5 min-h-[34px] rounded-lg text-xs';
 
   return (
     <button

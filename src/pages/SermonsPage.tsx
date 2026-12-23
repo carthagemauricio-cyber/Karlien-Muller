@@ -61,24 +61,24 @@ export const SermonsPage: React.FC = () => {
   };
 
   const fieldClass =
-    'w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-base sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
+    'w-full px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-10">
-      <header className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5">
+      <header className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
         <div className="lg:col-span-7 space-y-3">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
             {t('sermons.eyebrow')}
           </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
             {t('sermons.title')}
           </h1>
-          <p className="text-base sm:text-lg text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+          <p className="text-[13px] sm:text-[14px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
             {t('sermons.subtitle')}
           </p>
         </div>
         <div className="lg:col-span-5">
-          <div className="rounded-2xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] shadow-md bg-[#EAF3EF] dark:bg-[#11241C]">
+          <div className="rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] shadow-md bg-[#EAF3EF] dark:bg-[#11241C]">
             <SmartImage
               src={BUNDLED_IMAGES.bibleTeaching}
               alt={t('sermons.title')}
@@ -88,7 +88,7 @@ export const SermonsPage: React.FC = () => {
         </div>
       </header>
 
-      <div className="sacred-surface rounded-2xl p-5 space-y-4">
+      <div className="sacred-surface rounded-xl p-3 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-6 relative">
             <Search
@@ -135,16 +135,16 @@ export const SermonsPage: React.FC = () => {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="sacred-surface rounded-3xl p-12 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+        <div className="sacred-surface rounded-xl p-4 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
           {t('sermons.noResults')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {filtered.map((sermon) => (
             <article
               key={sermon.id}
               className={cn(
-                'sacred-surface rounded-3xl p-7 flex flex-col justify-between space-y-5 hover:border-[#0B7659]/40 transition-colors',
+                'sacred-surface rounded-xl p-3.5 flex flex-col justify-between space-y-2 hover:border-[#0B7659]/40 transition-colors',
                 sermon.featured && 'border-t-4 border-t-[#C9A227]'
               )}
             >
@@ -159,7 +159,7 @@ export const SermonsPage: React.FC = () => {
                   )}
                 </div>
 
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-snug">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] leading-snug">
                   {getLocalizedField(lang, sermon.titlePt, sermon.titleEn)}
                 </h2>
 
@@ -187,7 +187,7 @@ export const SermonsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveSermon(sermon)}
-                    className="px-3.5 py-2 min-h-[44px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-[#0B7659] dark:text-[#6CD0A9] text-xs font-bold transition-colors"
+                    className="px-3.5 py-2 min-h-[36px] rounded-xl bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-[#0B7659] dark:text-[#6CD0A9] text-xs font-bold transition-colors"
                   >
                     {t('sermons.readStudy')}
                   </button>
@@ -196,7 +196,7 @@ export const SermonsPage: React.FC = () => {
                       href={sermon.mediaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3.5 py-2 min-h-[44px] rounded-xl brand-gradient-primary text-white text-xs font-semibold transition-all shadow-sm"
+                      className="inline-flex items-center gap-1 px-3.5 py-2 min-h-[36px] rounded-xl brand-gradient-primary text-white text-xs font-semibold transition-all shadow-sm"
                     >
                       <span>{t('sermons.watchOrListen')}</span>
                       <ExternalLink size={13} />
@@ -211,17 +211,17 @@ export const SermonsPage: React.FC = () => {
 
       {activeSermon && (
         <div
-          className="fixed inset-0 z-50 bg-[#064536]/70 dark:bg-[#0B1713]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-50 bg-[#064536]/70 dark:bg-[#0B1713]/80 backdrop-blur-sm flex items-center justify-center p-3"
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white dark:bg-[#193328] rounded-3xl border border-[#D6E5DC] dark:border-[#294638] max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-9 pb-safe space-y-5 shadow-2xl">
+          <div className="bg-white dark:bg-[#193328] rounded-xl border border-[#D6E5DC] dark:border-[#294638] max-w-2xl w-full max-h-[90dvh] overflow-y-auto p-3 sm:p-4 pb-safe space-y-2 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#075B46] dark:text-[#57C99E]">
                   {categoryLabels[activeSermon.category]}
                 </p>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#243B32] dark:text-[#F4F8F5] mt-1">
+                <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] mt-1">
                   {getLocalizedField(lang, activeSermon.titlePt, activeSermon.titleEn)}
                 </h2>
               </div>
@@ -229,7 +229,7 @@ export const SermonsPage: React.FC = () => {
                 type="button"
                 onClick={() => setActiveSermon(null)}
                 aria-label={t('sermons.closeReader')}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] shrink-0"
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] shrink-0"
               >
                 <X size={20} />
               </button>
@@ -251,7 +251,7 @@ export const SermonsPage: React.FC = () => {
               )}
             </div>
 
-            <p className="text-base text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
+            <p className="text-[13px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed whitespace-pre-line">
               {getLocalizedField(lang, activeSermon.summaryPt, activeSermon.summaryEn)}
             </p>
 
@@ -261,7 +261,7 @@ export const SermonsPage: React.FC = () => {
                   href={activeSermon.mediaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] font-bold text-sm hover:bg-[#8B6C12] transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-3 py-2.5 min-h-[36px] rounded-xl bg-[#C9A227] dark:bg-[#D6B34A] text-[#091B14] font-bold text-sm hover:bg-[#8B6C12] transition-colors"
                 >
                   <span>{t('sermons.watchOrListen')}</span>
                   <ExternalLink size={15} />
@@ -270,7 +270,7 @@ export const SermonsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveSermon(null)}
-                className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white text-sm font-semibold hover:bg-[#064536] dark:hover:bg-[#0B7659] transition-colors"
+                className="px-3 py-2.5 min-h-[36px] rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white text-sm font-semibold hover:bg-[#064536] dark:hover:bg-[#0B7659] transition-colors"
               >
                 {t('sermons.closeReader')}
               </button>

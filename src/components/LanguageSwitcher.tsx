@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { resetTranslationBackoff } from '../lib/autoTranslate';
 
 export const LanguageSwitcher: React.FC<{
   className?: string;
@@ -33,6 +34,7 @@ export const LanguageSwitcher: React.FC<{
   }, []);
 
   const changeLanguage = (lang: 'pt' | 'en') => {
+    resetTranslationBackoff();
     i18n.changeLanguage(lang);
     document.documentElement.lang = lang;
     setIsOpen(false);
@@ -46,7 +48,7 @@ export const LanguageSwitcher: React.FC<{
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={currentLang === 'pt' ? 'Idioma: Português (Moçambique)' : 'Language: English'}
-        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors text-xs sm:text-sm font-semibold whitespace-nowrap min-h-[40px] sm:min-h-[44px]"
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#C9A227]/60 hover:bg-[#EAF3EF] dark:hover:bg-[#11241C] transition-colors text-xs font-semibold whitespace-nowrap min-h-[34px]"
       >
         <Globe size={15} className="text-[#075B46] dark:text-[#D6B34A] shrink-0 hidden sm:inline" />
         <span>{currentLang === 'pt' ? '🇲🇿 PT' : '🇺🇸 EN'}</span>
@@ -73,7 +75,7 @@ export const LanguageSwitcher: React.FC<{
             type="button"
             onClick={() => changeLanguage('pt')}
             className={cn(
-              'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
+              'w-full flex items-center justify-between px-2.5 py-1.5 min-h-[36px] text-xs rounded-md transition-colors text-left',
               currentLang === 'pt'
                 ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
                 : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'
@@ -89,7 +91,7 @@ export const LanguageSwitcher: React.FC<{
             type="button"
             onClick={() => changeLanguage('en')}
             className={cn(
-              'w-full flex items-center justify-between px-3 py-2.5 min-h-[44px] text-sm rounded-lg transition-colors text-left',
+              'w-full flex items-center justify-between px-2.5 py-1.5 min-h-[36px] text-xs rounded-md transition-colors text-left',
               currentLang === 'en'
                 ? 'bg-[#DCECE5] dark:bg-[#16805E]/25 text-[#075B46] dark:text-[#E2C879] font-semibold'
                 : 'text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#EAF3EF] dark:hover:bg-[#11241C]'

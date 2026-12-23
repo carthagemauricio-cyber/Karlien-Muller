@@ -89,8 +89,8 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   if (variant === 'full-seal' && !imgFailed) {
     return (
       <div
-        className={`relative w-full max-w-[340px] rounded-2xl overflow-hidden bg-white border border-[#C9A227]/60 shadow-lg flex items-center justify-center ${
-          isOfficialSeal ? 'aspect-[11/10]' : 'p-2'
+        className={`relative w-full max-w-[220px] rounded-xl overflow-hidden bg-white border border-[#C9A227]/60 shadow-md flex items-center justify-center ${
+          isOfficialSeal ? 'aspect-[11/10]' : 'p-1.5'
         } ${className}`}
       >
         <img
@@ -101,7 +101,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
           className={
             isOfficialSeal
               ? 'w-full h-full object-cover'
-              : 'w-full h-auto max-h-[300px] object-contain block mx-auto'
+              : 'w-full h-auto max-h-[200px] object-contain block mx-auto'
           }
           style={
             isOfficialSeal
@@ -119,12 +119,12 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
 
   const dimensions =
     size === 'sm'
-      ? 'w-11 h-11'
+      ? 'w-8 h-8'
       : size === 'lg'
-        ? 'w-20 h-20'
+        ? 'w-14 h-14'
         : size === 'xl'
-          ? 'w-28 h-28'
-          : 'w-12 h-12';
+          ? 'w-20 h-20'
+          : 'w-10 h-10';
 
   if (!imgFailed) {
     return (

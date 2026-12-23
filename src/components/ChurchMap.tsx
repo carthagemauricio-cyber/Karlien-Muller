@@ -86,11 +86,11 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   if (!apiKey || quotaExceeded) {
     return (
-      <div className="h-[360px] w-full rounded-2xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] flex flex-col items-center justify-center p-6 text-center">
+      <div className="h-[360px] w-full rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] flex flex-col items-center justify-center p-3 text-center">
         <div className="w-12 h-12 rounded-full bg-[#DCECE5] dark:bg-[#11241C] text-[#075B46] dark:text-[#57C99E] flex items-center justify-center mb-3">
           <MapPin size={22} />
         </div>
-        <p className="font-display text-xl font-semibold text-[#243B32] dark:text-[#F4F8F5] mb-1">
+        <p className="font-display text-[15px] font-semibold text-[#243B32] dark:text-[#F4F8F5] mb-1">
           {title}
         </p>
         <p className="text-sm text-[#64766D] dark:text-[#B6C9BE] max-w-md mb-4">
@@ -102,7 +102,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
+          className="inline-flex items-center gap-2 px-3 py-2.5 min-h-[36px] rounded-xl brand-gradient-primary text-white text-sm font-semibold transition-all shadow-sm"
         >
           <span>{t('contact.mapDirections')}</span>
           <ExternalLink size={15} />
@@ -113,7 +113,7 @@ export const ChurchMap: React.FC<ChurchMapProps> = ({
 
   return (
     <div className="space-y-3">
-      <div className="h-[380px] md:h-[420px] w-full rounded-2xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] shadow-sm">
+      <div className="h-[380px] md:h-[420px] w-full rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] shadow-sm">
         <APIProvider apiKey={apiKey} libraries={['marker']}>
           <GoogleMap
             key={`${centerLat},${centerLng}`}

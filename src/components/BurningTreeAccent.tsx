@@ -3,11 +3,11 @@ import React from 'react';
 export const BurningTreeAccent: React.FC<{ className?: string }> = ({
   className = '',
 }) => (
-  <div className={`flex items-center justify-center gap-4 ${className}`} aria-hidden="true">
+  <div className={`flex items-center justify-center gap-2.5 ${className}`} aria-hidden="true">
     <span className="h-px flex-1 bg-gradient-to-r from-transparent via-[#075B46]/30 to-[#C9A227]/70" />
     <svg
-      width="28"
-      height="28"
+      width="20"
+      height="20"
       viewBox="0 0 40 40"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"

@@ -105,18 +105,18 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#064536]/80 dark:bg-[#0B1713]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[#064536]/80 dark:bg-[#0B1713]/80 backdrop-blur-sm flex items-center justify-center p-3"
       role="dialog"
       aria-modal="true"
       aria-labelledby="image-preview-modal-title"
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#193328] rounded-3xl border border-[#D6E5DC] dark:border-[#294638] max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl"
+        className="bg-white dark:bg-[#193328] rounded-xl border border-[#D6E5DC] dark:border-[#294638] max-w-5xl w-full max-h-[94vh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 sm:px-7 py-4 border-b border-[#D6E5DC] dark:border-[#294638] flex items-start justify-between gap-4 bg-[#EAF3EF] dark:bg-[#11241C]">
+        <div className="px-3.5 py-2 border-b border-[#D6E5DC] dark:border-[#294638] flex items-start justify-between gap-4 bg-[#EAF3EF] dark:bg-[#11241C]">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
               <Maximize2 size={13} />
@@ -137,7 +137,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
             </div>
             <h2
               id="image-preview-modal-title"
-              className="font-display text-xl sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] truncate"
+              className="font-display text-[15px] sm:text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] truncate"
             >
               {image.title}
             </h2>
@@ -152,14 +152,14 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar pré-visualização"
-            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5] shrink-0"
+            className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5] shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Zoom & View Mode Toolbar */}
-        <div className="px-5 sm:px-7 py-2.5 border-b border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-3.5 py-2.5 border-b border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -193,7 +193,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.max(50, z - 25))}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
+                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
                 aria-label="Diminuir zoom"
               >
                 <ZoomOut size={15} />
@@ -204,7 +204,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom((z) => Math.min(300, z + 25))}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
+                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
                 aria-label="Aumentar zoom"
               >
                 <ZoomIn size={15} />
@@ -212,7 +212,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               <button
                 type="button"
                 onClick={() => setZoom(100)}
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
+                className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
                 aria-label="Repor zoom a 100%"
               >
                 <RotateCcw size={15} />
@@ -222,14 +222,14 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
         </div>
 
         {/* Viewport */}
-        <div className="flex-1 overflow-auto bg-[#DCECE5] dark:bg-[#11241C] p-4 sm:p-6 flex items-center justify-center min-h-[320px]">
+        <div className="flex-1 overflow-auto bg-[#DCECE5] dark:bg-[#11241C] p-4 sm:p-3 flex items-center justify-center min-h-[320px]">
           {loading ? (
             <div className="flex flex-col items-center gap-3 text-sm text-[#64766D] dark:text-[#B6C9BE]">
               <div className="w-8 h-8 rounded-full border-2 border-[#075B46] border-t-transparent animate-spin" />
               <span>A carregar imagem em resolução completa...</span>
             </div>
           ) : failed || !resolvedUrl ? (
-            <div className="text-center space-y-2 p-6">
+            <div className="text-center space-y-2 p-3">
               <p className="text-sm font-semibold text-[#B83232] dark:text-red-300">
                 Não foi possível carregar esta imagem.
               </p>
@@ -238,7 +238,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               </p>
             </div>
           ) : previewMode === 'published-card' ? (
-            <div className="max-w-md w-full sacred-surface rounded-3xl overflow-hidden shadow-lg bg-white dark:bg-[#193328]">
+            <div className="max-w-md w-full sacred-surface rounded-xl overflow-hidden shadow-lg bg-white dark:bg-[#193328]">
               <div className="w-full bg-[#EAF3EF] dark:bg-[#11241C] border-b border-[#D6E5DC] dark:border-[#294638]">
                 <img
                   src={resolvedUrl}
@@ -247,8 +247,8 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   className="w-full h-auto max-w-full object-contain block mx-auto"
                 />
               </div>
-              <div className="p-5 space-y-1.5">
-                <h3 className="font-display text-xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+              <div className="p-3 space-y-1.5">
+                <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {image.title}
                 </h3>
                 {image.description && (
@@ -283,7 +283,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
         </div>
 
         {/* Description & Aspect-Ratio Verification Footer */}
-        <div className="px-5 sm:px-7 py-4 border-t border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-3.5 py-2 border-t border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             {image.description && (
               <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
@@ -321,7 +321,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                       setDownloading(false);
                     }
                   }}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                 >
                   <Download size={14} />
                   <span>{downloading ? 'A transferir...' : 'Transferir Original'}</span>
@@ -330,7 +330,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   href={resolvedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                 >
                   <ExternalLink size={14} />
                   <span>Abrir Original</span>
@@ -340,7 +340,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white text-xs font-semibold hover:bg-[#064536] dark:hover:bg-[#0B7659]"
+              className="min-h-[36px] px-4 py-2 rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white text-xs font-semibold hover:bg-[#064536] dark:hover:bg-[#0B7659]"
             >
               Fechar
             </button>

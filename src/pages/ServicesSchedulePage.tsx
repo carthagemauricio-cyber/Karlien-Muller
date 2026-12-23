@@ -33,15 +33,15 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-12">
+    <div className="max-w-7xl mx-auto px-4 sm:px-3.5 lg:px-4 py-4 sm:py-5 space-y-3.5">
       <header className="max-w-3xl space-y-3">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#075B46] dark:text-[#57C99E]">
           {t('services.eyebrow')}
         </p>
-        <h1 className="font-display text-4xl sm:text-5xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
+        <h1 className="font-display text-xl sm:text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5] leading-tight">
           {t('services.title')}
         </h1>
-        <p className="text-base sm:text-lg text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
+        <p className="text-[13px] sm:text-[14px] text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
           {t('services.subtitle')}
         </p>
       </header>
@@ -61,7 +61,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
             type="button"
             onClick={() => setFilter(tab.id)}
             className={cn(
-              'px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold transition-all',
+              'px-4 py-2.5 min-h-[36px] rounded-xl text-sm font-semibold transition-all',
               filter === tab.id
                 ? 'brand-gradient-primary text-white shadow-sm'
                 : 'bg-white dark:bg-[#193328] border border-[#D6E5DC] dark:border-[#294638] text-[#243B32] dark:text-[#F4F8F5] hover:border-[#0B7659]/40 hover:text-[#243B32]'
@@ -73,16 +73,16 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="sacred-surface rounded-3xl p-10 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
+        <div className="sacred-surface rounded-xl p-4 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
           {t('services.emptyState')}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {filtered.map((item) => (
             <article
               key={item.id}
               className={cn(
-                'sacred-surface rounded-3xl p-7 flex flex-col justify-between space-y-5 hover:border-[#0B7659]/40 transition-colors',
+                'sacred-surface rounded-xl p-3.5 flex flex-col justify-between space-y-2 hover:border-[#0B7659]/40 transition-colors',
                 item.isFeatured && 'border-t-4 border-t-[#C9A227]'
               )}
             >
@@ -91,7 +91,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
                   <span>{getCategoryLabel(item.category)}</span>
                   {item.isFeatured && <Sparkles size={15} className="text-[#C9A227] dark:text-[#D6B34A]" />}
                 </div>
-                <h2 className="font-display text-2xl font-bold text-[#243B32] dark:text-[#F4F8F5]">
+                <h2 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
                   {getLocalizedField(lang, item.titlePt, item.titleEn)}
                 </h2>
                 <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
@@ -124,7 +124,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
       )}
 
       {/* Link to Church Events */}
-      <div className="relative overflow-hidden rounded-3xl p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 brand-gradient-hero text-white shadow-lg">
+      <div className="relative overflow-hidden rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 brand-gradient-hero text-white shadow-lg">
         <div
           className="pointer-events-none select-none absolute -right-6 top-1/2 -translate-y-1/2 flex items-center justify-center"
           aria-hidden="true"
@@ -137,7 +137,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
           />
         </div>
         <div className="relative z-10 space-y-1.5">
-          <h3 className="font-display text-2xl sm:text-3xl font-bold text-white">
+          <h3 className="font-display text-[16px] sm:text-lg font-bold text-white">
             {t('services.eventsLinkTitle')}
           </h3>
           <p className="text-sm text-white/85">{t('services.eventsLinkDesc')}</p>
@@ -145,7 +145,7 @@ export const ServicesSchedulePage: React.FC<ServicesSchedulePageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('events')}
-          className="relative z-10 px-6 py-3 min-h-[44px] rounded-xl bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-bold hover:bg-[#FBF5E3] transition-colors shrink-0 shadow-sm"
+          className="relative z-10 px-3.5 py-1.5 min-h-[36px] rounded-xl bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] text-sm font-bold hover:bg-[#FBF5E3] transition-colors shrink-0 shadow-sm"
         >
           {t('services.eventsLinkBtn')}
         </button>

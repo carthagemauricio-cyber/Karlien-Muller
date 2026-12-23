@@ -60,7 +60,16 @@ import {
   uploadOriginalImageAsset,
   verifyAuthorizedAdmin,
 } from './lib/firebase';
-import { resolveEnglishFromPortuguese } from './lib/autoTranslate';
+import {
+  detectLikelyLanguage,
+  resolveEnglishFromPortuguese,
+  shouldSkipTranslation,
+  translateDynamicBatch,
+} from './lib/autoTranslate';
+import {
+  backfillExistingFirestoreTranslations,
+  scheduleBilingualDocTranslation,
+} from './lib/firestoreTranslate';
 import { extractFirestoreMediaAssetId } from './lib/imageUtils';
 import {
   buildPublicFinanceSummaryPayload,
@@ -2418,6 +2427,39 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => unsubscribe();
   }, [adminAuthenticated]);
 
+  // Safe background backfill: when an authorized admin loads existing Firestore
+  // records, identify any missing or stale wrong-language companion fields and
+  // persist real Gemini translations without overwriting original values.
+  useEffect(() => {
+    if (!adminAuthenticated || !hasFirestoreSeed) return undefined;
+    const timer = setTimeout(() => {
+      backfillExistingFirestoreTranslations({
+        siteContent,
+        announcements,
+        schedules,
+        sermons,
+        events,
+        books,
+        mediaAssets,
+        testimonies: allTestimonies,
+        publicFinanceSummary,
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [
+    adminAuthenticated,
+    hasFirestoreSeed,
+    siteContent,
+    announcements,
+    schedules,
+    sermons,
+    events,
+    books,
+    mediaAssets,
+    allTestimonies,
+    publicFinanceSummary,
+  ]);
+
   // --- Helper to get current Admin actor identity ---
   const getAdminActor = (): { uid: string; email: string; displayName: string } => {
     const u = auth.currentUser;
@@ -2532,6 +2574,23 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       })
     );
 
+    if (payload.transparencyNotePt) {
+      scheduleBilingualDocTranslation(
+        'finance_public',
+        'summary',
+        [
+          {
+            ptField: 'transparencyNotePt',
+            enField: 'transparencyNoteEn',
+            ptValue: payload.transparencyNotePt,
+            enValue: payload.transparencyNoteEn || '',
+            maxLen: 1200,
+          },
+        ],
+        'Church financial transparency note'
+      );
+    }
+
     return {
       ...payload,
       updatedAt: new Date().toISOString(),
@@ -2570,6 +2629,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const leadershipImageUrl = asString(content.leadershipImageUrl).trim().slice(0, 250000);
       const logoImageUrl = asString(content.logoImageUrl).trim().slice(0, 250000);
 
+      let savedEnSnapshot: Record<string, string> = {};
       await runTransaction(db, async (tx) => {
         const prevSnap = await tx.get(docRef);
         const prev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
@@ -2578,48 +2638,65 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const prevContent = prev as Partial<SiteContent>;
 
-        const payload = stripUndefined({
-          sloganPt,
+        savedEnSnapshot = {
           sloganEn: tr(sloganPt, prevContent.sloganPt, prevContent.sloganEn, 160),
-          heroTitlePt,
           heroTitleEn: tr(heroTitlePt, prevContent.heroTitlePt, prevContent.heroTitleEn, 200),
-          heroSubtitlePt,
           heroSubtitleEn: tr(heroSubtitlePt, prevContent.heroSubtitlePt, prevContent.heroSubtitleEn, 800),
-          welcomeTitlePt,
           welcomeTitleEn: tr(welcomeTitlePt, prevContent.welcomeTitlePt, prevContent.welcomeTitleEn, 200),
-          welcomeMessagePt,
           welcomeMessageEn: tr(welcomeMessagePt, prevContent.welcomeMessagePt, prevContent.welcomeMessageEn, 2500),
-          leadershipTitlePt,
           leadershipTitleEn: tr(leadershipTitlePt, prevContent.leadershipTitlePt, prevContent.leadershipTitleEn, 200),
-          leadershipMessagePt,
           leadershipMessageEn: tr(
             leadershipMessagePt,
             prevContent.leadershipMessagePt,
             prevContent.leadershipMessageEn,
             2500
           ),
-          aboutHistoryPt,
           aboutHistoryEn: tr(aboutHistoryPt, prevContent.aboutHistoryPt, prevContent.aboutHistoryEn, 4000),
-          aboutMissionPt,
           aboutMissionEn: tr(aboutMissionPt, prevContent.aboutMissionPt, prevContent.aboutMissionEn, 1500),
-          aboutVisionPt,
           aboutVisionEn: tr(aboutVisionPt, prevContent.aboutVisionPt, prevContent.aboutVisionEn, 1500),
-          aboutValuesPt,
           aboutValuesEn: tr(aboutValuesPt, prevContent.aboutValuesPt, prevContent.aboutValuesEn, 2500),
-          aboutObjectivesPt,
           aboutObjectivesEn: tr(
             aboutObjectivesPt,
             prevContent.aboutObjectivesPt,
             prevContent.aboutObjectivesEn,
             2500
           ),
-          leadershipTeamPt,
           leadershipTeamEn: tr(leadershipTeamPt, prevContent.leadershipTeamPt, prevContent.leadershipTeamEn, 2500),
+          contactAddressEn: tr(contactAddressPt, prevContent.contactAddressPt, prevContent.contactAddressEn, 300),
+        };
+
+        const payload = stripUndefined({
+          sloganPt,
+          sloganEn: savedEnSnapshot.sloganEn,
+          heroTitlePt,
+          heroTitleEn: savedEnSnapshot.heroTitleEn,
+          heroSubtitlePt,
+          heroSubtitleEn: savedEnSnapshot.heroSubtitleEn,
+          welcomeTitlePt,
+          welcomeTitleEn: savedEnSnapshot.welcomeTitleEn,
+          welcomeMessagePt,
+          welcomeMessageEn: savedEnSnapshot.welcomeMessageEn,
+          leadershipTitlePt,
+          leadershipTitleEn: savedEnSnapshot.leadershipTitleEn,
+          leadershipMessagePt,
+          leadershipMessageEn: savedEnSnapshot.leadershipMessageEn,
+          aboutHistoryPt,
+          aboutHistoryEn: savedEnSnapshot.aboutHistoryEn,
+          aboutMissionPt,
+          aboutMissionEn: savedEnSnapshot.aboutMissionEn,
+          aboutVisionPt,
+          aboutVisionEn: savedEnSnapshot.aboutVisionEn,
+          aboutValuesPt,
+          aboutValuesEn: savedEnSnapshot.aboutValuesEn,
+          aboutObjectivesPt,
+          aboutObjectivesEn: savedEnSnapshot.aboutObjectivesEn,
+          leadershipTeamPt,
+          leadershipTeamEn: savedEnSnapshot.leadershipTeamEn,
           contactPhone: asString(content.contactPhone).trim().slice(0, 80),
           contactWhatsApp: asString(content.contactWhatsApp).trim().slice(0, 80),
           contactEmail: asString(content.contactEmail).trim().slice(0, 160),
           contactAddressPt,
-          contactAddressEn: tr(contactAddressPt, prevContent.contactAddressPt, prevContent.contactAddressEn, 300),
+          contactAddressEn: savedEnSnapshot.contactAddressEn,
           mapLat: asFiniteNumber(content.mapLat),
           mapLng: asFiniteNumber(content.mapLng),
           socialFacebook: asString(content.socialFacebook).trim().slice(0, 300),
@@ -2633,6 +2710,28 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
         tx.set(docRef, payload);
       });
+
+      scheduleBilingualDocTranslation(
+        'site_content',
+        'main',
+        [
+          { ptField: 'sloganPt', enField: 'sloganEn', ptValue: sloganPt, enValue: savedEnSnapshot.sloganEn || '', maxLen: 160 },
+          { ptField: 'heroTitlePt', enField: 'heroTitleEn', ptValue: heroTitlePt, enValue: savedEnSnapshot.heroTitleEn || '', maxLen: 200 },
+          { ptField: 'heroSubtitlePt', enField: 'heroSubtitleEn', ptValue: heroSubtitlePt, enValue: savedEnSnapshot.heroSubtitleEn || '', maxLen: 800 },
+          { ptField: 'welcomeTitlePt', enField: 'welcomeTitleEn', ptValue: welcomeTitlePt, enValue: savedEnSnapshot.welcomeTitleEn || '', maxLen: 200 },
+          { ptField: 'welcomeMessagePt', enField: 'welcomeMessageEn', ptValue: welcomeMessagePt, enValue: savedEnSnapshot.welcomeMessageEn || '', maxLen: 2500 },
+          { ptField: 'leadershipTitlePt', enField: 'leadershipTitleEn', ptValue: leadershipTitlePt, enValue: savedEnSnapshot.leadershipTitleEn || '', maxLen: 200 },
+          { ptField: 'leadershipMessagePt', enField: 'leadershipMessageEn', ptValue: leadershipMessagePt, enValue: savedEnSnapshot.leadershipMessageEn || '', maxLen: 2500 },
+          { ptField: 'aboutHistoryPt', enField: 'aboutHistoryEn', ptValue: aboutHistoryPt, enValue: savedEnSnapshot.aboutHistoryEn || '', maxLen: 4000 },
+          { ptField: 'aboutMissionPt', enField: 'aboutMissionEn', ptValue: aboutMissionPt, enValue: savedEnSnapshot.aboutMissionEn || '', maxLen: 1500 },
+          { ptField: 'aboutVisionPt', enField: 'aboutVisionEn', ptValue: aboutVisionPt, enValue: savedEnSnapshot.aboutVisionEn || '', maxLen: 1500 },
+          { ptField: 'aboutValuesPt', enField: 'aboutValuesEn', ptValue: aboutValuesPt, enValue: savedEnSnapshot.aboutValuesEn || '', maxLen: 2500 },
+          { ptField: 'aboutObjectivesPt', enField: 'aboutObjectivesEn', ptValue: aboutObjectivesPt, enValue: savedEnSnapshot.aboutObjectivesEn || '', maxLen: 2500 },
+          { ptField: 'leadershipTeamPt', enField: 'leadershipTeamEn', ptValue: leadershipTeamPt, enValue: savedEnSnapshot.leadershipTeamEn || '', maxLen: 2500 },
+          { ptField: 'contactAddressPt', enField: 'contactAddressEn', ptValue: contactAddressPt, enValue: savedEnSnapshot.contactAddressEn || '', maxLen: 300 },
+        ],
+        'Church institutional site content and page headings'
+      );
 
       await Promise.all([
         syncMediaPublishedForUrl(heroImageUrl, true),
@@ -2668,6 +2767,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ? schedule.category
           : 'weekly';
 
+      let savedEn = { titleEn: titlePt, dayEn: dayPt, locationEn: locationPt, descriptionEn: descriptionPt };
       await runTransaction(db, async (tx) => {
         const prevSnap = await tx.get(docRef);
         const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
@@ -2676,28 +2776,35 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const prev = rawPrev as Partial<ChurchSchedule>;
 
+        savedEn = {
+          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 160),
+          dayEn: resolveEnglishFromPortuguese(dayPt, prev.dayPt, prev.dayEn).slice(0, 120),
+          locationEn: resolveEnglishFromPortuguese(
+            locationPt,
+            prev.locationPt,
+            prev.locationEn
+          ).slice(0, 200),
+          descriptionEn: resolveEnglishFromPortuguese(
+            descriptionPt,
+            prev.descriptionPt,
+            prev.descriptionEn
+          ).slice(0, 1500),
+        };
+
         tx.set(
           docRef,
           stripUndefined({
             id,
             category,
             titlePt,
-            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 160),
+            titleEn: savedEn.titleEn,
             dayPt,
-            dayEn: resolveEnglishFromPortuguese(dayPt, prev.dayPt, prev.dayEn).slice(0, 120),
+            dayEn: savedEn.dayEn,
             timeLabel: asString(schedule.timeLabel).trim().slice(0, 120),
             locationPt,
-            locationEn: resolveEnglishFromPortuguese(
-              locationPt,
-              prev.locationPt,
-              prev.locationEn
-            ).slice(0, 200),
+            locationEn: savedEn.locationEn,
             descriptionPt,
-            descriptionEn: resolveEnglishFromPortuguese(
-              descriptionPt,
-              prev.descriptionPt,
-              prev.descriptionEn
-            ).slice(0, 1500),
+            descriptionEn: savedEn.descriptionEn,
             isFeatured: Boolean(schedule.isFeatured),
             isPublished: schedule.isPublished !== false,
             order: typeof schedule.order === 'number' && Number.isFinite(schedule.order) ? schedule.order : 1,
@@ -2705,6 +2812,17 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       });
+      scheduleBilingualDocTranslation(
+        'church_schedules',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: savedEn.titleEn, maxLen: 160 },
+          { ptField: 'dayPt', enField: 'dayEn', ptValue: dayPt, enValue: savedEn.dayEn, maxLen: 120 },
+          { ptField: 'locationPt', enField: 'locationEn', ptValue: locationPt, enValue: savedEn.locationEn, maxLen: 200 },
+          { ptField: 'descriptionPt', enField: 'descriptionEn', ptValue: descriptionPt, enValue: savedEn.descriptionEn, maxLen: 1500 },
+        ],
+        'Church service and prayer schedule'
+      );
       await emitAdminSyncEvent('CONTENT_UPDATED', 'church_schedules', id, `Horário actualizado: ${titlePt}`);
     } catch (error) {
       handleSyncMutationError(error, OperationType.WRITE, `church_schedules/${id}`);
@@ -2733,6 +2851,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const titlePt = asString(announcement.titlePt).trim().slice(0, 180) || 'Comunicado';
       const contentPt = asString(announcement.contentPt).trim().slice(0, 2500);
 
+      let savedEn = { titleEn: titlePt, contentEn: contentPt };
       await runTransaction(db, async (tx) => {
         const prevSnap = await tx.get(docRef);
         const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
@@ -2741,17 +2860,22 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const prev = rawPrev as Partial<Announcement>;
 
+        savedEn = {
+          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 180),
+          contentEn: resolveEnglishFromPortuguese(contentPt, prev.contentPt, prev.contentEn).slice(
+            0,
+            2500
+          ),
+        };
+
         tx.set(
           docRef,
           stripUndefined({
             id,
             titlePt,
-            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 180),
+            titleEn: savedEn.titleEn,
             contentPt,
-            contentEn: resolveEnglishFromPortuguese(contentPt, prev.contentPt, prev.contentEn).slice(
-              0,
-              2500
-            ),
+            contentEn: savedEn.contentEn,
             priority: announcement.priority === 'important' ? 'important' : 'normal',
             publishedDate: asString(announcement.publishedDate).trim().slice(0, 60),
             isActive: announcement.isActive !== false,
@@ -2759,6 +2883,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       });
+      scheduleBilingualDocTranslation(
+        'announcements',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: savedEn.titleEn, maxLen: 180 },
+          { ptField: 'contentPt', enField: 'contentEn', ptValue: contentPt, enValue: savedEn.contentEn, maxLen: 2500 },
+        ],
+        'Church announcement'
+      );
       await emitAdminSyncEvent('CONTENT_UPDATED', 'announcements', id, `Comunicado actualizado: ${titlePt}`);
     } catch (error) {
       handleSyncMutationError(error, OperationType.WRITE, `announcements/${id}`);
@@ -2789,6 +2922,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const validCats = ['revival', 'healing', 'deliverance', 'bible_teaching', 'faith'];
       const validTypes = ['video', 'audio', 'article'];
 
+      let savedEn = { titleEn: titlePt, summaryEn: summaryPt };
       await runTransaction(db, async (tx) => {
         const prevSnap = await tx.get(docRef);
         const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
@@ -2797,22 +2931,27 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const prev = rawPrev as Partial<Sermon>;
 
+        savedEn = {
+          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+          summaryEn: resolveEnglishFromPortuguese(summaryPt, prev.summaryPt, prev.summaryEn).slice(
+            0,
+            3000
+          ),
+        };
+
         tx.set(
           docRef,
           stripUndefined({
             id,
             titlePt,
-            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+            titleEn: savedEn.titleEn,
             speaker: asString(sermon.speaker).trim().slice(0, 160),
             category: validCats.includes(sermon.category) ? sermon.category : 'revival',
             mediaType: validTypes.includes(sermon.mediaType) ? sermon.mediaType : 'video',
             mediaUrl: asString(sermon.mediaUrl).trim().slice(0, 600),
             scriptureRef: asString(sermon.scriptureRef).trim().slice(0, 160),
             summaryPt,
-            summaryEn: resolveEnglishFromPortuguese(summaryPt, prev.summaryPt, prev.summaryEn).slice(
-              0,
-              3000
-            ),
+            summaryEn: savedEn.summaryEn,
             date: asString(sermon.date).trim().slice(0, 60),
             featured: Boolean(sermon.featured),
             isPublished: sermon.isPublished !== false,
@@ -2820,6 +2959,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       });
+      scheduleBilingualDocTranslation(
+        'sermons',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: savedEn.titleEn, maxLen: 200 },
+          { ptField: 'summaryPt', enField: 'summaryEn', ptValue: summaryPt, enValue: savedEn.summaryEn, maxLen: 3000 },
+        ],
+        'Church sermon and Bible teaching'
+      );
       await emitAdminSyncEvent('CONTENT_UPDATED', 'sermons', id, `Pregação actualizada: ${titlePt}`);
     } catch (error) {
       handleSyncMutationError(error, OperationType.WRITE, `sermons/${id}`);
@@ -2849,6 +2997,7 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const imageUrl = asString(eventItem.imageUrl).trim().slice(0, 250000);
       const isPublished = eventItem.isPublished !== false;
 
+      let savedEn = { titleEn: titlePt, descriptionEn: descriptionPt, locationEn: locationPt };
       await runTransaction(db, async (tx) => {
         const prevSnap = await tx.get(docRef);
         const rawPrev = prevSnap.exists() ? (prevSnap.data() as Record<string, unknown>) : {};
@@ -2857,26 +3006,32 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
         const prev = rawPrev as Partial<ChurchEvent>;
 
+        savedEn = {
+          titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+          descriptionEn: resolveEnglishFromPortuguese(
+            descriptionPt,
+            prev.descriptionPt,
+            prev.descriptionEn
+          ).slice(0, 3000),
+          locationEn: resolveEnglishFromPortuguese(
+            locationPt,
+            prev.locationPt,
+            prev.locationEn
+          ).slice(0, 240),
+        };
+
         tx.set(
           docRef,
           stripUndefined({
             id,
             titlePt,
-            titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+            titleEn: savedEn.titleEn,
             descriptionPt,
-            descriptionEn: resolveEnglishFromPortuguese(
-              descriptionPt,
-              prev.descriptionPt,
-              prev.descriptionEn
-            ).slice(0, 3000),
+            descriptionEn: savedEn.descriptionEn,
             dateLabel: asString(eventItem.dateLabel).trim().slice(0, 120),
             timeLabel: asString(eventItem.timeLabel).trim().slice(0, 120),
             locationPt,
-            locationEn: resolveEnglishFromPortuguese(
-              locationPt,
-              prev.locationPt,
-              prev.locationEn
-            ).slice(0, 240),
+            locationEn: savedEn.locationEn,
             imageUrl,
             isFeatured: Boolean(eventItem.isFeatured),
             isPublished,
@@ -2884,6 +3039,17 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
       });
+
+      scheduleBilingualDocTranslation(
+        'events',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: savedEn.titleEn, maxLen: 200 },
+          { ptField: 'descriptionPt', enField: 'descriptionEn', ptValue: descriptionPt, enValue: savedEn.descriptionEn, maxLen: 3000 },
+          { ptField: 'locationPt', enField: 'locationEn', ptValue: locationPt, enValue: savedEn.locationEn, maxLen: 240 },
+        ],
+        'Church event'
+      );
 
       if (imageUrl) {
         await syncMediaPublishedForUrl(imageUrl, isPublished);
@@ -2931,18 +3097,21 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const pdfStoragePath = asString(book.pdfStoragePath).trim().slice(0, 400);
       const coverImageUrl = asString(book.coverImageUrl).trim().slice(0, 250000);
 
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200);
+      const descriptionEn = resolveEnglishFromPortuguese(
+        descriptionPt,
+        prev.descriptionPt,
+        prev.descriptionEn
+      ).slice(0, 3000);
+
       const baseData = stripUndefined({
         id,
         titlePt,
-        titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+        titleEn,
         author: asString(book.author).trim().slice(0, 160) || 'Autor Cristão',
         category,
         descriptionPt,
-        descriptionEn: resolveEnglishFromPortuguese(
-          descriptionPt,
-          prev.descriptionPt,
-          prev.descriptionEn
-        ).slice(0, 3000),
+        descriptionEn,
         coverImageUrl,
         coverStoragePath: asString(book.coverStoragePath).trim().slice(0, 400),
         pdfUrl,
@@ -2963,6 +3132,16 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           createdAt: serverTimestamp(),
         });
       }
+
+      scheduleBilingualDocTranslation(
+        'books',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: titleEn, maxLen: 200 },
+          { ptField: 'descriptionPt', enField: 'descriptionEn', ptValue: descriptionPt, enValue: descriptionEn, maxLen: 3000 },
+        ],
+        'Digital Christian library PDF book title and description'
+      );
 
       const fileId = extractFirestoreBookFileId(pdfUrl, pdfStoragePath);
       if (fileId) {
@@ -3108,17 +3287,20 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         ? updates.section
         : prev.section || 'gallery';
 
+      const titleEn = resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200);
+      const descriptionEn = descriptionPt
+        ? resolveEnglishFromPortuguese(
+            descriptionPt,
+            prev.descriptionPt,
+            prev.descriptionEn
+          ).slice(0, 2000)
+        : '';
+
       const payload: DocumentData = {
         titlePt,
-        titleEn: resolveEnglishFromPortuguese(titlePt, prev.titlePt, prev.titleEn).slice(0, 200),
+        titleEn,
         descriptionPt,
-        descriptionEn: descriptionPt
-          ? resolveEnglishFromPortuguese(
-              descriptionPt,
-              prev.descriptionPt,
-              prev.descriptionEn
-            ).slice(0, 2000)
-          : '',
+        descriptionEn,
         section,
         status: nextStatus,
         isPublished,
@@ -3129,6 +3311,15 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
 
       await updateDoc(docRef, payload);
+      scheduleBilingualDocTranslation(
+        'media_assets',
+        assetId,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: titlePt, enValue: titleEn, maxLen: 200 },
+          { ptField: 'descriptionPt', enField: 'descriptionEn', ptValue: descriptionPt, enValue: descriptionEn, maxLen: 2000 },
+        ],
+        'Church media gallery title and image description'
+      );
       await emitAdminSyncEvent('CONTENT_UPDATED', 'media_assets', assetId, `Média actualizada: ${titlePt}`);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `media_assets/${assetId}`, {
@@ -3305,12 +3496,57 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const id = makeId('testimony');
     try {
       const activeUser = auth.currentUser;
+      const rawTitle = payload.titlePt.trim().slice(0, 200);
+      const rawStory = payload.storyPt.trim().slice(0, 3500);
+      const isEnglishTitle = !shouldSkipTranslation(rawTitle) && detectLikelyLanguage(rawTitle) === 'en';
+      const isEnglishStory = !shouldSkipTranslation(rawStory) && detectLikelyLanguage(rawStory) === 'en';
+
+      let titlePt = rawTitle;
+      let titleEn = isEnglishTitle ? rawTitle : resolveEnglishFromPortuguese(rawTitle).slice(0, 200);
+      let storyPt = rawStory;
+      let storyEn = isEnglishStory ? rawStory : resolveEnglishFromPortuguese(rawStory).slice(0, 3500);
+
+      // Translate inline before create (members cannot updateDoc on testimonies afterwards)
+      const [enTranslated, ptTranslated] = await Promise.all([
+        translateDynamicBatch(
+          [
+            ...(!isEnglishTitle ? [{ id: 'title', text: rawTitle, sourceLang: 'pt' as const }] : []),
+            ...(!isEnglishStory ? [{ id: 'story', text: rawStory, sourceLang: 'pt' as const }] : []),
+          ],
+          'en',
+          'Christian church member testimony',
+          20_000
+        ),
+        translateDynamicBatch(
+          [
+            ...(isEnglishTitle ? [{ id: 'title', text: rawTitle, sourceLang: 'en' as const }] : []),
+            ...(isEnglishStory ? [{ id: 'story', text: rawStory, sourceLang: 'en' as const }] : []),
+          ],
+          'pt',
+          'Christian church member testimony',
+          20_000
+        ),
+      ]);
+
+      if (!isEnglishTitle) {
+        titleEn = (enTranslated.get('title') || titleEn).slice(0, 200);
+      } else {
+        titlePt = (ptTranslated.get('title') || rawTitle).slice(0, 200);
+      }
+      if (!isEnglishStory) {
+        storyEn = (enTranslated.get('story') || storyEn).slice(0, 3500);
+      } else {
+        storyPt = (ptTranslated.get('story') || rawStory).slice(0, 3500);
+      }
+
       const docData = stripUndefined({
         id,
         authorName: payload.authorName.trim().slice(0, 160),
         location: payload.location?.trim() ? payload.location.trim().slice(0, 160) : undefined,
-        titlePt: payload.titlePt.trim().slice(0, 200),
-        storyPt: payload.storyPt.trim().slice(0, 3500),
+        titlePt,
+        titleEn: titleEn || undefined,
+        storyPt,
+        storyEn: storyEn || undefined,
         status: 'pending',
         submittedByUid: activeUser?.uid || undefined,
         createdAt: serverTimestamp(),
@@ -3380,11 +3616,28 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           })
         );
 
-        return { status, title: resolvedTitle };
+        return {
+          status,
+          title: resolvedTitle,
+          titlePt: titlePt ?? prev.titlePt ?? '',
+          titleEn: titleEn ?? prev.titleEn ?? '',
+          storyPt: storyPt ?? prev.storyPt ?? '',
+          storyEn: storyEn ?? prev.storyEn ?? '',
+        };
       });
 
       if (!txResult) return;
       const { status: resolvedStatus, title: resolvedTitle } = txResult;
+
+      scheduleBilingualDocTranslation(
+        'testimonies',
+        id,
+        [
+          { ptField: 'titlePt', enField: 'titleEn', ptValue: txResult.titlePt, enValue: txResult.titleEn, maxLen: 200 },
+          { ptField: 'storyPt', enField: 'storyEn', ptValue: txResult.storyPt, enValue: txResult.storyEn, maxLen: 3500 },
+        ],
+        'Christian church member testimony'
+      );
 
       const eventType: AdminSyncEventType =
         resolvedStatus === 'approved'
