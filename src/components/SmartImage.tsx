@@ -3,6 +3,7 @@ import { ImageOff, Maximize2 } from 'lucide-react';
 import { resolveMediaAssetUrl } from '../lib/firebase';
 import { isSafeUrl, resolveMediaUrl } from '../lib/imageUtils';
 import { cn } from '../lib/utils';
+import { useTranslationEngine } from '../lib/translationProvider';
 
 export interface SmartImageInfo {
   resolvedUrl: string;
@@ -39,8 +40,14 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   onImageLoaded,
   onImageError,
   onOpenFull,
-  errorLabel = 'Imagem indisponível',
+  errorLabel,
 }) => {
+  const { lang } = useTranslationEngine();
+  const isEn = lang === 'en';
+  const resolvedErrorLabel = errorLabel || (isEn ? 'Image unavailable' : 'Imagem indisponível');
+  const fullViewLabel = isEn
+    ? 'View full image in high resolution'
+    : 'Ver imagem completa em alta resolução';
   const effectiveRawSrc =
     disableFallback || !fallbackSrc
       ? (src || '').trim()
@@ -176,7 +183,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
       {status === 'error' && (
         <div className="w-full min-h-[140px] px-4 py-3 flex flex-col items-center justify-center text-center gap-2 text-xs text-[#64766D] dark:text-[#B6C9BE] bg-[#EAF3EF] dark:bg-[#11241C]">
           <ImageOff size={22} className="text-[#64766D] dark:text-[#B6C9BE]" />
-          <span>{errorLabel}</span>
+          <span>{resolvedErrorLabel}</span>
         </div>
       )}
 
@@ -205,8 +212,8 @@ export const SmartImage: React.FC<SmartImageProps> = ({
             e.stopPropagation();
             onOpenFull({ resolvedUrl, width: dims.width, height: dims.height });
           }}
-          title="Ver imagem completa em alta resolução"
-          aria-label="Ver imagem completa em alta resolução"
+          title={fullViewLabel}
+          aria-label={fullViewLabel}
           className="absolute bottom-2.5 right-2.5 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl bg-[#064536]/80 dark:bg-[#0B1713]/80 hover:bg-[#075B46] dark:bg-[#16805E] text-white shadow-md backdrop-blur-sm transition-colors"
         >
           <Maximize2 size={16} />

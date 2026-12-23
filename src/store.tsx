@@ -2611,8 +2611,8 @@ export const ChurchProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           maxLen
         );
 
-      const sloganPt = asString(content.sloganPt, DEFAULT_SITE_CONTENT.sloganPt).trim().slice(0, 160);
-      const heroTitlePt = asString(content.heroTitlePt, DEFAULT_SITE_CONTENT.heroTitlePt).trim().slice(0, 200);
+      const sloganPt = asString(content.sloganPt).trim().slice(0, 160) || DEFAULT_SITE_CONTENT.sloganPt;
+      const heroTitlePt = asString(content.heroTitlePt).trim().slice(0, 200) || DEFAULT_SITE_CONTENT.heroTitlePt;
       const heroSubtitlePt = asString(content.heroSubtitlePt).trim().slice(0, 800);
       const welcomeTitlePt = asString(content.welcomeTitlePt).trim().slice(0, 200);
       const welcomeMessagePt = asString(content.welcomeMessagePt).trim().slice(0, 2500);

@@ -24,7 +24,8 @@ export const ImageField: React.FC<ImageFieldProps> = ({
   section = 'institutional',
   assetTitle,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const { uploadMediaAsset, mediaAssets } = useChurchStore();
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -53,11 +54,23 @@ export const ImageField: React.FC<ImageFieldProps> = ({
     } catch (err) {
       const code = getStorageErrorCode(err);
       if (code === 'image/invalid-type') {
-        toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+        toast.error(
+          isEn
+            ? 'Unsupported format. Please use JPG, JPEG, PNG, or WebP.'
+            : 'Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.'
+        );
       } else if (code === 'image/too-large') {
-        toast.error('A imagem excede o limite de 15 MB. Comprima ligeiramente ou forneça um link HTTPS.');
+        toast.error(
+          isEn
+            ? 'Image exceeds the 15 MB limit. Compress slightly or provide an HTTPS link.'
+            : 'A imagem excede o limite de 15 MB. Comprima ligeiramente ou forneça um link HTTPS.'
+        );
       } else if (code === 'image/empty' || code === 'image/decode-failed') {
-        toast.error('Não foi possível ler o ficheiro de imagem seleccionado.');
+        toast.error(
+          isEn
+            ? 'Could not read the selected image file.'
+            : 'Não foi possível ler o ficheiro de imagem seleccionado.'
+        );
       }
     } finally {
       setUploading(false);
@@ -95,7 +108,7 @@ export const ImageField: React.FC<ImageFieldProps> = ({
               disableFallback
               cacheVersion={matchedAsset?.updatedAt}
               imgClassName="max-h-44"
-              errorLabel="Imagem indisponível"
+              errorLabel={isEn ? 'Image unavailable' : 'Imagem indisponível'}
             />
             <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white dark:bg-[#193328] border-t border-[#D6E5DC] dark:border-[#294638]">
               <button
@@ -104,16 +117,16 @@ export const ImageField: React.FC<ImageFieldProps> = ({
                 className="inline-flex items-center gap-1 min-h-[36px] px-2 text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#075B46]"
               >
                 <Eye size={14} />
-                <span>Pré-visualizar</span>
+                <span>{isEn ? 'Preview' : 'Pré-visualizar'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onChange('')}
-                aria-label="Remover imagem"
+                aria-label={isEn ? 'Remove image' : 'Remover imagem'}
                 className="inline-flex items-center gap-1 min-h-[36px] px-2 text-xs font-semibold text-[#B83232] dark:text-red-300 hover:underline"
               >
                 <X size={14} />
-                <span>Limpar</span>
+                <span>{isEn ? 'Clear' : 'Limpar'}</span>
               </button>
             </div>
           </div>
@@ -126,7 +139,9 @@ export const ImageField: React.FC<ImageFieldProps> = ({
             onChange={(e) => onChange(e.target.value)}
             placeholder={
               isStoredRef
-                ? '[Imagem original guardada sem cortes]'
+                ? isEn
+                  ? '[Original uncropped image saved]'
+                  : '[Imagem original guardada sem cortes]'
                 : 'https://...'
             }
             className="w-full px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
@@ -154,7 +169,9 @@ export const ImageField: React.FC<ImageFieldProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl border border-[#0B7659]/30 dark:border-[#16805E]/40 bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#dceafb] text-xs font-bold text-[#0B7659] dark:text-[#6CD0A9] transition-colors"
               >
                 <Eye size={14} />
-                <span>Inspeccionar Resolução / Zoom</span>
+                <span>
+                  {isEn ? 'Inspect Resolution / Zoom' : 'Inspeccionar Resolução / Zoom'}
+                </span>
               </button>
             )}
           </div>
@@ -169,7 +186,9 @@ export const ImageField: React.FC<ImageFieldProps> = ({
           )}
 
           <p className="text-[11px] text-[#64766D] dark:text-[#B6C9BE]">
-            JPG, JPEG, PNG ou WebP até 15 MB. Resolução e proporção originais preservadas sem cortes.
+            {isEn
+              ? 'JPG, JPEG, PNG, or WebP up to 15 MB. Original resolution and aspect ratio preserved without cropping.'
+              : 'JPG, JPEG, PNG ou WebP até 15 MB. Resolução e proporção originais preservadas sem cortes.'}
           </p>
         </div>
       </div>

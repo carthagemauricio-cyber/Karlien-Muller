@@ -77,7 +77,7 @@ import {
   OFFICIAL_LOGO_PATH,
 } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
-import { TranslatedText } from '../lib/translationProvider';
+import { TranslatedText, useTranslationEngine } from '../lib/translationProvider';
 import { cn } from '../lib/utils';
 
 function formatBookSize(bytes?: number): string {
@@ -107,8 +107,9 @@ interface AdminDashboardProps {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) => {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const { t } = useTranslation();
+  const { lang } = useTranslationEngine();
+  const isEn = lang === 'en';
   const {
     siteContent,
     schedules,
@@ -935,11 +936,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 pb-3 border-b border-[#D6E5DC] dark:border-[#294638]">
             <div className="space-y-2">
               <ImageField
-                label="Logo Oficial"
+                label={isEn ? 'Official Logo' : 'Logo Oficial'}
                 value={contentDraft.logoImageUrl}
                 onChange={(val) => setContentDraft({ ...contentDraft, logoImageUrl: val })}
                 section="institutional"
-                assetTitle="Logo Oficial do Ministério"
+                assetTitle={isEn ? 'Official Ministry Logo' : 'Logo Oficial do Ministério'}
               />
               {contentDraft.logoImageUrl !== OFFICIAL_LOGO_PATH && (
                 <button
@@ -954,25 +955,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               )}
             </div>
             <ImageField
-              label="Imagem Principal (Hero)"
+              label={isEn ? 'Main Image (Hero)' : 'Imagem Principal (Hero)'}
               value={contentDraft.heroImageUrl}
               onChange={(val) => setContentDraft({ ...contentDraft, heroImageUrl: val })}
               section="institutional"
-              assetTitle="Imagem Principal (Hero)"
+              assetTitle={isEn ? 'Main Image (Hero)' : 'Imagem Principal (Hero)'}
             />
             <ImageField
-              label="Imagem da Liderança"
+              label={isEn ? 'Leadership Image' : 'Imagem da Liderança'}
               value={contentDraft.leadershipImageUrl}
               onChange={(val) => setContentDraft({ ...contentDraft, leadershipImageUrl: val })}
               section="institutional"
-              assetTitle="Imagem da Liderança Pastoral"
+              assetTitle={isEn ? 'Pastoral Leadership Image' : 'Imagem da Liderança Pastoral'}
             />
           </div>
 
           {/* Hero & Slogan */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div>
-              <label className={labelClass}>Slogan Institucional *</label>
+              <label className={labelClass}>{isEn ? 'Institutional Slogan *' : 'Slogan Institucional *'}</label>
               <input
                 type="text"
                 required
@@ -983,7 +984,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Título Principal (Hero) *</label>
+              <label className={labelClass}>{isEn ? 'Main Heading (Hero) *' : 'Título Principal (Hero) *'}</label>
               <input
                 type="text"
                 required
@@ -994,7 +995,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div className="md:col-span-2">
-              <label className={labelClass}>Subtítulo Principal (Hero)</label>
+              <label className={labelClass}>{isEn ? 'Main Subtitle (Hero)' : 'Subtítulo Principal (Hero)'}</label>
               <textarea
                 rows={3}
                 maxLength={800}
@@ -1008,7 +1009,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* Welcome & Leadership */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div>
-              <label className={labelClass}>Mensagem de Boas-Vindas</label>
+              <label className={labelClass}>{isEn ? 'Welcome Message' : 'Mensagem de Boas-Vindas'}</label>
               <textarea
                 rows={4}
                 maxLength={2500}
@@ -1018,7 +1019,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Mensagem da Liderança</label>
+              <label className={labelClass}>{isEn ? 'Leadership Message' : 'Mensagem da Liderança'}</label>
               <textarea
                 rows={4}
                 maxLength={2500}
@@ -1032,7 +1033,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* About Us Fields */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div className="md:col-span-2">
-              <label className={labelClass}>História do Ministério</label>
+              <label className={labelClass}>{isEn ? 'Ministry History' : 'História do Ministério'}</label>
               <textarea
                 rows={4}
                 maxLength={4000}
@@ -1042,7 +1043,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Missão</label>
+              <label className={labelClass}>{isEn ? 'Mission' : 'Missão'}</label>
               <textarea
                 rows={3}
                 maxLength={1500}
@@ -1052,7 +1053,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Visão</label>
+              <label className={labelClass}>{isEn ? 'Vision' : 'Visão'}</label>
               <textarea
                 rows={3}
                 maxLength={1500}
@@ -1062,7 +1063,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Valores Cristãos</label>
+              <label className={labelClass}>{isEn ? 'Christian Values' : 'Valores Cristãos'}</label>
               <textarea
                 rows={3}
                 maxLength={2500}
@@ -1072,7 +1073,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Objectivos Ministeriais</label>
+              <label className={labelClass}>{isEn ? 'Ministry Objectives' : 'Objectivos Ministeriais'}</label>
               <textarea
                 rows={3}
                 maxLength={2500}
@@ -1082,7 +1083,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div className="md:col-span-2">
-              <label className={labelClass}>Equipa Pastoral</label>
+              <label className={labelClass}>{isEn ? 'Pastoral Team' : 'Equipa Pastoral'}</label>
               <textarea
                 rows={3}
                 maxLength={2500}
@@ -1096,7 +1097,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
           {/* Contact & Map */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
             <div>
-              <label className={labelClass}>Telefone</label>
+              <label className={labelClass}>{isEn ? 'Phone' : 'Telefone'}</label>
               <input
                 type="text"
                 maxLength={80}
@@ -1116,7 +1117,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div>
-              <label className={labelClass}>Correio Electrónico</label>
+              <label className={labelClass}>{isEn ? 'Email Address' : 'Correio Electrónico'}</label>
               <input
                 type="email"
                 maxLength={160}
@@ -1126,7 +1127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               />
             </div>
             <div className="md:col-span-2">
-              <label className={labelClass}>Endereço Físico da Igreja</label>
+              <label className={labelClass}>{isEn ? 'Church Physical Address' : 'Endereço Físico da Igreja'}</label>
               <input
                 type="text"
                 maxLength={300}
@@ -1137,7 +1138,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelClass}>Latitude (Mapa)</label>
+                <label className={labelClass}>{isEn ? 'Latitude (Map)' : 'Latitude (Mapa)'}</label>
                 <input
                   type="number"
                   step="any"
@@ -1153,7 +1154,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 />
               </div>
               <div>
-                <label className={labelClass}>Longitude (Mapa)</label>
+                <label className={labelClass}>{isEn ? 'Longitude (Map)' : 'Longitude (Mapa)'}</label>
                 <input
                   type="number"
                   step="any"
@@ -1270,7 +1271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             >
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className={labelClass}>Categoria</label>
+                  <label className={labelClass}>{isEn ? 'Category' : 'Categoria'}</label>
                   <select
                     value={editingSchedule.category}
                     onChange={(e) =>
@@ -1287,7 +1288,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Título *</label>
+                  <label className={labelClass}>{isEn ? 'Title *' : 'Título *'}</label>
                   <input
                     required
                     maxLength={160}
@@ -1299,7 +1300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Ordem</label>
+                  <label className={labelClass}>{isEn ? 'Order' : 'Ordem'}</label>
                   <input
                     type="number"
                     min={1}
@@ -1311,7 +1312,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Dia *</label>
+                  <label className={labelClass}>{isEn ? 'Day *' : 'Dia *'}</label>
                   <input
                     required
                     maxLength={120}
@@ -1323,7 +1324,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Horário *</label>
+                  <label className={labelClass}>{isEn ? 'Time *' : 'Horário *'}</label>
                   <input
                     required
                     maxLength={120}
@@ -1335,7 +1336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Local</label>
+                  <label className={labelClass}>{isEn ? 'Location' : 'Local'}</label>
                   <input
                     maxLength={200}
                     value={editingSchedule.locationPt}
@@ -1347,7 +1348,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </div>
               </div>
               <div>
-                <label className={labelClass}>Descrição</label>
+                <label className={labelClass}>{isEn ? 'Description' : 'Descrição'}</label>
                 <textarea
                   rows={2}
                   maxLength={1500}
@@ -1513,7 +1514,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <label className={labelClass}>Título da Mensagem *</label>
+                  <label className={labelClass}>{isEn ? 'Message Title *' : 'Título da Mensagem *'}</label>
                   <input
                     required
                     maxLength={200}
@@ -1525,7 +1526,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Ministrante *</label>
+                  <label className={labelClass}>{isEn ? 'Speaker *' : 'Ministrante *'}</label>
                   <input
                     required
                     maxLength={160}
@@ -1537,7 +1538,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Texto Bíblico</label>
+                  <label className={labelClass}>{isEn ? 'Scripture Reference' : 'Texto Bíblico'}</label>
                   <input
                     maxLength={160}
                     value={editingSermon.scriptureRef}
@@ -1548,7 +1549,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Categoria</label>
+                  <label className={labelClass}>{isEn ? 'Category' : 'Categoria'}</label>
                   <select
                     value={editingSermon.category}
                     onChange={(e) =>
@@ -1567,7 +1568,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Formato</label>
+                  <label className={labelClass}>{isEn ? 'Format' : 'Formato'}</label>
                   <select
                     value={editingSermon.mediaType}
                     onChange={(e) =>
@@ -1584,7 +1585,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </select>
                 </div>
                 <div>
-                  <label className={labelClass}>Link de Vídeo ou Áudio (URL)</label>
+                  <label className={labelClass}>{isEn ? 'Video or Audio Link (URL)' : 'Link de Vídeo ou Áudio (URL)'}</label>
                   <input
                     type="url"
                     maxLength={600}
@@ -1596,7 +1597,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Data</label>
+                  <label className={labelClass}>{isEn ? 'Date' : 'Data'}</label>
                   <input
                     maxLength={60}
                     value={editingSermon.date}
@@ -1607,7 +1608,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className={labelClass}>Resumo / Estudo *</label>
+                  <label className={labelClass}>{isEn ? 'Summary / Study *' : 'Resumo / Estudo *'}</label>
                   <textarea
                     required
                     rows={3}
@@ -1774,7 +1775,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <label className={labelClass}>Título do Evento *</label>
+                    <label className={labelClass}>{isEn ? 'Event Title *' : 'Título do Evento *'}</label>
                     <input
                       required
                       maxLength={200}
@@ -1786,7 +1787,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Data *</label>
+                    <label className={labelClass}>{isEn ? 'Date *' : 'Data *'}</label>
                     <input
                       required
                       maxLength={120}
@@ -1798,7 +1799,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Horário</label>
+                    <label className={labelClass}>{isEn ? 'Time' : 'Horário'}</label>
                     <input
                       maxLength={120}
                       value={editingEvent.timeLabel}
@@ -1809,7 +1810,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className={labelClass}>Local *</label>
+                    <label className={labelClass}>{isEn ? 'Location *' : 'Local *'}</label>
                     <input
                       required
                       maxLength={240}
@@ -1821,7 +1822,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className={labelClass}>Descrição *</label>
+                    <label className={labelClass}>{isEn ? 'Description *' : 'Descrição *'}</label>
                     <textarea
                       required
                       rows={3}
@@ -1839,7 +1840,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   value={editingEvent.imageUrl}
                   onChange={(val) => setEditingEvent({ ...editingEvent, imageUrl: val })}
                   section="event"
-                  assetTitle={editingEvent.titlePt || 'Evento'}
+                  assetTitle={editingEvent.titlePt || (isEn ? 'Event' : 'Evento')}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <div className="flex flex-wrap gap-2.5">
@@ -1984,7 +1985,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <label className={labelClass}>Título do Comunicado *</label>
+                    <label className={labelClass}>{isEn ? 'Announcement Title *' : 'Título do Comunicado *'}</label>
                     <input
                       required
                       maxLength={180}
@@ -1996,7 +1997,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className={labelClass}>Conteúdo *</label>
+                    <label className={labelClass}>{isEn ? 'Content *' : 'Conteúdo *'}</label>
                     <textarea
                       required
                       rows={3}
@@ -2009,7 +2010,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Prioridade</label>
+                    <label className={labelClass}>{isEn ? 'Priority' : 'Prioridade'}</label>
                     <select
                       value={editingAnnouncement.priority}
                       onChange={(e) =>
@@ -2020,12 +2021,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       }
                       className={inputClass}
                     >
-                      <option value="normal">Normal</option>
+                      <option value="normal">{isEn ? 'Normal' : 'Normal'}</option>
                       <option value="important">{t('home.importantNotice')}</option>
                     </select>
                   </div>
                   <div>
-                    <label className={labelClass}>Data</label>
+                    <label className={labelClass}>{isEn ? 'Date' : 'Data'}</label>
                     <input
                       maxLength={60}
                       value={editingAnnouncement.publishedDate}
@@ -2213,7 +2214,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="md:col-span-2">
-                  <label className={labelClass}>Título do Livro *</label>
+                  <label className={labelClass}>{isEn ? 'Book Title *' : 'Título do Livro *'}</label>
                   <input
                     required
                     maxLength={200}
@@ -2225,7 +2226,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Autor *</label>
+                  <label className={labelClass}>{isEn ? 'Author *' : 'Autor *'}</label>
                   <input
                     required
                     maxLength={160}
@@ -2238,7 +2239,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Categoria</label>
+                    <label className={labelClass}>{isEn ? 'Category' : 'Categoria'}</label>
                     <select
                       value={editingBook.category}
                       onChange={(e) =>
@@ -2259,7 +2260,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                     </select>
                   </div>
                   <div>
-                    <label className={labelClass}>Ano</label>
+                    <label className={labelClass}>{isEn ? 'Year' : 'Ano'}</label>
                     <input
                       maxLength={20}
                       value={editingBook.publishedYear || ''}
@@ -2272,7 +2273,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <label className={labelClass}>Descrição *</label>
+                  <label className={labelClass}>{isEn ? 'Description *' : 'Descrição *'}</label>
                   <textarea
                     required
                     rows={3}
@@ -2466,11 +2467,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           } catch (err) {
                             const code = getStorageErrorCode(err);
                             if (code === 'image/invalid-type') {
-                              toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+                              toast.error(
+                                isEn
+                                  ? 'Unsupported format. Please use JPG, JPEG, PNG or WebP.'
+                                  : 'Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.'
+                              );
                             } else if (code === 'image/too-large') {
-                              toast.error('A imagem excede o limite de 15 MB.');
+                              toast.error(
+                                isEn
+                                  ? 'Image exceeds the 15 MB limit.'
+                                  : 'A imagem excede o limite de 15 MB.'
+                              );
                             } else if (code === 'image/empty' || code === 'image/decode-failed') {
-                              toast.error('Não foi possível ler a imagem seleccionada.');
+                              toast.error(
+                                isEn
+                                  ? 'Could not read the selected image.'
+                                  : 'Não foi possível ler a imagem seleccionada.'
+                              );
                             }
                           } finally {
                             setUploadingCover(false);
@@ -2494,13 +2507,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                       <div className="w-full sm:w-32 rounded-xl overflow-hidden border border-[#D6E5DC] dark:border-[#294638] bg-white dark:bg-[#193328] shrink-0">
                         <SmartImage
                           src={editingBook.coverImageUrl}
-                          alt={editingBook.titlePt || 'Capa'}
+                          alt={editingBook.titlePt || (isEn ? 'Cover' : 'Capa')}
                           disableFallback
                           imgClassName="max-h-40"
                           onOpenFull={() =>
                             setPreviewImage({
                               url: editingBook.coverImageUrl!,
-                              title: editingBook.titlePt || 'Capa do Livro',
+                              title: editingBook.titlePt || (isEn ? 'Book Cover' : 'Capa do Livro'),
                               sectionLabel: t('admin.tabLibrary'),
                             })
                           }
@@ -2537,13 +2550,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                             onClick={() =>
                               setPreviewImage({
                                 url: editingBook.coverImageUrl!,
-                                title: editingBook.titlePt || 'Capa do Livro',
+                                title: editingBook.titlePt || (isEn ? 'Book Cover' : 'Capa do Livro'),
                                 sectionLabel: t('admin.tabLibrary'),
                               })
                             }
                             className="text-xs font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:underline"
                           >
-                            Pré-visualizar Capa (Zoom)
+                            {isEn ? 'Preview Cover (Zoom)' : 'Pré-visualizar Capa (Zoom)'}
                           </button>
                         )}
                         {editingBook.coverImageUrl && (
@@ -2962,7 +2975,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
             >
               <div className="space-y-4">
                 <div>
-                  <label className={labelClass}>Título *</label>
+                  <label className={labelClass}>{isEn ? 'Title *' : 'Título *'}</label>
                   <input
                     required
                     minLength={2}
@@ -2975,7 +2988,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Relato *</label>
+                  <label className={labelClass}>{isEn ? 'Story *' : 'Relato *'}</label>
                   <textarea
                     required
                     minLength={10}
@@ -3844,7 +3857,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate }) =>
                           maxLength={128}
                           value={newAdminUid}
                           onChange={(e) => setNewAdminUid(e.target.value)}
-                          placeholder="ex: Abc123Xyz..."
+                          placeholder={isEn ? 'e.g. Abc123Xyz...' : 'ex: Abc123Xyz...'}
                           className={`${inputClass} font-mono`}
                         />
                       </div>

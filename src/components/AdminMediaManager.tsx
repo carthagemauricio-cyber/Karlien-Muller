@@ -35,6 +35,7 @@ import {
   validateImageFile,
 } from '../lib/imageUtils';
 import { getLocalizedField } from '../lib/autoTranslate';
+import { useTranslationEngine } from '../lib/translationProvider';
 import { SmartImage } from './SmartImage';
 import { ImagePreviewModal, PreviewImagePayload } from './ImagePreviewModal';
 import { cn } from '../lib/utils';
@@ -67,13 +68,17 @@ interface SectionImageSlot {
   onClearUrl?: () => Promise<void>;
 }
 
-const SECTION_LABELS: Record<MediaAssetSection, string> = {
-  gallery: 'Galeria do Ministério',
-  event: 'Eventos e Cartazes',
-  ministry: 'Actividades da Igreja',
-  library: 'Capas da Biblioteca',
-  institutional: 'Institucional / Logo / Liderança',
+const SECTION_LABELS_MAP: Record<MediaAssetSection, { pt: string; en: string }> = {
+  gallery: { pt: 'Galeria do Ministério', en: 'Ministry Gallery' },
+  event: { pt: 'Eventos e Cartazes', en: 'Events & Posters' },
+  ministry: { pt: 'Actividades da Igreja', en: 'Church Activities' },
+  library: { pt: 'Capas da Biblioteca', en: 'Library Covers' },
+  institutional: { pt: 'Institucional / Logo / Liderança', en: 'Institutional / Logo / Leadership' },
 };
+
+function getSectionLabel(section: MediaAssetSection, lang: 'pt' | 'en'): string {
+  return SECTION_LABELS_MAP[section]?.[lang] || section;
+}
 
 function formatMediaDate(iso: string | undefined, lang: 'pt' | 'en'): string {
   if (!iso) return '';
@@ -91,8 +96,9 @@ function formatMediaDate(iso: string | undefined, lang: 'pt' | 'en'): string {
 }
 
 export const AdminMediaManager: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const { t } = useTranslation();
+  const { lang } = useTranslationEngine();
+  const isEn = lang === 'en';
   const {
     siteContent,
     events,
@@ -156,8 +162,8 @@ export const AdminMediaManager: React.FC = () => {
       slots.push(
         {
           key: 'site_logo',
-          sectionLabel: 'Institucional',
-          recordTitle: 'Logo Oficial do Ministério',
+          sectionLabel: isEn ? 'Institutional' : 'Institucional',
+          recordTitle: isEn ? 'Official Ministry Logo' : 'Logo Oficial do Ministério',
           url: siteContent.logoImageUrl || '',
           isPublished: true,
           sectionType: 'institutional',
@@ -167,8 +173,8 @@ export const AdminMediaManager: React.FC = () => {
         },
         {
           key: 'site_hero',
-          sectionLabel: 'Institucional',
-          recordTitle: 'Imagem Principal (Hero)',
+          sectionLabel: isEn ? 'Institutional' : 'Institucional',
+          recordTitle: isEn ? 'Main Hero Image' : 'Imagem Principal (Hero)',
           url: siteContent.heroImageUrl || '',
           isPublished: true,
           sectionType: 'institutional',
@@ -181,8 +187,8 @@ export const AdminMediaManager: React.FC = () => {
         },
         {
           key: 'site_leadership',
-          sectionLabel: 'Institucional',
-          recordTitle: 'Foto da Liderança Pastoral',
+          sectionLabel: isEn ? 'Institutional' : 'Institucional',
+          recordTitle: isEn ? 'Pastoral Leadership Photo' : 'Foto da Liderança Pastoral',
           url: siteContent.leadershipImageUrl || '',
           isPublished: true,
           sectionType: 'institutional',
@@ -200,7 +206,7 @@ export const AdminMediaManager: React.FC = () => {
       events.forEach((ev: ChurchEvent) => {
         slots.push({
           key: `ev_${ev.id}`,
-          sectionLabel: 'Evento',
+          sectionLabel: isEn ? 'Event' : 'Evento',
           recordTitle: getLocalizedField(lang, ev.titlePt, ev.titleEn),
           url: ev.imageUrl || '',
           isPublished: ev.isPublished,
@@ -219,7 +225,7 @@ export const AdminMediaManager: React.FC = () => {
       books.forEach((b: DigitalBook) => {
         slots.push({
           key: `book_${b.id}`,
-          sectionLabel: 'Capa de Livro',
+          sectionLabel: isEn ? 'Book Cover' : 'Capa de Livro',
           recordTitle: getLocalizedField(lang, b.titlePt, b.titleEn),
           url: b.coverImageUrl || '',
           isPublished: b.isPublished,
@@ -243,6 +249,7 @@ export const AdminMediaManager: React.FC = () => {
     events,
     books,
     lang,
+    isEn,
     saveSiteContent,
     saveEvent,
     saveBook,
@@ -291,11 +298,19 @@ export const AdminMediaManager: React.FC = () => {
     } catch (err) {
       const code = getStorageErrorCode(err);
       if (code === 'image/invalid-type') {
-        toast.error('Formato não suportado. Utilize apenas JPG, JPEG, PNG ou WebP.');
+        toast.error(
+          isEn
+            ? 'Unsupported format. Please use JPG, JPEG, PNG, or WebP only.'
+            : 'Formato não suportado. Utilize apenas JPG, JPEG, PNG ou WebP.'
+        );
       } else if (code === 'image/too-large') {
-        toast.error('A imagem excede o limite de 15 MB.');
+        toast.error(isEn ? 'Image exceeds the 15 MB limit.' : 'A imagem excede o limite de 15 MB.');
       } else {
-        toast.error('Não foi possível ler a imagem seleccionada.');
+        toast.error(
+          isEn
+            ? 'Could not read the selected image.'
+            : 'Não foi possível ler a imagem seleccionada.'
+        );
       }
     }
   };
@@ -303,11 +318,15 @@ export const AdminMediaManager: React.FC = () => {
   const handleConfirmUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pendingFile) {
-      toast.error('Seleccione uma imagem JPG, PNG ou WebP primeiro.');
+      toast.error(
+        isEn
+          ? 'Please select a JPG, PNG, or WebP image first.'
+          : 'Seleccione uma imagem JPG, PNG ou WebP primeiro.'
+      );
       return;
     }
     if (!newTitle.trim()) {
-      toast.error('Indique o título da imagem.');
+      toast.error(isEn ? 'Please enter an image title.' : 'Indique o título da imagem.');
       return;
     }
     setUploading(true);
@@ -328,11 +347,19 @@ export const AdminMediaManager: React.FC = () => {
     } catch (err) {
       const code = getStorageErrorCode(err);
       if (code === 'image/invalid-type') {
-        toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+        toast.error(
+          isEn
+            ? 'Unsupported format. Please use JPG, JPEG, PNG, or WebP.'
+            : 'Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.'
+        );
       } else if (code === 'image/too-large') {
-        toast.error('A imagem excede o limite de 15 MB.');
+        toast.error(isEn ? 'Image exceeds the 15 MB limit.' : 'A imagem excede o limite de 15 MB.');
       } else if (code === 'image/empty' || code === 'image/decode-failed') {
-        toast.error('Não foi possível ler a imagem seleccionada.');
+        toast.error(
+          isEn
+            ? 'Could not read the selected image.'
+            : 'Não foi possível ler a imagem seleccionada.'
+        );
       }
     } finally {
       setUploading(false);
@@ -356,15 +383,27 @@ export const AdminMediaManager: React.FC = () => {
         delete copy[`asset_${asset.id}`];
         return copy;
       });
-      toast.success('Imagem substituída com sucesso na resolução original!');
+      toast.success(
+        isEn
+          ? 'Image replaced successfully at original resolution!'
+          : 'Imagem substituída com sucesso na resolução original!'
+      );
     } catch (err) {
       const code = getStorageErrorCode(err);
       if (code === 'image/invalid-type') {
-        toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+        toast.error(
+          isEn
+            ? 'Unsupported format. Please use JPG, JPEG, PNG, or WebP.'
+            : 'Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.'
+        );
       } else if (code === 'image/too-large') {
-        toast.error('A imagem excede o limite de 15 MB.');
+        toast.error(isEn ? 'Image exceeds the 15 MB limit.' : 'A imagem excede o limite de 15 MB.');
       } else if (code === 'image/empty' || code === 'image/decode-failed') {
-        toast.error('Não foi possível ler a imagem seleccionada.');
+        toast.error(
+          isEn
+            ? 'Could not read the selected image.'
+            : 'Não foi possível ler a imagem seleccionada.'
+        );
       }
     } finally {
       setReplacingId(null);
@@ -390,15 +429,27 @@ export const AdminMediaManager: React.FC = () => {
           height: uploaded.height,
         },
       }));
-      toast.success('Imagem da secção substituída com sucesso!');
+      toast.success(
+        isEn
+          ? 'Section image replaced successfully!'
+          : 'Imagem da secção substituída com sucesso!'
+      );
     } catch (err) {
       const code = getStorageErrorCode(err);
       if (code === 'image/invalid-type') {
-        toast.error('Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.');
+        toast.error(
+          isEn
+            ? 'Unsupported format. Please use JPG, JPEG, PNG, or WebP.'
+            : 'Formato não suportado. Utilize JPG, JPEG, PNG ou WebP.'
+        );
       } else if (code === 'image/too-large') {
-        toast.error('A imagem excede o limite de 15 MB.');
+        toast.error(isEn ? 'Image exceeds the 15 MB limit.' : 'A imagem excede o limite de 15 MB.');
       } else if (code === 'image/empty' || code === 'image/decode-failed') {
-        toast.error('Não foi possível ler a imagem seleccionada.');
+        toast.error(
+          isEn
+            ? 'Could not read the selected image.'
+            : 'Não foi possível ler a imagem seleccionada.'
+        );
       }
     } finally {
       setReplacingId(null);
@@ -429,7 +480,11 @@ export const AdminMediaManager: React.FC = () => {
           },
         }));
       }
-      toast.success('Verificação de integridade das imagens concluída.');
+      toast.success(
+        isEn
+          ? 'Image integrity verification complete.'
+          : 'Verificação de integridade das imagens concluída.'
+      );
     } finally {
       setScanningAll(false);
     }
@@ -492,7 +547,7 @@ export const AdminMediaManager: React.FC = () => {
 
   const inputClass =
     'w-full px-3.5 py-2.5 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]';
-  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#243B32] mb-1';
+  const labelClass = 'block text-xs font-bold uppercase tracking-wider text-[#243B32] dark:text-[#F4F8F5] mb-1';
 
   return (
     <div className="space-y-7">
@@ -516,7 +571,13 @@ export const AdminMediaManager: React.FC = () => {
           >
             <Activity size={16} className={scanningAll ? 'animate-pulse text-[#0B7659] dark:text-[#6CD0A9]' : 'text-[#0B7659] dark:text-[#6CD0A9]'} />
             <span>
-              {scanningAll ? 'A verificar imagens...' : 'Verificar Imagens Quebradas'}
+              {scanningAll
+                ? isEn
+                  ? 'Checking images...'
+                  : 'A verificar imagens...'
+                : isEn
+                  ? 'Check Broken Images'
+                  : 'Verificar Imagens Quebradas'}
             </span>
           </button>
 
@@ -540,7 +601,7 @@ export const AdminMediaManager: React.FC = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#0B7659]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
-            Imagens na Nuvem
+            {isEn ? 'Images in Cloud' : 'Imagens na Nuvem'}
           </p>
           <p className="font-display text-lg font-bold text-[#243B32] dark:text-[#F4F8F5] font-mono-tabular">
             {mediaAssets.length}
@@ -564,7 +625,7 @@ export const AdminMediaManager: React.FC = () => {
         </div>
         <div className="sacred-surface rounded-xl p-4 space-y-1 border-t-4 border-t-[#243B32]">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#64766D] dark:text-[#B6C9BE]">
-            Espaços nas Secções ({sectionSlots.length})
+            {isEn ? `Section Slots (${sectionSlots.length})` : `Espaços nas Secções (${sectionSlots.length})`}
           </p>
           <p
             className={cn(
@@ -572,7 +633,7 @@ export const AdminMediaManager: React.FC = () => {
               brokenAssetCount + brokenSlotCount > 0 ? 'text-[#B83232] dark:text-red-300' : 'text-[#0B7659] dark:text-[#6CD0A9]'
             )}
           >
-            {brokenAssetCount + brokenSlotCount} / {missingSlotCount} vazias
+            {brokenAssetCount + brokenSlotCount} / {missingSlotCount} {isEn ? 'empty' : 'vazias'}
           </p>
         </div>
       </div>
@@ -586,10 +647,14 @@ export const AdminMediaManager: React.FC = () => {
           <div className="flex items-center justify-between border-b border-[#D6E5DC] dark:border-[#294638] pb-3">
             <div>
               <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
-                Carregar e Pré-visualizar Imagem Antes de Publicar
+                {isEn
+                  ? 'Upload & Preview Image Before Publishing'
+                  : 'Carregar e Pré-visualizar Imagem Antes de Publicar'}
               </h3>
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
-                Formatos aceites: JPG, JPEG, PNG e WebP (até 15 MB). A imagem é guardada na resolução original sem cortes.
+                {isEn
+                  ? 'Accepted formats: JPG, JPEG, PNG, and WebP (up to 15 MB). Stored at original resolution without cropping.'
+                  : 'Formatos aceites: JPG, JPEG, PNG e WebP (até 15 MB). A imagem é guardada na resolução original sem cortes.'}
               </p>
             </div>
             <button
@@ -611,7 +676,13 @@ export const AdminMediaManager: React.FC = () => {
               <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-1.5 min-h-[36px] rounded-xl brand-gradient-primary hover:opacity-95 text-white text-xs sm:text-sm font-bold cursor-pointer transition-opacity shadow-sm">
                 <Upload size={16} />
                 <span>
-                  {pendingFile ? 'Escolher Outra Imagem' : 'Seleccionar Ficheiro (JPG, PNG, WebP)'}
+                  {pendingFile
+                    ? isEn
+                      ? 'Choose Another Image'
+                      : 'Escolher Outra Imagem'
+                    : isEn
+                      ? 'Select File (JPG, PNG, WebP)'
+                      : 'Seleccionar Ficheiro (JPG, PNG, WebP)'}
                 </span>
                 <input
                   type="file"
@@ -626,7 +697,7 @@ export const AdminMediaManager: React.FC = () => {
                 <div className="rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] overflow-hidden">
                   <img
                     src={pendingPreviewUrl}
-                    alt={newTitle || 'Pré-visualização'}
+                    alt={newTitle || (isEn ? 'Preview' : 'Pré-visualização')}
                     className="w-full h-auto max-h-52 object-contain block mx-auto"
                   />
                   <div className="p-3 bg-white dark:bg-[#193328] border-t border-[#D6E5DC] dark:border-[#294638] flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -649,20 +720,20 @@ export const AdminMediaManager: React.FC = () => {
                       onClick={() =>
                         setPreviewPayload({
                           url: pendingPreviewUrl,
-                          title: newTitle.trim() || pendingFile?.name || 'Pré-visualização',
+                          title: newTitle.trim() || pendingFile?.name || (isEn ? 'Preview' : 'Pré-visualização'),
                           description: newDesc.trim(),
                           fileName: pendingFile?.name,
                           contentType: pendingFile?.type,
                           fileSizeBytes: pendingFile?.size,
                           width: pendingDims?.width,
                           height: pendingDims?.height,
-                          sectionLabel: SECTION_LABELS[newSection],
+                          sectionLabel: getSectionLabel(newSection, lang),
                         })
                       }
                       className="inline-flex items-center gap-1.5 font-semibold text-[#0B7659] dark:text-[#6CD0A9] hover:text-[#243B32]"
                     >
                       <Maximize2 size={14} />
-                      <span>Zoom & Verificação</span>
+                      <span>{isEn ? 'Zoom & Verify' : 'Zoom & Verificação'}</span>
                     </button>
                   </div>
                 </div>
@@ -670,49 +741,62 @@ export const AdminMediaManager: React.FC = () => {
                 <div className="rounded-xl border border-dashed border-[#C2D7CC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] p-3.5 text-center text-xs text-[#64766D] dark:text-[#B6C9BE] space-y-2">
                   <ImageIcon size={28} className="mx-auto text-[#0B7659] dark:text-[#6CD0A9]" />
                   <p>
-                    Seleccione uma imagem para pré-visualizar o resultado final completo antes de publicar.
+                    {isEn
+                      ? 'Select an image to preview the complete uncropped result before publishing.'
+                      : 'Seleccione uma imagem para pré-visualizar o resultado final completo antes de publicar.'}
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Metadata Fields (Portuguese Only) */}
+            {/* Metadata Fields */}
             <div className="lg:col-span-7 space-y-4">
               <div>
-                <label className={labelClass}>Título da Imagem *</label>
+                <label className={labelClass}>{isEn ? 'Image Title *' : 'Título da Imagem *'}</label>
                 <input
                   type="text"
                   required
                   maxLength={200}
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Ex.: Cartaz da Conferência de Avivamento"
+                  placeholder={
+                    isEn
+                      ? 'e.g., Revival Conference Poster'
+                      : 'Ex.: Cartaz da Conferência de Avivamento'
+                  }
                   className={inputClass}
                 />
               </div>
 
               <div>
-                <label className={labelClass}>Secção / Destino</label>
+                <label className={labelClass}>{isEn ? 'Section / Destination' : 'Secção / Destino'}</label>
                 <select
                   value={newSection}
                   onChange={(e) => setNewSection(e.target.value as MediaAssetSection)}
                   className={inputClass}
                 >
-                  <option value="gallery">{SECTION_LABELS.gallery} (Exibida em Eventos & Notícias)</option>
-                  <option value="event">{SECTION_LABELS.event}</option>
-                  <option value="library">{SECTION_LABELS.library}</option>
-                  <option value="institutional">{SECTION_LABELS.institutional}</option>
+                  <option value="gallery">
+                    {getSectionLabel('gallery', lang)}{' '}
+                    {isEn ? '(Shown in Events & News)' : '(Exibida em Eventos & Notícias)'}
+                  </option>
+                  <option value="event">{getSectionLabel('event', lang)}</option>
+                  <option value="library">{getSectionLabel('library', lang)}</option>
+                  <option value="institutional">{getSectionLabel('institutional', lang)}</option>
                 </select>
               </div>
 
               <div>
-                <label className={labelClass}>Descrição (Opcional)</label>
+                <label className={labelClass}>{isEn ? 'Description (Optional)' : 'Descrição (Opcional)'}</label>
                 <textarea
                   rows={3}
                   maxLength={2000}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Descrição ou legenda visível para os visitantes..."
+                  placeholder={
+                    isEn
+                      ? 'Description or caption visible to visitors...'
+                      : 'Descrição ou legenda visível para os visitantes...'
+                  }
                   className={inputClass}
                 />
               </div>
@@ -756,12 +840,20 @@ export const AdminMediaManager: React.FC = () => {
                   className="px-3.5 py-2.5 min-h-[36px] rounded-xl brand-gradient-primary text-white text-sm font-semibold hover:opacity-95 disabled:opacity-60 shadow-sm"
                 >
                   {uploading
-                    ? `A guardar (${uploadProgress}%)...`
+                    ? isEn
+                      ? `Saving (${uploadProgress}%)...`
+                      : `A guardar (${uploadProgress}%)...`
                     : newStatus === 'published'
-                      ? 'Guardar e Publicar Imagem'
+                      ? isEn
+                        ? 'Save & Publish Image'
+                        : 'Guardar e Publicar Imagem'
                       : newStatus === 'draft'
-                        ? 'Guardar como Rascunho'
-                        : 'Guardar no Arquivo'}
+                        ? isEn
+                          ? 'Save as Draft'
+                          : 'Guardar como Rascunho'
+                        : isEn
+                          ? 'Save to Archive'
+                          : 'Guardar no Arquivo'}
                 </button>
               </div>
             </div>
@@ -774,13 +866,13 @@ export const AdminMediaManager: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: 'all', label: `Todas (${mediaAssets.length})` },
-              { id: 'published', label: `Publicadas (${publishedAssetCount})` },
-              { id: 'draft', label: `Rascunhos (${draftAssetCount})` },
-              { id: 'archived', label: `Arquivadas (${archivedAssetCount})` },
-              { id: 'gallery', label: 'Galeria do Ministério' },
-              { id: 'sections', label: 'Secções do Site' },
-              { id: 'broken', label: 'Quebradas / Indisponíveis' },
+              { id: 'all', label: isEn ? `All (${mediaAssets.length})` : `Todas (${mediaAssets.length})` },
+              { id: 'published', label: isEn ? `Published (${publishedAssetCount})` : `Publicadas (${publishedAssetCount})` },
+              { id: 'draft', label: isEn ? `Drafts (${draftAssetCount})` : `Rascunhos (${draftAssetCount})` },
+              { id: 'archived', label: isEn ? `Archived (${archivedAssetCount})` : `Arquivadas (${archivedAssetCount})` },
+              { id: 'gallery', label: isEn ? 'Ministry Gallery' : 'Galeria do Ministério' },
+              { id: 'sections', label: isEn ? 'Site Sections' : 'Secções do Site' },
+              { id: 'broken', label: isEn ? 'Broken / Unavailable' : 'Quebradas / Indisponíveis' },
             ] as const
           ).map((tab) => (
             <button
@@ -808,7 +900,11 @@ export const AdminMediaManager: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Pesquisar por título, ficheiro ou autor..."
+            placeholder={
+              isEn
+                ? 'Search by title, file, or author...'
+                : 'Pesquisar por título, ficheiro ou autor...'
+            }
             className="w-full pl-9 pr-3.5 py-2 min-h-[36px] rounded-xl border border-[#D6E5DC] dark:border-[#294638] bg-[#EAF3EF] dark:bg-[#11241C] text-[13px] sm:text-sm text-[#243B32] dark:text-[#F4F8F5] focus:outline-none focus:bg-white dark:focus:bg-[#193328] focus:border-[#075B46] dark:focus:border-[#D6B34A]"
           />
         </div>
@@ -835,7 +931,7 @@ export const AdminMediaManager: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
-              Editar Informações da Imagem
+              {isEn ? 'Edit Image Information' : 'Editar Informações da Imagem'}
             </h3>
             <button
               type="button"
@@ -847,7 +943,7 @@ export const AdminMediaManager: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Título *</label>
+              <label className={labelClass}>{isEn ? 'Title *' : 'Título *'}</label>
               <input
                 required
                 maxLength={200}
@@ -859,7 +955,7 @@ export const AdminMediaManager: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelClass}>Secção</label>
+              <label className={labelClass}>{isEn ? 'Section' : 'Secção'}</label>
               <select
                 value={editingAsset.section}
                 onChange={(e) =>
@@ -870,14 +966,14 @@ export const AdminMediaManager: React.FC = () => {
                 }
                 className={inputClass}
               >
-                <option value="gallery">{SECTION_LABELS.gallery}</option>
-                <option value="event">{SECTION_LABELS.event}</option>
-                <option value="library">{SECTION_LABELS.library}</option>
-                <option value="institutional">{SECTION_LABELS.institutional}</option>
+                <option value="gallery">{getSectionLabel('gallery', lang)}</option>
+                <option value="event">{getSectionLabel('event', lang)}</option>
+                <option value="library">{getSectionLabel('library', lang)}</option>
+                <option value="institutional">{getSectionLabel('institutional', lang)}</option>
               </select>
             </div>
             <div className="md:col-span-2">
-              <label className={labelClass}>Descrição</label>
+              <label className={labelClass}>{isEn ? 'Description' : 'Descrição'}</label>
               <textarea
                 rows={2}
                 maxLength={2000}
@@ -931,12 +1027,16 @@ export const AdminMediaManager: React.FC = () => {
       {filter !== 'sections' && (
         <section className="space-y-4">
           <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
-            Repositório de Imagens Originais ({filteredAssets.length})
+            {isEn
+              ? `Original Images Repository (${filteredAssets.length})`
+              : `Repositório de Imagens Originais (${filteredAssets.length})`}
           </h3>
 
           {filteredAssets.length === 0 ? (
             <div className="sacred-surface rounded-xl p-3.5 text-center text-sm text-[#64766D] dark:text-[#B6C9BE]">
-              Nenhuma imagem encontrada nesta vista. Carregue uma imagem acima ou carregue imagens nas secções do painel.
+              {isEn
+                ? 'No images found in this view. Upload an image above or add images in the dashboard sections.'
+                : 'Nenhuma imagem encontrada nesta vista. Carregue uma imagem acima ou carregue imagens nas secções do painel.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 items-start">
@@ -974,7 +1074,7 @@ export const AdminMediaManager: React.FC = () => {
                             fileSizeBytes: asset.fileSizeBytes,
                             width: asset.width,
                             height: asset.height,
-                            sectionLabel: SECTION_LABELS[asset.section],
+                            sectionLabel: getSectionLabel(asset.section, lang),
                             uploadedByEmail: asset.uploadedByEmail,
                           })
                         }
@@ -985,7 +1085,7 @@ export const AdminMediaManager: React.FC = () => {
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                           <span className="uppercase tracking-wider text-[#0B7659] dark:text-[#6CD0A9]">
-                            {SECTION_LABELS[asset.section]}
+                            {getSectionLabel(asset.section, lang)}
                           </span>
                           <span
                             className={cn(
@@ -1020,7 +1120,7 @@ export const AdminMediaManager: React.FC = () => {
                               ) : (
                                 <>
                                   <AlertTriangle size={11} />
-                                  <span>{health.error || 'Quebrada'}</span>
+                                  <span>{health.error || (isEn ? 'Broken' : 'Quebrada')}</span>
                                 </>
                               )}
                             </span>
@@ -1046,12 +1146,19 @@ export const AdminMediaManager: React.FC = () => {
                           </p>
                           {publishedDateLabel && (
                             <p className="font-sans">
-                              {asset.status === 'published' ? 'Publicada em: ' : 'Registada em: '}
+                              {asset.status === 'published'
+                                ? isEn
+                                  ? 'Published: '
+                                  : 'Publicada em: '
+                                : isEn
+                                  ? 'Recorded: '
+                                  : 'Registada em: '}
                               <span className="text-[#243B32] dark:text-[#F4F8F5] font-medium">{publishedDateLabel}</span>
                             </p>
                           )}
                           <p className="font-sans truncate">
-                            Carregada por: <span className="text-[#243B32] dark:text-[#F4F8F5] font-medium">{asset.uploadedByEmail}</span>
+                            {isEn ? 'Uploaded by: ' : 'Carregada por: '}
+                            <span className="text-[#243B32] dark:text-[#F4F8F5] font-medium">{asset.uploadedByEmail}</span>
                           </p>
                         </div>
                       </div>
@@ -1075,7 +1182,7 @@ export const AdminMediaManager: React.FC = () => {
                                 fileSizeBytes: asset.fileSizeBytes,
                                 width: asset.width,
                                 height: asset.height,
-                                sectionLabel: SECTION_LABELS[asset.section],
+                                sectionLabel: getSectionLabel(asset.section, lang),
                                 uploadedByEmail: asset.uploadedByEmail,
                               })
                             }
@@ -1104,7 +1211,15 @@ export const AdminMediaManager: React.FC = () => {
 
                           <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] cursor-pointer">
                             <RefreshCw size={13} className={isReplacing ? 'animate-spin' : ''} />
-                            <span>{isReplacing ? 'A substituir...' : 'Substituir'}</span>
+                            <span>
+                              {isReplacing
+                                ? isEn
+                                  ? 'Replacing...'
+                                  : 'A substituir...'
+                                : isEn
+                                  ? 'Replace'
+                                  : 'Substituir'}
+                            </span>
                             <input
                               type="file"
                               accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -1136,7 +1251,7 @@ export const AdminMediaManager: React.FC = () => {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#075B46]/15 text-xs font-semibold text-[#075B46] dark:text-[#57C99E] disabled:opacity-60"
                             >
                               <Eye size={13} />
-                              <span>Publicar</span>
+                              <span>{isEn ? 'Publish' : 'Publicar'}</span>
                             </button>
                           ) : (
                             <button
@@ -1156,7 +1271,7 @@ export const AdminMediaManager: React.FC = () => {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                             >
                               <EyeOff size={13} />
-                              <span>Despublicar</span>
+                              <span>{isEn ? 'Unpublish' : 'Despublicar'}</span>
                             </button>
                           )}
 
@@ -1197,21 +1312,23 @@ export const AdminMediaManager: React.FC = () => {
                               }}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FBF5E3] dark:bg-[#2A2210] hover:bg-[#C9A227]/20 text-xs font-semibold text-[#8B6C12] dark:text-[#E2C879] disabled:opacity-60"
                             >
-                              <span>Mover para Rascunho</span>
+                              <span>{isEn ? 'Move to Draft' : 'Mover para Rascunho'}</span>
                             </button>
                           )}
                         </div>
 
                         {confirmDeleteId === asset.id ? (
                           <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-red-50 dark:bg-[#D64545]/15 border border-red-200 dark:border-[#D64545]/35 text-xs">
-                            <span className="font-semibold text-[#9B2C2C] dark:text-red-200">Eliminar imagem?</span>
+                            <span className="font-semibold text-[#9B2C2C] dark:text-red-200">
+                              {isEn ? 'Delete image?' : 'Eliminar imagem?'}
+                            </span>
                             <div className="flex gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="px-2 py-1 rounded-lg bg-white dark:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5] font-semibold"
                               >
-                                Não
+                                {isEn ? 'No' : 'Não'}
                               </button>
                               <button
                                 type="button"
@@ -1230,7 +1347,7 @@ export const AdminMediaManager: React.FC = () => {
                                 }}
                                 className="px-2.5 py-1 rounded-lg bg-red-700 text-white font-semibold disabled:opacity-60"
                               >
-                                Confirmar
+                                {isEn ? 'Confirm' : 'Confirmar'}
                               </button>
                             </div>
                           </div>
@@ -1260,10 +1377,14 @@ export const AdminMediaManager: React.FC = () => {
         <section className="space-y-4 pt-4 border-t border-[#D6E5DC] dark:border-[#294638]">
           <div>
             <h3 className="font-display text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
-              Imagens Vinculadas às Secções do Site ({filteredSlots.length})
+              {isEn
+                ? `Images Linked to Site Sections (${filteredSlots.length})`
+                : `Imagens Vinculadas às Secções do Site (${filteredSlots.length})`}
             </h3>
             <p className="text-xs text-[#64766D] dark:text-[#B6C9BE] mt-0.5">
-              Substitua ou verifique directamente qualquer imagem do Logo, Hero, Liderança, Eventos ou Capas da Biblioteca.
+              {isEn
+                ? 'Directly replace or verify any image for the Logo, Hero, Leadership, Events, or Library Covers.'
+                : 'Substitua ou verifique directamente qualquer imagem do Logo, Hero, Liderança, Eventos ou Capas da Biblioteca.'}
             </p>
           </div>
 
@@ -1295,7 +1416,7 @@ export const AdminMediaManager: React.FC = () => {
                     ) : (
                       <div className="h-24 flex flex-col items-center justify-center text-[11px] text-[#64766D] dark:text-[#B6C9BE] p-2 text-center">
                         <ImageIcon size={18} className="mb-1 text-[#64766D] dark:text-[#B6C9BE]" />
-                        <span>Sem imagem definida</span>
+                        <span>{isEn ? 'No image set' : 'Sem imagem definida'}</span>
                       </div>
                     )}
                   </div>
@@ -1326,7 +1447,7 @@ export const AdminMediaManager: React.FC = () => {
                         >
                           {health.ok
                             ? `OK · ${health.width}×${health.height}`
-                            : health.error || 'Indisponível'}
+                            : health.error || (isEn ? 'Unavailable' : 'Indisponível')}
                         </span>
                       )}
                     </div>
@@ -1349,13 +1470,21 @@ export const AdminMediaManager: React.FC = () => {
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DCECE5] dark:bg-[#11241C] hover:bg-[#DCECE5] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                         >
                           <Maximize2 size={13} />
-                          <span>Resolução / Zoom</span>
+                          <span>{isEn ? 'Resolution / Zoom' : 'Resolução / Zoom'}</span>
                         </button>
                       )}
 
                       <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#075B46] dark:bg-[#16805E] text-white hover:bg-[#0B7659] text-xs font-semibold cursor-pointer transition-colors">
                         <Upload size={13} />
-                        <span>{isReplacing ? 'A substituir...' : 'Substituir Imagem'}</span>
+                        <span>
+                          {isReplacing
+                            ? isEn
+                              ? 'Replacing...'
+                              : 'A substituir...'
+                            : isEn
+                              ? 'Replace Image'
+                              : 'Substituir Imagem'}
+                        </span>
                         <input
                           type="file"
                           accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -1377,7 +1506,11 @@ export const AdminMediaManager: React.FC = () => {
                             setBusyActionId(`clear_${slot.key}`);
                             try {
                               await slot.onClearUrl?.();
-                              toast.success('Imagem removida desta secção.');
+                              toast.success(
+                                isEn
+                                  ? 'Image removed from this section.'
+                                  : 'Imagem removida desta secção.'
+                              );
                             } catch {
                               // Handled via handleFirestoreError
                             } finally {
@@ -1387,7 +1520,7 @@ export const AdminMediaManager: React.FC = () => {
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[#B83232] dark:text-red-300 hover:bg-red-50 dark:hover:bg-[#D64545]/20 text-xs font-semibold disabled:opacity-60"
                         >
                           <Trash2 size={13} />
-                          <span>Limpar</span>
+                          <span>{isEn ? 'Clear' : 'Limpar'}</span>
                         </button>
                       )}
                     </div>

@@ -40,6 +40,9 @@ const MAX_CACHE_ENTRIES = 2000;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 60;
 const TRANSLATION_MODEL = 'gemini-helium';
+const UPSTREAM_MIN_GAP_MS = 450;
+const RATE_LIMIT_COOLDOWN_BASE_MS = 20_000;
+const RATE_LIMIT_COOLDOWN_MAX_MS = 60_000;
 
 // Bounded in-memory LRU cache keyed by `${targetLang}:${sha256(text)}`.
 // Never stores user identifiers, emails, or logs private content.
@@ -50,6 +53,19 @@ const serverTranslationCache = new Map<
 
 // Sliding-window rate limit buckets keyed by client IP
 const rateBuckets = new Map<string, number[]>();
+
+// In-flight single-item promises keyed by `${targetLang}:${sha256(text)}`
+const inFlightItemMap = new Map<
+  string,
+  Promise<{ detectedLang: SupportedLang; translatedText: string }>
+>();
+
+// Serialized upstream queue & 429 circuit breaker
+let upstreamChain: Promise<void> = Promise.resolve();
+let lastUpstreamCallAt = 0;
+let upstreamCooldownUntil = 0;
+let consecutiveRateLimits = 0;
+let lastRateLimitLogAt = 0;
 
 let cachedAiClient: GoogleGenAI | null = null;
 let cachedKeyFingerprint = '';
@@ -280,7 +296,8 @@ const RESPONSE_SCHEMA = {
 };
 
 function isRetryableStatus(status: number | undefined): boolean {
-  return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+  // Do NOT immediately hammer Gemini again on HTTP 429 — trip cooldown instead.
+  return status === 500 || status === 502 || status === 503 || status === 504;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -299,11 +316,55 @@ function extractHttpStatus(err: unknown): number | undefined {
   return undefined;
 }
 
+function extractRetryAfterMs(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const obj = err as Record<string, unknown>;
+  const headers = obj.headers as Record<string, unknown> | undefined;
+  const rawRetryAfter =
+    headers?.['retry-after'] ??
+    headers?.['Retry-After'] ??
+    (typeof obj.retryAfter === 'number' || typeof obj.retryAfter === 'string' ? obj.retryAfter : undefined);
+  if (typeof rawRetryAfter === 'number' && Number.isFinite(rawRetryAfter) && rawRetryAfter > 0) {
+    return Math.min(RATE_LIMIT_COOLDOWN_MAX_MS, Math.max(5_000, rawRetryAfter * 1000));
+  }
+  if (typeof rawRetryAfter === 'string') {
+    const seconds = Number(rawRetryAfter.trim());
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(RATE_LIMIT_COOLDOWN_MAX_MS, Math.max(5_000, seconds * 1000));
+    }
+  }
+  return undefined;
+}
+
+function runSerializedUpstream<T>(task: () => Promise<T>): Promise<T> {
+  const result = upstreamChain.then(async () => {
+    const waitMs = Math.max(0, lastUpstreamCallAt + UPSTREAM_MIN_GAP_MS - Date.now());
+    if (waitMs > 0) {
+      await sleep(waitMs);
+    }
+    lastUpstreamCallAt = Date.now();
+    return task();
+  });
+  upstreamChain = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+}
+
 async function callGeminiTranslate(
   uncached: TranslateRequestItem[],
   targetLang: SupportedLang,
   context?: string
 ): Promise<Map<string, { detectedLang: SupportedLang; translatedText: string }>> {
+  if (Date.now() < upstreamCooldownUntil) {
+    throw new TranslationServiceError(
+      'Translation rate limit reached. Please retry shortly.',
+      429,
+      'TRANSLATION_RATE_LIMITED'
+    );
+  }
+
   const ai = getAiClient();
   const payload = uncached.map((item) => ({
     id: item.id,
@@ -311,7 +372,7 @@ async function callGeminiTranslate(
     text: item.text,
   }));
 
-  const maxAttempts = 3;
+  const maxAttempts = 2;
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -364,12 +425,14 @@ async function callGeminiTranslate(
           translatedText: entry.translatedText,
         });
       }
+      consecutiveRateLimits = 0;
+      upstreamCooldownUntil = 0;
       return resultMap;
     } catch (err) {
       lastError = err;
       const status = extractHttpStatus(err);
       if (attempt < maxAttempts && isRetryableStatus(status)) {
-        await sleep(300 * 2 ** (attempt - 1));
+        await sleep(500 * 2 ** (attempt - 1));
         continue;
       }
       break;
@@ -377,14 +440,29 @@ async function callGeminiTranslate(
   }
 
   const status = extractHttpStatus(lastError);
-  console.warn(`[translate] Upstream error status=${status ?? 'unknown'} target=${targetLang} count=${uncached.length}`);
   if (status === 429) {
+    consecutiveRateLimits = Math.min(4, consecutiveRateLimits + 1);
+    const retryAfterMs = extractRetryAfterMs(lastError);
+    const cooldownMs =
+      retryAfterMs ??
+      Math.min(
+        RATE_LIMIT_COOLDOWN_MAX_MS,
+        RATE_LIMIT_COOLDOWN_BASE_MS * 2 ** (consecutiveRateLimits - 1)
+      );
+    upstreamCooldownUntil = Math.max(upstreamCooldownUntil, Date.now() + cooldownMs);
+    if (Date.now() - lastRateLimitLogAt > 15_000) {
+      lastRateLimitLogAt = Date.now();
+      console.warn(
+        `[translate] Rate limited (429) target=${targetLang} count=${uncached.length} cooldownMs=${cooldownMs}`
+      );
+    }
     throw new TranslationServiceError(
       'Translation rate limit reached. Please retry shortly.',
       429,
       'TRANSLATION_RATE_LIMITED'
     );
   }
+  console.warn(`[translate] Upstream error status=${status ?? 'unknown'} target=${targetLang} count=${uncached.length}`);
   if (status === 401 || status === 403) {
     throw new TranslationServiceError(
       'Translation service authentication failed. Verify the server API key.',
@@ -452,43 +530,102 @@ export async function translateItems(
   }
 
   const uniqueItems = Array.from(uncachedByText.values());
-  const upstreamResults = await callGeminiTranslate(uniqueItems, targetLang, context);
+  const sharedWaiters: Array<{
+    item: TranslateRequestItem;
+    promise: Promise<{ detectedLang: SupportedLang; translatedText: string }>;
+  }> = [];
+  const toFetchNow: TranslateRequestItem[] = [];
 
   for (const uniqueItem of uniqueItems) {
-    const translated = upstreamResults.get(uniqueItem.id);
-    if (!translated) {
-      throw new TranslationServiceError(
-        'Incomplete translation response received from service.',
-        502,
-        'TRANSLATION_INCOMPLETE'
+    const key = getCacheKey(targetLang, uniqueItem.text);
+    const existingFlight = inFlightItemMap.get(key);
+    if (existingFlight) {
+      sharedWaiters.push({ item: uniqueItem, promise: existingFlight });
+    } else {
+      toFetchNow.push(uniqueItem);
+    }
+  }
+
+  if (toFetchNow.length > 0) {
+    const resolvers = new Map<
+      string,
+      {
+        resolve: (value: { detectedLang: SupportedLang; translatedText: string }) => void;
+        reject: (err: unknown) => void;
+      }
+    >();
+
+    for (const item of toFetchNow) {
+      const key = getCacheKey(targetLang, item.text);
+      const p = new Promise<{ detectedLang: SupportedLang; translatedText: string }>(
+        (resolve, reject) => {
+          resolvers.set(key, { resolve, reject });
+        }
       );
+      inFlightItemMap.set(key, p);
+      sharedWaiters.push({ item, promise: p });
     }
 
-    const cleanResult = {
-      detectedLang: translated.detectedLang,
-      translatedText: translated.translatedText.trim() || uniqueItem.text,
-    };
+    try {
+      const upstreamResults = await runSerializedUpstream(() =>
+        callGeminiTranslate(toFetchNow, targetLang, context)
+      );
 
-    writeCache(targetLang, uniqueItem.text, cleanResult);
+      for (const item of toFetchNow) {
+        const key = getCacheKey(targetLang, item.text);
+        const translated = upstreamResults.get(item.id);
+        const deferred = resolvers.get(key);
+        if (!translated) {
+          const err = new TranslationServiceError(
+            'Incomplete translation response received from service.',
+            502,
+            'TRANSLATION_INCOMPLETE'
+          );
+          deferred?.reject(err);
+          inFlightItemMap.delete(key);
+          continue;
+        }
 
-    // Also prime reverse cache entry if text actually changed language
-    if (
-      cleanResult.detectedLang !== targetLang &&
-      cleanResult.translatedText !== uniqueItem.text
-    ) {
-      writeCache(cleanResult.detectedLang, cleanResult.translatedText, {
-        detectedLang: targetLang,
-        translatedText: uniqueItem.text,
-      });
+        const cleanResult = {
+          detectedLang: translated.detectedLang,
+          translatedText: translated.translatedText.trim() || item.text,
+        };
+
+        writeCache(targetLang, item.text, cleanResult);
+
+        // Also prime reverse cache entry if text actually changed language
+        if (
+          cleanResult.detectedLang !== targetLang &&
+          cleanResult.translatedText !== item.text
+        ) {
+          writeCache(cleanResult.detectedLang, cleanResult.translatedText, {
+            detectedLang: targetLang,
+            translatedText: item.text,
+          });
+        }
+
+        deferred?.resolve(cleanResult);
+        inFlightItemMap.delete(key);
+      }
+    } catch (err) {
+      for (const item of toFetchNow) {
+        const key = getCacheKey(targetLang, item.text);
+        resolvers.get(key)?.reject(err);
+        inFlightItemMap.delete(key);
+      }
+      throw err;
     }
+  }
 
-    const group = textGroups.get(uniqueItem.text) || [];
+  for (const { item, promise } of sharedWaiters) {
+    const cleanResult = await promise;
+    const group = textGroups.get(item.text) || [];
     for (const originalItem of group) {
       results.set(originalItem.id, {
         id: originalItem.id,
         detectedLang: cleanResult.detectedLang,
         translatedText: cleanResult.translatedText,
-        cached: false,
+        cached: toFetchNow.indexOf(item) === -1,
       });
     }
   }

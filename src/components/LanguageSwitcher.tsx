@@ -34,8 +34,15 @@ export const LanguageSwitcher: React.FC<{
   }, []);
 
   const changeLanguage = (lang: 'pt' | 'en') => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('reavivamento_lang', lang);
+      }
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
     resetTranslationBackoff();
-    i18n.changeLanguage(lang);
+    void i18n.changeLanguage(lang);
     document.documentElement.lang = lang;
     setIsOpen(false);
   };

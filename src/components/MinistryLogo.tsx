@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { resolveMediaAssetUrl } from '../lib/firebase';
 import { OFFICIAL_LOGO_PATH, resolveMediaUrl } from '../lib/imageUtils';
 
@@ -17,6 +18,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
   tone = 'dark-bg',
   className = '',
 }) => {
+  const { t } = useTranslation();
   const rawSrc = resolveMediaUrl(logoImageUrl, OFFICIAL_LOGO_PATH);
   const [resolvedSrc, setResolvedSrc] = useState(rawSrc);
   const [imgFailed, setImgFailed] = useState(false);
@@ -95,7 +97,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
       >
         <img
           src={resolvedSrc}
-          alt="Emblema Oficial — Ministério Reavivamento – Cura e Libertação"
+          alt={t('brand.name')}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className={
@@ -133,7 +135,7 @@ export const MinistryLogo: React.FC<MinistryLogoProps> = ({
       >
         <img
           src={resolvedSrc}
-          alt="Ministério Reavivamento – Cura e Libertação"
+          alt={t('brand.name')}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className={isOfficialSeal ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-0.5'}

@@ -29,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useChurchStore } from '../store';
-import { TranslatedText } from '../lib/translationProvider';
+import { TranslatedText, useTranslationEngine } from '../lib/translationProvider';
 import {
   ExpenseCategory,
   FinanceAuditLog,
@@ -137,8 +137,8 @@ function makeEmptyForm(type: FinanceTransactionType): TransactionFormState {
 }
 
 export const AdminFinanceManager: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const { t } = useTranslation();
+  const { lang } = useTranslationEngine();
   const isMobileBrowser = useIsMobileBrowser();
 
   const {
@@ -150,7 +150,7 @@ export const AdminFinanceManager: React.FC = () => {
     fetchTransactionAuditLogs,
     saveFinanceTransparencySettings,
   } = useChurchStore();
-  const actorLabel = t('admin.sharedAdminLabel', 'Administração');
+  const actorLabel = t('admin.sharedAdminLabel', lang === 'en' ? 'Administration' : 'Administração');
 
   const [subTab, setSubTab] = useState<FinanceSubTab>('overview');
   const [formState, setFormState] = useState<TransactionFormState | null>(null);
@@ -818,7 +818,7 @@ export const AdminFinanceManager: React.FC = () => {
                 <div className="inline-flex items-center gap-2 text-xs text-[#243B32] dark:text-[#F4F8F5] bg-white dark:bg-[#193328] px-3 py-1.5 rounded-lg border border-[#D6E5DC] dark:border-[#294638]">
                   <Paperclip size={13} className="text-[#0B7659] dark:text-[#6CD0A9]" />
                   <span className="truncate max-w-[200px]">
-                    {formState.attachmentFileName || 'Comprovativo anexado'}
+                    {formState.attachmentFileName || (lang === 'en' ? 'Attached receipt' : 'Comprovativo anexado')}
                   </span>
                   <button
                     type="button"
@@ -884,7 +884,7 @@ export const AdminFinanceManager: React.FC = () => {
       <div className="sacred-surface rounded-xl p-3.5 border-t-4 border-t-[#075B46] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div className="space-y-1">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#075B46] dark:text-[#57C99E]">
-            MZN · Metical de Moçambique
+            {lang === 'en' ? 'MZN · Mozambican Metical' : 'MZN · Metical de Moçambique'}
           </p>
           <h2 className="font-display text-[16px] sm:text-lg font-bold text-[#243B32] dark:text-[#F4F8F5]">
             {t('finance.title')}

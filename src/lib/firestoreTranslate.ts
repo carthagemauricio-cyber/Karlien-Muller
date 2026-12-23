@@ -3,6 +3,7 @@ import { db } from './firebase';
 import {
   detectLikelyLanguage,
   hashTranslationText,
+  isTranslationRateLimited,
   needsRemoteCompanionTranslation,
   shouldSkipTranslation,
   translateDynamicBatch,
@@ -42,8 +43,8 @@ export function scheduleBilingualDocTranslation(
   docId: string,
   fields: BilingualFieldSpec[],
   context: string
-): void {
-  if (!docId || fields.length === 0) return;
+): Promise<void> {
+  if (!docId || fields.length === 0) return Promise.resolve();
   const docRef: DocumentReference = doc(db, collectionPath, docId);
 
   const toEn: BilingualFieldSpec[] = [];
@@ -66,9 +67,9 @@ export function scheduleBilingualDocTranslation(
     }
   }
 
-  if (toEn.length === 0 && toPt.length === 0) return;
+  if (toEn.length === 0 && toPt.length === 0) return Promise.resolve();
 
-  void (async () => {
+  return (async () => {
     try {
       const [enMap, ptMap] = await Promise.all([
         toEn.length > 0
@@ -325,20 +326,30 @@ export function backfillExistingFirestoreTranslations(payload: {
     );
   }
 
-  if (jobs.length === 0) return;
+  if (jobs.length === 0 || isTranslationRateLimited()) return;
 
   activeBackfillRunning = true;
   void (async () => {
     try {
-      // Process sequentially to stay gentle on rate limits & mobile networks
-      for (const job of jobs) {
-        scheduleBilingualDocTranslation(job.collectionPath, job.docId, job.fields, job.context);
+      // Process truly sequentially with gentle pacing to avoid upstream 429 rate limits
+      for (let i = 0; i < jobs.length; i += 1) {
+        if (isTranslationRateLimited()) break;
+        const job = jobs[i];
+        await scheduleBilingualDocTranslation(
+          job.collectionPath,
+          job.docId,
+          job.fields,
+          job.context
+        );
+        if (i < jobs.length - 1 && !isTranslationRateLimited()) {
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+        }
       }
     } finally {
       // Allow re-checks after cooldown window if records change later
       setTimeout(() => {
         activeBackfillRunning = false;
-      }, 15_000);
+      }, 30_000);
     }
   })();
 }

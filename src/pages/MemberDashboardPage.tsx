@@ -36,7 +36,7 @@ import {
   signOutMember,
 } from '../lib/firebase';
 import { getLocalizedField } from '../lib/autoTranslate';
-import { TranslatedText } from '../lib/translationProvider';
+import { TranslatedText, useTranslationEngine } from '../lib/translationProvider';
 import { MediaAsset, PublicSection } from '../types';
 import { SmartImage } from '../components/SmartImage';
 import { MinistryLogo } from '../components/MinistryLogo';
@@ -52,8 +52,8 @@ interface MemberDashboardPageProps {
 }
 
 export const MemberDashboardPage: React.FC<MemberDashboardPageProps> = ({ onNavigate }) => {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language?.startsWith('en') ? 'en' : 'pt';
+  const { t } = useTranslation();
+  const { lang } = useTranslationEngine();
 
   const {
     authReady,

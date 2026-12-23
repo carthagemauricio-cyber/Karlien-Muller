@@ -24,12 +24,14 @@ interface CacheEntry {
 
 const STORAGE_CACHE_KEY = 'mr_translation_cache_v2';
 const MAX_LOCAL_CACHE_ENTRIES = 800;
-const BATCH_DEBOUNCE_MS = 60;
+const BATCH_DEBOUNCE_MS = 250;
+const CHUNK_PACING_MS = 350;
 const MAX_BATCH_SIZE = 25;
-const FAILURE_BACKOFF_MS = 12_000;
+const FAILURE_BACKOFF_MS = 20_000;
+const RATE_LIMIT_COOLDOWN_MS = 60_000;
 const KEY_MISSING_COOLDOWN_MS = 60_000;
 const MAX_CONSECUTIVE_FAILURES = 4;
-const GLOBAL_FAILURE_COOLDOWN_MS = 15_000;
+const GLOBAL_FAILURE_COOLDOWN_MS = 20_000;
 const MIN_TRANSLATABLE_LEN = 2;
 
 const PT_TO_EN_MAP = new Map<string, string>();
@@ -59,6 +61,7 @@ let cacheVersion = 0;
 let batchTimer: ReturnType<typeof setTimeout> | null = null;
 let activeBatchCount = 0;
 let circuitOpenUntil = 0;
+let rateLimitOpenUntil = 0;
 let consecutiveFailures = 0;
 let storageHydrated = false;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -302,10 +305,17 @@ export function isDynamicTranslating(): boolean {
   return activeBatchCount > 0 || pendingQueue.size > 0;
 }
 
+export function isTranslationRateLimited(): boolean {
+  return Date.now() < Math.max(circuitOpenUntil, rateLimitOpenUntil);
+}
+
 export function resetTranslationBackoff(): void {
   failedKeyUntil.clear();
-  circuitOpenUntil = 0;
   consecutiveFailures = 0;
+  // Preserve active upstream 429 cooldown so language toggles don't re-trigger 429 bursts
+  if (Date.now() >= rateLimitOpenUntil) {
+    circuitOpenUntil = 0;
+  }
 }
 
 export function clearDynamicTranslationCache(): void {
@@ -504,7 +514,8 @@ async function executeTranslateFetch(
       if (code === 'TRANSLATION_KEY_MISSING' || res.status === 503) {
         circuitOpenUntil = Date.now() + KEY_MISSING_COOLDOWN_MS;
       } else if (res.status === 429) {
-        circuitOpenUntil = Date.now() + GLOBAL_FAILURE_COOLDOWN_MS;
+        rateLimitOpenUntil = Math.max(rateLimitOpenUntil, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+        circuitOpenUntil = Math.max(circuitOpenUntil, rateLimitOpenUntil);
       } else {
         consecutiveFailures += 1;
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
@@ -565,17 +576,25 @@ async function flushPendingQueue(): Promise<void> {
   }
   pendingQueue.clear();
 
-  const tasks: Promise<void>[] = [];
-
+  let sentAny = false;
   for (const targetLang of ['en', 'pt'] as const) {
     const group = byTarget[targetLang];
     for (let i = 0; i < group.length; i += MAX_BATCH_SIZE) {
+      if (Date.now() < circuitOpenUntil || Date.now() < rateLimitOpenUntil) {
+        const remaining = group.slice(i);
+        for (const [, entry] of remaining) {
+          for (const resolve of entry.resolvers) resolve(entry.text);
+        }
+        break;
+      }
+      if (sentAny) {
+        await new Promise((resolve) => setTimeout(resolve, CHUNK_PACING_MS));
+      }
       const chunk = group.slice(i, i + MAX_BATCH_SIZE);
-      tasks.push(processQueueChunk(targetLang, chunk));
+      await processQueueChunk(targetLang, chunk);
+      sentAny = true;
     }
   }
-
-  await Promise.all(tasks);
 }
 
 async function processQueueChunk(

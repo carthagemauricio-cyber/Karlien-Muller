@@ -354,7 +354,7 @@
     "sectionsMenuLabel": "Dashboard sections"
   },
   "adminLogin": {
-    "areaTitle": "Painel Administrativo",
+    "areaTitle": "Administrator Dashboard",
     "subtitle": "Sign in with your individual administrator account (email and password).",
     "sharedSessionSubtitle": "Active administrator session",
     "secureLoginBtn": "Sign In",

@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { resolveMediaAssetUrl } from '../lib/firebase';
 import { formatAspectRatio, formatBytes, isSafeUrl } from '../lib/imageUtils';
 import { downloadFileCrossPlatform, sanitizeDownloadFilename } from '../lib/downloadUtils';
+import { TranslatedText, useTranslationEngine } from '../lib/translationProvider';
 
 export interface PreviewImagePayload {
   url: string;
@@ -38,6 +39,8 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
   onClose,
   showPublishCheck = true,
 }) => {
+  const { lang } = useTranslationEngine();
+  const isEn = lang === 'en';
   const [resolvedUrl, setResolvedUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -120,7 +123,15 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#075B46] dark:text-[#57C99E]">
               <Maximize2 size={13} />
-              <span>{image.sectionLabel || 'Pré-visualização em Resolução Completa'}</span>
+              <span>
+                {image.sectionLabel ? (
+                  <TranslatedText text={image.sectionLabel} context="Website section label" />
+                ) : isEn ? (
+                  'Full-Resolution Preview'
+                ) : (
+                  'Pré-visualização em Resolução Completa'
+                )}
+              </span>
               {formatLabel && (
                 <span className="px-2 py-0.5 rounded-md bg-[#DCECE5] dark:bg-[#11241C] text-[#0B7659] dark:text-[#6CD0A9]">
                   {formatLabel}
@@ -139,11 +150,12 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               id="image-preview-modal-title"
               className="font-display text-[15px] sm:text-[16px] font-bold text-[#243B32] dark:text-[#F4F8F5] truncate"
             >
-              {image.title}
+              <TranslatedText text={image.title} context="Image title" />
             </h2>
             {image.uploadedByEmail && (
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
-                Carregada por: <strong className="text-[#243B32] dark:text-[#F4F8F5]">{image.uploadedByEmail}</strong>
+                {isEn ? 'Uploaded by: ' : 'Carregada por: '}
+                <strong className="text-[#243B32] dark:text-[#F4F8F5]">{image.uploadedByEmail}</strong>
               </p>
             )}
           </div>
@@ -151,7 +163,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar pré-visualização"
+            aria-label={isEn ? 'Close preview' : 'Fechar pré-visualização'}
             className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-xl hover:bg-[#DCECE5] dark:hover:bg-[#294638] text-[#243B32] dark:text-[#F4F8F5] shrink-0"
           >
             <X size={20} />
@@ -170,7 +182,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   : 'bg-[#DCECE5] dark:bg-[#11241C] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#DCECE5] dark:hover:bg-[#294638]'
               }`}
             >
-              Imagem Completa (Original)
+              {isEn ? 'Full Image (Original)' : 'Imagem Completa (Original)'}
             </button>
             <button
               type="button"
@@ -184,7 +196,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   : 'bg-[#DCECE5] dark:bg-[#11241C] text-[#243B32] dark:text-[#F4F8F5] hover:bg-[#DCECE5] dark:hover:bg-[#294638]'
               }`}
             >
-              Simular Cartão Publicado
+              {isEn ? 'Simulate Published Card' : 'Simular Cartão Publicado'}
             </button>
           </div>
 
@@ -194,7 +206,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                 type="button"
                 onClick={() => setZoom((z) => Math.max(50, z - 25))}
                 className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
-                aria-label="Diminuir zoom"
+                aria-label={isEn ? 'Zoom out' : 'Diminuir zoom'}
               >
                 <ZoomOut size={15} />
               </button>
@@ -205,7 +217,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                 type="button"
                 onClick={() => setZoom((z) => Math.min(300, z + 25))}
                 className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
-                aria-label="Aumentar zoom"
+                aria-label={isEn ? 'Zoom in' : 'Aumentar zoom'}
               >
                 <ZoomIn size={15} />
               </button>
@@ -213,7 +225,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                 type="button"
                 onClick={() => setZoom(100)}
                 className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#D6E5DC] dark:border-[#294638] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-[#243B32] dark:text-[#F4F8F5]"
-                aria-label="Repor zoom a 100%"
+                aria-label={isEn ? 'Reset zoom to 100%' : 'Repor zoom a 100%'}
               >
                 <RotateCcw size={15} />
               </button>
@@ -226,15 +238,23 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           {loading ? (
             <div className="flex flex-col items-center gap-3 text-sm text-[#64766D] dark:text-[#B6C9BE]">
               <div className="w-8 h-8 rounded-full border-2 border-[#075B46] border-t-transparent animate-spin" />
-              <span>A carregar imagem em resolução completa...</span>
+              <span>
+                {isEn
+                  ? 'Loading full-resolution image...'
+                  : 'A carregar imagem em resolução completa...'}
+              </span>
             </div>
           ) : failed || !resolvedUrl ? (
             <div className="text-center space-y-2 p-3">
               <p className="text-sm font-semibold text-[#B83232] dark:text-red-300">
-                Não foi possível carregar esta imagem.
+                {isEn
+                  ? 'Could not load this image.'
+                  : 'Não foi possível carregar esta imagem.'}
               </p>
               <p className="text-xs text-[#64766D] dark:text-[#B6C9BE]">
-                Verifique se o ficheiro ou URL existe ou substitua a imagem no painel.
+                {isEn
+                  ? 'Verify that the file or URL exists, or replace the image in the dashboard.'
+                  : 'Verifique se o ficheiro ou URL existe ou substitua a imagem no painel.'}
               </p>
             </div>
           ) : previewMode === 'published-card' ? (
@@ -249,11 +269,11 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               </div>
               <div className="p-3 space-y-1.5">
                 <h3 className="font-display text-[15px] font-bold text-[#243B32] dark:text-[#F4F8F5]">
-                  {image.title}
+                  <TranslatedText text={image.title} context="Image title" />
                 </h3>
                 {image.description && (
                   <p className="text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
-                    {image.description}
+                    <TranslatedText text={image.description} context="Image description" />
                   </p>
                 )}
               </div>
@@ -287,14 +307,16 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
           <div className="space-y-1">
             {image.description && (
               <p className="text-xs sm:text-sm text-[#243B32] dark:text-[#F4F8F5] leading-relaxed">
-                {image.description}
+                <TranslatedText text={image.description} context="Image description" />
               </p>
             )}
             {showPublishCheck && !failed && (
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#075B46] dark:text-[#57C99E]">
                 <CheckCircle2 size={14} />
                 <span>
-                  Proporção original preservada ({aspectLabel || 'automática'}) — imagem 100% visível sem cortes ao publicar.
+                  {isEn
+                    ? `Original aspect ratio preserved (${aspectLabel || 'auto'}) — image 100% visible without cropping.`
+                    : `Proporção original preservada (${aspectLabel || 'automática'}) — imagem 100% visível sem cortes ao publicar.`}
                 </span>
               </p>
             )}
@@ -316,7 +338,11 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                       );
                       await downloadFileCrossPlatform(resolvedUrl, targetName, image.contentType);
                     } catch {
-                      toast.error('Não foi possível transferir a imagem.');
+                      toast.error(
+                        isEn
+                          ? 'Could not download the image.'
+                          : 'Não foi possível transferir a imagem.'
+                      );
                     } finally {
                       setDownloading(false);
                     }
@@ -324,7 +350,15 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5] disabled:opacity-60"
                 >
                   <Download size={14} />
-                  <span>{downloading ? 'A transferir...' : 'Transferir Original'}</span>
+                  <span>
+                    {downloading
+                      ? isEn
+                        ? 'Downloading...'
+                        : 'A transferir...'
+                      : isEn
+                        ? 'Download Original'
+                        : 'Transferir Original'}
+                  </span>
                 </button>
                 <a
                   href={resolvedUrl}
@@ -333,7 +367,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
                   className="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#C2D7CC] dark:border-[#294638] bg-white dark:bg-[#193328] hover:bg-[#DCECE5] dark:hover:bg-[#193328] text-xs font-semibold text-[#243B32] dark:text-[#F4F8F5]"
                 >
                   <ExternalLink size={14} />
-                  <span>Abrir Original</span>
+                  <span>{isEn ? 'Open Original' : 'Abrir Original'}</span>
                 </a>
               </>
             )}
@@ -342,7 +376,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({
               onClick={onClose}
               className="min-h-[36px] px-4 py-2 rounded-xl bg-[#075B46] dark:bg-[#16805E] text-white text-xs font-semibold hover:bg-[#064536] dark:hover:bg-[#0B7659]"
             >
-              Fechar
+              {isEn ? 'Close' : 'Fechar'}
             </button>
           </div>
         </div>
